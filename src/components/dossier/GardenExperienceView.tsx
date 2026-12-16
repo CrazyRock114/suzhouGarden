@@ -1,0 +1,980 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Box,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CloudRain,
+  Compass,
+  Eye,
+  Footprints,
+  Frame,
+  Hammer,
+  Heart,
+  Layers,
+  Map as MapIcon,
+  Moon,
+  PanelRightClose,
+  PanelRightOpen,
+  Pause,
+  Play,
+  Search,
+  Snowflake,
+  Sparkles,
+  Star,
+  Sun,
+  Sunrise,
+  Sunset,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { ALL_GARDENS, GARDEN_BY_ID, HERITAGE_NINE } from '../../data';
+import { GardenViewport } from '../../engine/GardenViewport';
+import { generateBlueprintForGarden } from '../../engine/blueprintGenerator';
+import { ELEMENT_CATALOG_BY_KIND } from '../../engine/elementCatalog';
+import { gardenSoundscape } from '../../engine/soundscape';
+import {
+  useMuseumStore,
+  type ExperienceMode,
+} from '../../store/museumStore';
+import type {
+  CameraMode,
+  GardenElement,
+  Season,
+  TimeOfDay,
+  Weather,
+} from '../../types/blueprint';
+import type { GardenEra } from '../../types/garden';
+import { DeconstructPanel } from './DeconstructPanel';
+import { EncyclopediaDossier } from './EncyclopediaDossier';
+
+const formatEra = (era: GardenEra) =>
+  ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
+
+const CAMERA_MODES: Array<{
+  id: CameraMode;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'first_person', label: '第一人称漫步 (WASD)', shortLabel: '第一人称', icon: Footprints },
+  { id: 'orbit', label: '古画鸟瞰环视', shortLabel: '鸟瞰环视', icon: Compass },
+  { id: 'viewpoint', label: '经典机位导览', shortLabel: '经典机位', icon: Eye },
+  { id: 'framing', label: '漏窗框景视角', shortLabel: '漏窗框景', icon: Frame },
+  { id: 'plan', label: '工程平立面', shortLabel: '平面图', icon: MapIcon },
+  { id: 'isometric', label: '轴测剖视', shortLabel: '轴测剖视', icon: Box },
+];
+
+const SEASONS: Array<{ id: Season; label: string }> = [
+  { id: 'spring', label: '春' },
+  { id: 'summer', label: '夏' },
+  { id: 'autumn', label: '秋' },
+  { id: 'winter', label: '冬' },
+];
+
+const TIMES: Array<{
+  id: TimeOfDay;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'morning', label: '晨', icon: Sunrise },
+  { id: 'noon', label: '午', icon: Sun },
+  { id: 'sunset', label: '夕', icon: Sunset },
+  { id: 'night', label: '夜游', icon: Moon },
+];
+
+const WEATHERS: Array<{
+  id: Weather;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'clear', label: '晴', icon: Sun },
+  { id: 'rain', label: '烟雨', icon: CloudRain },
+  { id: 'snow', label: '微雪', icon: Snowflake },
+];
+
+class ExperienceViewportGuard extends React.Component<
+  { children: React.ReactNode; gardenName: string },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; gardenName: string }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-[#181F26] p-8 text-center text-[#F6F2E9]">
+          <div className="max-w-md space-y-2">
+            <span className="seal-stamp px-2.5 py-0.5 text-xs">三维引擎提示</span>
+            <h3 className="font-serif-sc text-xl font-bold">{this.props.gardenName}</h3>
+            <p className="text-xs text-[#F6F2E9]/75">
+              当前环境无法创建 WebGL 上下文。您仍可切换至「八维图志」查阅该园的详尽史料与建筑档案。
+            </p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export const GardenExperienceView: React.FC = () => {
+  const {
+    selectedGardenId,
+    setSelectedGardenId,
+    experienceMode,
+    setExperienceMode,
+    dossierSection,
+    cameraMode,
+    setCameraMode,
+    activeViewpointIndex,
+    setActiveViewpointIndex,
+    atmosphere,
+    setSeason,
+    setTimeOfDay,
+    setWeather,
+    deconstruct,
+    setDeconstructEnabled,
+    setLayerExplosion,
+    toggleLayerVisibility,
+    setLayerOpacity,
+    toggleElementHidden,
+    showAllElements,
+    setSelectedElementId,
+    updateBuildingDissection,
+    setShowSightlines,
+    setShowTourPath,
+    resetDeconstruct,
+    openGardenInStudio,
+    toggleFavoriteGarden,
+    isFavoriteGarden,
+  } = useMuseumStore();
+
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [switcherQuery, setSwitcherQuery] = useState('');
+  const [splitDossierOpen, setSplitDossierOpen] = useState(false);
+  const [autoTourPlaying, setAutoTourPlaying] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
+    try {
+      return gardenSoundscape.isEnabled();
+    } catch {
+      return false;
+    }
+  });
+
+  const switcherRef = useRef<HTMLDivElement | null>(null);
+  const prevExperienceModeRef = useRef<ExperienceMode | null>(null);
+
+  // Automatically frame the 6-layer exploded stack in isometric view whenever entering deconstruct mode
+  useEffect(() => {
+    if (
+      experienceMode === 'deconstruct' &&
+      prevExperienceModeRef.current !== 'deconstruct'
+    ) {
+      setCameraMode('isometric');
+    }
+    prevExperienceModeRef.current = experienceMode;
+  }, [experienceMode, setCameraMode]);
+
+  const garden = useMemo(
+    () =>
+      GARDEN_BY_ID[selectedGardenId] ??
+      HERITAGE_NINE[0] ??
+      ALL_GARDENS[0],
+    [selectedGardenId],
+  );
+
+  const blueprint = useMemo(
+    () => (garden ? generateBlueprintForGarden(garden) : null),
+    [garden],
+  );
+
+  const viewpoints = useMemo(() => {
+    if (blueprint && blueprint.viewpoints.length > 0) return blueprint.viewpoints;
+    return garden?.scenicViewpoints ?? [];
+  }, [blueprint, garden]);
+
+  const activeViewpoint = viewpoints[activeViewpointIndex] ?? viewpoints[0] ?? null;
+
+  const selectedElement: GardenElement | null = useMemo(() => {
+    if (!blueprint || !deconstruct.selectedElementId) return null;
+    return blueprint.elements.find((el) => el.id === deconstruct.selectedElementId) ?? null;
+  }, [blueprint, deconstruct.selectedElementId]);
+
+  const selectedCatalogItem = selectedElement
+    ? ELEMENT_CATALOG_BY_KIND[selectedElement.kind]
+    : null;
+
+  const selectedSpecs =
+    selectedElement?.structuralSpec ?? selectedCatalogItem?.structuralSpec ?? null;
+
+  // Close garden switcher dropdown on outside click
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [switcherOpen]);
+
+  // Sync procedural Jiangnan soundscape atmosphere & clean up on unmount
+  useEffect(() => {
+    try {
+      gardenSoundscape.setAtmosphere(atmosphere);
+    } catch {
+      // Ignore Web Audio unavailable environments
+    }
+  }, [atmosphere]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        if (gardenSoundscape.isEnabled()) {
+          gardenSoundscape.setEnabled(false);
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
+
+  // Auto-tour viewpoint cycling
+  useEffect(() => {
+    if (!autoTourPlaying || viewpoints.length <= 1 || experienceMode !== 'tour') {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveViewpointIndex((activeViewpointIndex + 1) % viewpoints.length);
+    }, 6800);
+    return () => window.clearInterval(timer);
+  }, [autoTourPlaying, viewpoints.length, experienceMode, activeViewpointIndex, setActiveViewpointIndex]);
+
+  const filteredSwitcherGardens = useMemo(() => {
+    const q = switcherQuery.trim().toLowerCase();
+    const list = q
+      ? ALL_GARDENS.filter(
+          (g) =>
+            g.name.toLowerCase().includes(q) ||
+            g.pinyin.toLowerCase().includes(q) ||
+            g.district.includes(q) ||
+            (g.alias && g.alias.toLowerCase().includes(q)),
+        )
+      : ALL_GARDENS;
+    return [...list].sort(
+      (a, b) =>
+        Number(b.isWorldHeritage) - Number(a.isWorldHeritage) ||
+        Number(b.isFlagship) - Number(a.isFlagship) ||
+        a.batch - b.batch,
+    );
+  }, [switcherQuery]);
+
+  const handleSelectGarden = (gardenId: string) => {
+    setSelectedGardenId(gardenId);
+    setActiveViewpointIndex(0);
+    setSelectedElementId(null);
+    setAutoTourPlaying(false);
+    setSwitcherOpen(false);
+    setSwitcherQuery('');
+  };
+
+  const handleSwitchMode = (mode: ExperienceMode) => {
+    setExperienceMode(mode);
+    setAutoTourPlaying(false);
+    if (mode === 'deconstruct') {
+      setDeconstructEnabled(true);
+      setSplitDossierOpen(false);
+      setCameraMode('isometric');
+    } else if (mode === 'tour') {
+      setDeconstructEnabled(false);
+    }
+  };
+
+  const handleSelectViewpoint = (idx: number) => {
+    const vp = viewpoints[idx];
+    setActiveViewpointIndex(idx);
+    if (vp) {
+      setCameraMode(vp.mode === 'framing' ? 'framing' : 'viewpoint');
+    }
+  };
+
+  const handleToggleAutoTour = () => {
+    if (!autoTourPlaying && viewpoints.length > 0) {
+      const vp = viewpoints[activeViewpointIndex] ?? viewpoints[0];
+      setCameraMode(vp.mode === 'framing' ? 'framing' : 'viewpoint');
+    }
+    setAutoTourPlaying((v) => !v);
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    try {
+      gardenSoundscape.setAtmosphere(atmosphere);
+      gardenSoundscape.setEnabled(next);
+      setSoundEnabled(next);
+    } catch {
+      setSoundEnabled(false);
+    }
+  };
+
+  const handleViewStructureIn3D = (
+    structureName: string,
+    openDeconstruct = false,
+  ) => {
+    if (blueprint) {
+      const matched =
+        blueprint.elements.find(
+          (el) =>
+            el.name.includes(structureName) ||
+            structureName.includes(el.name) ||
+            (el.plaqueText &&
+              (el.plaqueText.includes(structureName) ||
+                structureName.includes(el.plaqueText))),
+        ) ??
+        blueprint.elements.find((el) => el.category === 'building');
+      if (matched) {
+        setSelectedElementId(matched.id);
+        if (openDeconstruct) {
+          updateBuildingDissection({ explode: 0.45 });
+        }
+      }
+    }
+    if (openDeconstruct) {
+      setExperienceMode('deconstruct');
+      setDeconstructEnabled(true);
+      setCameraMode('isometric');
+    } else {
+      setExperienceMode('tour');
+      setDeconstructEnabled(false);
+      setCameraMode('orbit');
+    }
+  };
+
+  if (!garden || !blueprint) {
+    return (
+      <div className="flex h-full items-center justify-center p-8 text-sm text-[#6E787B]">
+        正在加载园林三维数据……
+      </div>
+    );
+  }
+
+  const favorited = isFavoriteGarden(garden.id);
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#F6F2E9]">
+      {/* Sub-Header Bar: 108-Garden Instant Switcher + Mode Tabs + DIY CTA */}
+      <div className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#2E3A42]/14 bg-[#FBF9F4]/95 px-3 py-2 backdrop-blur-md sm:px-5">
+        {/* Left: Instant 108-Garden Switcher + Metadata */}
+        <div className="flex items-center gap-2.5">
+          <div ref={switcherRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setSwitcherOpen((o) => !o)}
+              className="flex items-center gap-2 rounded-xl border border-[#2E3A42]/18 bg-[#F6F2E9] px-3 py-1.5 text-left transition-colors hover:border-[#A9382C]"
+            >
+              {garden.isWorldHeritage ? (
+                <span className="seal-stamp px-1.5 py-0.5 text-[10px]">世遗</span>
+              ) : (
+                <span className="seal-stamp-outline px-1.5 py-0.5 text-[10px]">
+                  第{garden.batch}批
+                </span>
+              )}
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-serif-sc text-sm font-bold text-[#181F26] sm:text-base">
+                    {garden.name}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#6E787B] transition-transform ${
+                      switcherOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </div>
+              </div>
+            </button>
+
+            {/* Dropdown Searchable 108-Garden List */}
+            {switcherOpen && (
+              <div className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-[#2E3A42]/18 bg-[#FBF9F4] shadow-2xl sm:w-96 animate-ink-in">
+                <div className="border-b border-[#2E3A42]/10 bg-[#F6F2E9] p-2.5">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E787B]" />
+                    <input
+                      type="text"
+                      value={switcherQuery}
+                      onChange={(e) => setSwitcherQuery(e.target.value)}
+                      placeholder="秒切全部 108 座苏州园林（园名/拼音/区县）……"
+                      autoFocus
+                      className="w-full rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] py-1.5 pl-8 pr-3 text-xs text-[#181F26] outline-none focus:border-[#A9382C]"
+                    />
+                  </div>
+                </div>
+                <div className="museum-scroll max-h-80 overflow-y-auto p-1.5">
+                  {filteredSwitcherGardens.map((g) => {
+                    const active = g.id === garden.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => handleSelectGarden(g.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                          active
+                            ? 'bg-[#181F26] text-[#F6F2E9]'
+                            : 'text-[#181F26] hover:bg-[#EFE9DC]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-serif-sc font-semibold">
+                              {g.name}
+                            </span>
+                            {g.isWorldHeritage && (
+                              <Star className="h-3 w-3 fill-[#E5B977] text-[#E5B977]" />
+                            )}
+                          </div>
+                          <div
+                            className={`truncate text-[10px] ${
+                              active ? 'text-[#F6F2E9]/70' : 'text-[#6E787B]'
+                            }`}
+                          >
+                            {formatEra(g.era)} · {g.district} · {g.spatialArchetype}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
+                            active
+                              ? 'bg-[#A9382C] text-white'
+                              : 'bg-[#EFE9DC] text-[#6E787B]'
+                          }`}
+                        >
+                          第{g.batch}批
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {filteredSwitcherGardens.length === 0 && (
+                    <div className="p-4 text-center text-xs text-[#6E787B]">
+                      未找到匹配的园林
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="hidden items-center gap-2 text-xs text-[#6E787B] xl:flex">
+            <span>{formatEra(garden.era)}</span>
+            <span>·</span>
+            <span>{garden.district}</span>
+            <span>·</span>
+            <span className="max-w-[200px] truncate font-serif-sc text-[#A9382C]">
+              {garden.tagline}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => toggleFavoriteGarden(garden.id)}
+            className={`rounded-lg border p-1.5 transition-colors ${
+              favorited
+                ? 'border-[#A9382C] bg-[#A9382C]/10 text-[#A9382C]'
+                : 'border-[#2E3A42]/15 bg-[#FBF9F4] text-[#6E787B] hover:text-[#A9382C]'
+            }`}
+            title={favorited ? '取消藏园' : '加入藏园'}
+          >
+            <Heart className={`h-3.5 w-3.5 ${favorited ? 'fill-[#A9382C]' : ''}`} />
+          </button>
+        </div>
+
+        {/* Center: Seamless Experience Mode Tabs */}
+        <div className="flex items-center gap-1 rounded-xl border border-[#2E3A42]/14 bg-[#EFE9DC]/85 p-1">
+          {(
+            [
+              { id: 'tour', label: '沉浸游览', icon: Eye },
+              { id: 'deconstruct', label: '建筑拆解', icon: Layers },
+              { id: 'dossier', label: '八维图志', icon: BookOpen },
+            ] as Array<{
+              id: ExperienceMode;
+              label: string;
+              icon: React.ComponentType<{ className?: string }>;
+            }>
+          ).map((m) => {
+            const Icon = m.icon;
+            const active = experienceMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => handleSwitchMode(m.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  active
+                    ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
+                    : 'text-[#2E3A42] hover:bg-[#FBF9F4]'
+                }`}
+              >
+                <Icon
+                  className={`h-3.5 w-3.5 ${
+                    active ? 'text-[#E5B977]' : 'text-[#6E787B]'
+                  }`}
+                />
+                <span className="font-serif-sc">{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right: Split-Reading Drawer Toggle + Clone into DIY Studio CTA */}
+        <div className="flex items-center gap-2">
+          {experienceMode !== 'dossier' && (
+            <button
+              type="button"
+              onClick={() => setSplitDossierOpen((v) => !v)}
+              className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
+                splitDossierOpen
+                  ? 'border-[#181F26] bg-[#181F26] text-[#F6F2E9]'
+                  : 'border-[#2E3A42]/18 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]'
+              }`}
+              title="在三维场景旁同步展开八维图志对照阅读"
+            >
+              {splitDossierOpen ? (
+                <PanelRightClose className="h-3.5 w-3.5 text-[#E5B977]" />
+              ) : (
+                <PanelRightOpen className="h-3.5 w-3.5 text-[#B88B4A]" />
+              )}
+              对照图志
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => openGardenInStudio(garden.id)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4D6E59] px-3.5 py-1.5 text-xs font-semibold text-[#F6F2E9] shadow-xs transition-colors hover:bg-[#3A5745]"
+          >
+            <Hammer className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">以此园为蓝本 DIY 改建</span>
+            <span className="sm:hidden">DIY改建</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content Stage */}
+      {experienceMode === 'dossier' ? (
+        /* Full Monograph Mode */
+        <div className="museum-scroll flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+          <EncyclopediaDossier
+            garden={garden}
+            blueprint={blueprint}
+            initialSection={dossierSection}
+            onLaunchTour={() => handleSwitchMode('tour')}
+            onLaunchDeconstruct={() => handleSwitchMode('deconstruct')}
+            onLaunchStudio={() => openGardenInStudio(garden.id)}
+            onViewStructureIn3D={handleViewStructureIn3D}
+          />
+        </div>
+      ) : (
+        /* 3D Tour OR 3D Architectural Deconstruct Lab */
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          {/* Primary 3D Canvas Viewport */}
+          <div className="relative min-w-0 flex-1 overflow-hidden bg-[#161D23]">
+            <ExperienceViewportGuard gardenName={garden.name}>
+              <GardenViewport
+                blueprint={blueprint}
+                cameraMode={cameraMode}
+                activeViewpoint={activeViewpoint}
+                atmosphere={atmosphere}
+                deconstruct={deconstruct}
+                interactiveMode={
+                  experienceMode === 'deconstruct' ? 'deconstruct' : 'tour'
+                }
+                selectedElementId={deconstruct.selectedElementId}
+                onSelectElement={(id) => setSelectedElementId(id)}
+                className="h-full w-full"
+              />
+            </ExperienceViewportGuard>
+
+            {/* TOP HUD ROW: Unified Non-Overlapping Camera + Atmosphere Container */}
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
+              {/* Camera Perspective Switcher */}
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl p-1.5 hud-ink-panel">
+                {CAMERA_MODES.map((cm) => {
+                  const Icon = cm.icon;
+                  const active = cameraMode === cm.id;
+                  const compactHud =
+                    experienceMode === 'deconstruct' || splitDossierOpen;
+                  return (
+                    <button
+                      key={cm.id}
+                      type="button"
+                      onClick={() => {
+                        setAutoTourPlaying(false);
+                        setCameraMode(cm.id);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition-all ${
+                        active
+                          ? 'bg-[#A9382C] text-[#F6F2E9] shadow-xs'
+                          : 'text-[#F6F2E9]/82 hover:bg-[#F6F2E9]/12'
+                      }`}
+                      title={cm.label}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {compactHud ? (
+                        <span>{cm.shortLabel}</span>
+                      ) : (
+                        <>
+                          <span className="hidden 2xl:inline">{cm.label}</span>
+                          <span className="2xl:hidden">{cm.shortLabel}</span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Atmosphere Bar (Season / Time / Weather / Soundscape) */}
+              <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl p-1.5 hud-ink-panel">
+                {/* Season */}
+                <div className="flex items-center gap-0.5">
+                  {SEASONS.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSeason(s.id)}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                        atmosphere.season === s.id
+                          ? 'bg-[#4D6E59] text-[#F6F2E9]'
+                          : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="h-4 w-px bg-[#F6F2E9]/20" />
+
+                {/* Time of Day */}
+                <div className="flex items-center gap-0.5">
+                  {TIMES.map((t) => {
+                    const Icon = t.icon;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTimeOfDay(t.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                          atmosphere.timeOfDay === t.id
+                            ? 'bg-[#B88B4A] text-[#181F26]'
+                            : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span className="hidden sm:inline">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="h-4 w-px bg-[#F6F2E9]/20" />
+
+                {/* Weather */}
+                <div className="flex items-center gap-0.5">
+                  {WEATHERS.map((w) => {
+                    const Icon = w.icon;
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => setWeather(w.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                          atmosphere.weather === w.id
+                            ? 'bg-[#5C7F84] text-[#F6F2E9]'
+                            : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                        <span className="hidden sm:inline">{w.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="h-4 w-px bg-[#F6F2E9]/20" />
+
+                {/* Procedural Jiangnan Soundscape Toggle */}
+                <button
+                  type="button"
+                  onClick={handleToggleSound}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    soundEnabled
+                      ? 'bg-[#A9382C] text-[#F6F2E9]'
+                      : 'text-[#F6F2E9]/80 hover:bg-[#F6F2E9]/12'
+                  }`}
+                  title="开启或静音程序化江南古琴与流水声景"
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden xl:inline">古琴水声</span>
+                </button>
+              </div>
+            </div>
+
+            {/* First-Person WASD Contextual Helper Pill */}
+            {cameraMode === 'first_person' && (
+              <div className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full px-4 py-1.5 text-[11px] hud-ink-panel">
+                <span className="text-[#F1D59B]">第一人称漫步：</span>
+                使用 <kbd className="mx-0.5 rounded bg-white/15 px-1.5 py-0.5 font-mono">W A S D</kbd> 或方向键穿廊行走 · 鼠标拖拽环顾 · 点击园路瞬移
+              </div>
+            )}
+
+            {/* Floating Selected Architectural Element Card (in Tour Mode) */}
+            {experienceMode === 'tour' && selectedElement && (
+              <div className="pointer-events-auto absolute left-3 top-16 z-20 w-80 max-w-[calc(100%-1.5rem)] rounded-2xl p-4 hud-xuan-panel animate-ink-in">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="seal-stamp px-1.5 py-0.5 text-[10px]">
+                        {selectedCatalogItem?.name ?? selectedElement.category}
+                      </span>
+                      {selectedElement.plaqueText && (
+                        <span className="rounded bg-[#181F26] px-2 py-0.5 font-serif-sc text-[10px] tracking-widest text-[#F1D59B]">
+                          匾：{selectedElement.plaqueText}
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="mt-1.5 font-serif-sc text-lg font-bold text-[#181F26]">
+                      {selectedElement.name}
+                    </h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedElementId(null)}
+                    className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
+                    aria-label="关闭构件卡片"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {selectedElement.architecturalNote && (
+                  <p className="mt-2 text-xs leading-5 text-[#2E3A42]/90">
+                    {selectedElement.architecturalNote}
+                  </p>
+                )}
+
+                {selectedSpecs && (
+                  <div className="mt-2.5 space-y-1 rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/90 p-2.5 text-[11px]">
+                    <div>
+                      <span className="font-semibold text-[#181F26]">屋顶瓦作：</span>
+                      <span className="text-[#2E3A42]">{selectedSpecs.roof}</span>
+                    </div>
+                    <div>
+                      <span className="font-semibold text-[#181F26]">木构梁架：</span>
+                      <span className="text-[#2E3A42]">{selectedSpecs.timber}</span>
+                    </div>
+                    <div>
+                      <span className="font-semibold text-[#181F26]">格扇漏窗：</span>
+                      <span className="text-[#2E3A42]">{selectedSpecs.lattice}</span>
+                    </div>
+                    <div>
+                      <span className="font-semibold text-[#181F26]">台基柱础：</span>
+                      <span className="text-[#2E3A42]">{selectedSpecs.foundation}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExperienceMode('deconstruct');
+                      setDeconstructEnabled(true);
+                      updateBuildingDissection({ explode: 0.45 });
+                      setCameraMode('isometric');
+                    }}
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#A9382C] py-1.5 text-xs font-medium text-[#F6F2E9] hover:bg-[#8A2A20]"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    拆解此构筑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleElementHidden(selectedElement.id)}
+                    className="rounded-lg border border-[#2E3A42]/20 bg-[#FBF9F4] px-3 py-1.5 text-xs text-[#2E3A42] hover:border-[#181F26]"
+                  >
+                    {deconstruct.hiddenElementIds.includes(selectedElement.id)
+                      ? '恢复'
+                      : '暂拆'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* BOTTOM HUD: Curated Poetic Guided Viewpoint Strip (Tour Mode) */}
+            {experienceMode === 'tour' && viewpoints.length > 0 && (
+              <div className="pointer-events-auto absolute bottom-3 left-3 right-3 z-20 mx-auto max-w-4xl rounded-2xl p-3 hud-ink-panel">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  {/* Active Viewpoint Poetic Description */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="seal-stamp px-1.5 py-0.5 text-[10px]">
+                        {activeViewpoint?.mode === 'framing' ? '框景机位' : '经典赏景'}
+                      </span>
+                      <span className="font-serif-sc text-sm font-bold text-[#F6F2E9]">
+                        {activeViewpoint?.name}
+                      </span>
+                      <span className="text-xs text-[#E5B977]">
+                        {activeViewpoint?.subtitle}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-xs text-[#F6F2E9]/78">
+                      {activeViewpoint?.poeticQuote
+                        ? `「${activeViewpoint.poeticQuote}」 — ${activeViewpoint.description}`
+                        : activeViewpoint?.description}
+                    </p>
+                  </div>
+
+                  {/* Prev / Auto-Tour Play-Pause / Next */}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectViewpoint(
+                          (activeViewpointIndex - 1 + viewpoints.length) %
+                            viewpoints.length,
+                        )
+                      }
+                      className="rounded-lg bg-white/10 p-1.5 text-[#F6F2E9] hover:bg-white/20"
+                      aria-label="上一个景位"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleAutoTour}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                        autoTourPlaying
+                          ? 'bg-[#A9382C] text-white'
+                          : 'bg-[#F6F2E9] text-[#181F26] hover:bg-[#EFE9DC]'
+                      }`}
+                    >
+                      {autoTourPlaying ? (
+                        <>
+                          <Pause className="h-3.5 w-3.5" />
+                          暂停漫游
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3.5 w-3.5" />
+                          自动导览
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectViewpoint(
+                          (activeViewpointIndex + 1) % viewpoints.length,
+                        )
+                      }
+                      className="rounded-lg bg-white/10 p-1.5 text-[#F6F2E9] hover:bg-white/20"
+                      aria-label="下一个景位"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Viewpoint Pill Selector */}
+                <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto border-t border-white/10 pt-2">
+                  {viewpoints.map((vp, idx) => {
+                    const active = idx === activeViewpointIndex;
+                    return (
+                      <button
+                        key={vp.id}
+                        type="button"
+                        onClick={() => handleSelectViewpoint(idx)}
+                        className={`shrink-0 rounded-full px-3 py-1 text-[11px] transition-all ${
+                          active
+                            ? 'bg-[#E5B977] font-semibold text-[#181F26]'
+                            : 'bg-white/8 text-[#F6F2E9]/82 hover:bg-white/16'
+                        }`}
+                      >
+                        {idx + 1}. {vp.name}
+                      </button>
+                    );
+                  })}
+                  <span className="ml-auto hidden shrink-0 items-center gap-1 text-[10px] text-[#F6F2E9]/60 lg:inline-flex">
+                    <Sparkles className="h-3 w-3 text-[#E5B977]" />
+                    点击场景内任意亭台山石可鉴赏构造
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT DOCK: Architectural Deconstruct Panel (in Deconstruct Mode) */}
+          {experienceMode === 'deconstruct' && (
+            <div className="h-full w-full max-w-[385px] shrink-0">
+              <DeconstructPanel
+                garden={garden}
+                blueprint={blueprint}
+                deconstruct={deconstruct}
+                onSetLayerExplosion={setLayerExplosion}
+                onToggleLayerVisibility={toggleLayerVisibility}
+                onSetLayerOpacity={setLayerOpacity}
+                onSelectElement={setSelectedElementId}
+                onToggleElementHidden={toggleElementHidden}
+                onShowAllElements={showAllElements}
+                onUpdateBuildingDissection={updateBuildingDissection}
+                onSetShowSightlines={setShowSightlines}
+                onSetShowTourPath={setShowTourPath}
+                onResetDeconstruct={resetDeconstruct}
+              />
+            </div>
+          )}
+
+          {/* OPTIONAL RIGHT SPLIT-READING DRAWER: Encyclopedic Notes alongside 3D */}
+          {splitDossierOpen && experienceMode !== 'deconstruct' && (
+            <div className="museum-scroll h-full w-full max-w-[480px] shrink-0 overflow-y-auto border-l border-[#2E3A42]/16 bg-[#F6F2E9] p-4 shadow-xl animate-ink-in">
+              <div className="mb-3 flex items-center justify-between border-b border-[#2E3A42]/12 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="seal-stamp px-1.5 py-0.5 text-[10px]">
+                    对照阅览
+                  </span>
+                  <span className="font-serif-sc text-sm font-bold text-[#181F26]">
+                    {garden.name} · 八维图志
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSplitDossierOpen(false)}
+                  className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <EncyclopediaDossier
+                garden={garden}
+                blueprint={blueprint}
+                compact={true}
+                initialSection={dossierSection}
+                onViewStructureIn3D={handleViewStructureIn3D}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

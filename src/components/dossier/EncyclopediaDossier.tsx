@@ -1,0 +1,1053 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BookOpen,
+  Compass,
+  Eye,
+  Flower2,
+  Hammer,
+  Heart,
+  Landmark,
+  Layers,
+  MapPin,
+  Mountain,
+  ScrollText,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { GARDEN_BY_ID } from '../../data';
+import { useMuseumStore } from '../../store/museumStore';
+import type { GardenBlueprint } from '../../types/blueprint';
+import type { GardenDossier, GardenEra, GardenRecord } from '../../types/garden';
+
+const formatEra = (era: GardenEra) =>
+  ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
+
+export interface EncyclopediaDossierProps {
+  garden: GardenRecord;
+  blueprint?: GardenBlueprint | null;
+  initialSection?: keyof GardenDossier;
+  compact?: boolean;
+  onViewStructureIn3D?: (structureName: string, openDeconstruct?: boolean) => void;
+  onLaunchTour?: () => void;
+  onLaunchDeconstruct?: () => void;
+  onLaunchStudio?: () => void;
+}
+
+interface ChapterMeta {
+  id: keyof GardenDossier;
+  numeral: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+export const DOSSIER_CHAPTERS: ChapterMeta[] = [
+  { id: 'history', numeral: '一', label: '历史沿革与园主文脉', shortLabel: '历史沿革', icon: ScrollText },
+  { id: 'architecture', numeral: '二', label: '建筑形制与结构营造', shortLabel: '建筑形制', icon: Landmark },
+  { id: 'botany', numeral: '三', label: '园林植被与四时花木', shortLabel: '四时花木', icon: Flower2 },
+  { id: 'scenery', numeral: '四', label: '园景造型与造园理法', shortLabel: '造园理法', icon: Eye },
+  { id: 'literature', numeral: '五', label: '匾额楹联与诗词文脉', shortLabel: '匾额诗词', icon: BookOpen },
+  { id: 'layout', numeral: '六', label: '空间格局与游线赏析', shortLabel: '空间游线', icon: Compass },
+  { id: 'hydroRockery', numeral: '七', label: '水系山石与叠石工艺', shortLabel: '叠山理水', icon: Mountain },
+  { id: 'conservation', numeral: '八', label: '保护传承与游览贴士', shortLabel: '保护传承', icon: ShieldCheck },
+];
+
+/** Custom SVG Spatial Proportion Ring Chart */
+const SpatialProportionRing: React.FC<{
+  ratios: GardenRecord['ratios'];
+  size?: number;
+}> = ({ ratios, size = 148 }) => {
+  const total =
+    Math.max(1, ratios.water + ratios.architecture + ratios.greenery + ratios.rockery);
+  const r = 52;
+  const circumference = 2 * Math.PI * r;
+
+  const segments = [
+    { key: 'water', label: '水体', value: ratios.water, color: '#5C7F84' },
+    { key: 'architecture', label: '建筑', value: ratios.architecture, color: '#A9382C' },
+    { key: 'greenery', label: '花木', value: ratios.greenery, color: '#4D6E59' },
+    { key: 'rockery', label: '叠山', value: ratios.rockery, color: '#B88B4A' },
+  ];
+
+  let accumulated = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row">
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 140 140"
+        className="shrink-0"
+        role="img"
+        aria-label="园林四要素空间占比环图"
+      >
+        <circle
+          cx="70"
+          cy="70"
+          r={r}
+          fill="none"
+          stroke="rgba(46,58,66,0.1)"
+          strokeWidth="15"
+        />
+        {segments.map((seg) => {
+          const frac = seg.value / total;
+          const dash = frac * circumference;
+          const offset = -accumulated * circumference;
+          accumulated += frac;
+          return (
+            <circle
+              key={seg.key}
+              cx="70"
+              cy="70"
+              r={r}
+              fill="none"
+              stroke={seg.color}
+              strokeWidth="15"
+              strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeDashoffset={offset}
+              transform="rotate(-90 70 70)"
+            />
+          );
+        })}
+        <text
+          x="70"
+          y="66"
+          textAnchor="middle"
+          fontSize="12"
+          fontWeight="700"
+          fill="#181F26"
+        >
+          空间构成
+        </text>
+        <text
+          x="70"
+          y="82"
+          textAnchor="middle"
+          fontSize="10"
+          fill="#6E787B"
+        >
+          四要素比例
+        </text>
+      </svg>
+
+      <div className="grid w-full grid-cols-2 gap-2.5">
+        {segments.map((seg) => (
+          <div
+            key={seg.key}
+            className="flex items-center justify-between rounded-lg border border-[#2E3A42]/12 bg-[#FBF9F4] px-3 py-2"
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: seg.color }}
+              />
+              <span className="text-xs text-[#2E3A42]">{seg.label}</span>
+            </div>
+            <span className="font-serif-sc text-sm font-bold text-[#181F26]">
+              {seg.value}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
+  garden,
+  blueprint,
+  initialSection = 'history',
+  compact = false,
+  onViewStructureIn3D,
+  onLaunchTour,
+  onLaunchDeconstruct,
+  onLaunchStudio,
+}) => {
+  const [activeChapter, setActiveChapter] =
+    useState<keyof GardenDossier>(initialSection);
+  const [readAllMode, setReadAllMode] = useState<boolean>(!compact);
+  const sectionRefs = useRef<Partial<Record<keyof GardenDossier, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    setActiveChapter(initialSection);
+  }, [initialSection, garden.id]);
+
+  const handleSelectChapter = (chapterId: keyof GardenDossier) => {
+    setActiveChapter(chapterId);
+    if (readAllMode) {
+      const el = sectionRefs.current[chapterId];
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
+
+  const shouldShow = (chapterId: keyof GardenDossier) =>
+    readAllMode || activeChapter === chapterId;
+
+  const { dossier } = garden;
+
+  return (
+    <div className={compact ? 'space-y-4' : 'mx-auto max-w-[1260px] space-y-6'}>
+      {/* Monograph Title Banner */}
+      <header className="xuan-card lattice-frame relative overflow-hidden rounded-2xl p-5 sm:p-7">
+        <div
+          className="pointer-events-none absolute right-0 top-0 h-full w-2"
+          style={{ backgroundColor: garden.colorAccent || '#A9382C' }}
+        />
+
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {garden.isWorldHeritage ? (
+                <span className="seal-stamp px-2.5 py-1 text-xs">世界文化遗产</span>
+              ) : (
+                <span className="seal-stamp-outline px-2 py-0.5 text-[11px]">
+                  {garden.heritageLevel}
+                </span>
+              )}
+              <span className="rounded border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-2 py-0.5 text-[11px] font-medium text-[#7D5925]">
+                第{garden.batch}批《苏州园林名录》
+              </span>
+              <span className="rounded bg-[#EFE9DC] px-2 py-0.5 text-[11px] text-[#2E3A42]">
+                {formatEra(garden.era)} · {garden.district}
+              </span>
+              <span className="rounded bg-[#4D6E59]/10 px-2 py-0.5 text-[11px] text-[#355542]">
+                {garden.spatialArchetype}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h2
+                className={`font-serif-sc font-bold tracking-wide text-[#181F26] ${
+                  compact ? 'text-2xl' : 'text-3xl sm:text-4xl'
+                }`}
+              >
+                {garden.name}
+              </h2>
+              {garden.alias && (
+                <span className="text-xs text-[#6E787B]">又名：{garden.alias}</span>
+              )}
+              <span className="text-xs uppercase tracking-widest text-[#6E787B]">
+                {garden.pinyin}
+              </span>
+            </div>
+
+            <p className="font-serif-sc text-sm font-medium text-[#A9382C]">
+              「{garden.tagline}」
+            </p>
+            <p className="max-w-3xl text-sm leading-7 text-[#2E3A42]/90">
+              {garden.summary}
+            </p>
+          </div>
+
+          {/* Quick Actions & Metadata */}
+          <div className="flex shrink-0 flex-col gap-3 lg:items-end">
+            <div className="flex flex-wrap gap-2">
+              {onLaunchTour && (
+                <button
+                  type="button"
+                  onClick={onLaunchTour}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#181F26] px-3.5 py-2 text-xs font-medium text-[#F6F2E9] transition-colors hover:bg-[#A9382C]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  3D 沉浸游览
+                </button>
+              )}
+              {onLaunchDeconstruct && (
+                <button
+                  type="button"
+                  onClick={onLaunchDeconstruct}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#A9382C]/40 bg-[#A9382C]/8 px-3.5 py-2 text-xs font-medium text-[#A9382C] transition-colors hover:bg-[#A9382C] hover:text-white"
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  建筑拆解
+                </button>
+              )}
+              {onLaunchStudio && (
+                <button
+                  type="button"
+                  onClick={onLaunchStudio}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#4D6E59]/40 bg-[#4D6E59]/10 px-3.5 py-2 text-xs font-medium text-[#355542] transition-colors hover:bg-[#4D6E59] hover:text-white"
+                >
+                  <Hammer className="h-3.5 w-3.5" />
+                  DIY 改建
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg border border-[#2E3A42]/12 bg-[#F6F2E9]/75 px-3 py-1.5">
+                <div className="text-[10px] text-[#6E787B]">占地规模</div>
+                <div className="font-serif-sc text-xs font-bold text-[#181F26]">
+                  {garden.areaSqm.toLocaleString()} ㎡
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#2E3A42]/12 bg-[#F6F2E9]/75 px-3 py-1.5">
+                <div className="text-[10px] text-[#6E787B]">叠山石材</div>
+                <div className="font-serif-sc text-xs font-bold text-[#181F26]">
+                  {garden.rockeryType}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#2E3A42]/12 bg-[#F6F2E9]/75 px-3 py-1.5">
+                <div className="text-[10px] text-[#6E787B]">开放状态</div>
+                <div className="font-serif-sc text-xs font-bold text-[#355542]">
+                  {garden.openStatus}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Chapter Navigation Bar */}
+      <div className="sticky top-0 z-20 rounded-xl border border-[#2E3A42]/14 bg-[#F6F2E9]/95 p-2 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {DOSSIER_CHAPTERS.map((ch) => {
+              const Icon = ch.icon;
+              const isActive = activeChapter === ch.id;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => handleSelectChapter(ch.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
+                    isActive
+                      ? 'bg-[#181F26] font-medium text-[#F6F2E9]'
+                      : 'text-[#2E3A42] hover:bg-[#EFE9DC]'
+                  }`}
+                >
+                  <Icon
+                    className={`h-3.5 w-3.5 ${
+                      isActive ? 'text-[#E5B977]' : 'text-[#6E787B]'
+                    }`}
+                  />
+                  <span>{compact ? ch.shortLabel : `${ch.numeral}·${ch.shortLabel}`}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setReadAllMode((v) => !v)}
+            className="shrink-0 rounded-lg border border-[#2E3A42]/18 bg-[#FBF9F4] px-2.5 py-1.5 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
+          >
+            {readAllMode ? '切换分章精读' : '展开八维全卷'}
+          </button>
+        </div>
+      </div>
+
+      {/* Eight Monograph Chapters */}
+      <div className="space-y-6">
+        {/* Chapter 1: 历史沿革与园主文脉 */}
+        {shouldShow('history') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.history = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">一</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                历史沿革与园主文脉
+              </h3>
+              <span className="ml-auto text-xs text-[#6E787B]">
+                始建：{garden.foundedYear}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.history.overview}
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-xl bg-[#F6F2E9]/85 p-4">
+                  <div className="text-xs font-medium text-[#A9382C]">
+                    历代园主与营建脉络
+                  </div>
+                  <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                    {dossier.history.founders}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#F6F2E9]/85 p-4">
+                  <div className="text-xs font-medium text-[#355542]">
+                    文化地位与园林史价值
+                  </div>
+                  <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                    {dossier.history.culturalSignificance}
+                  </p>
+                </div>
+              </div>
+
+              {dossier.history.timeline.length > 0 && (
+                <div className="pt-2">
+                  <div className="mb-3 text-xs font-medium text-[#6E787B]">
+                    纪年大事记
+                  </div>
+                  <ol className="relative space-y-3 border-l-2 border-[#B88B4A]/45 pl-5">
+                    {dossier.history.timeline.map((item, idx) => (
+                      <li key={idx} className="relative text-xs leading-6">
+                        <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#FBF9F4] bg-[#A9382C]" />
+                        <span className="font-serif-sc font-bold text-[#181F26]">
+                          {item.year}
+                        </span>
+                        <span className="mx-2 text-[#B88B4A]">—</span>
+                        <span className="text-[#2E3A42]/90">{item.event}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 2: 建筑形制与结构营造 */}
+        {shouldShow('architecture') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.architecture = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">二</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                建筑形制与结构营造
+              </h3>
+              <div className="ml-auto flex flex-wrap gap-1">
+                {dossier.architecture.roofStyles.map((rs) => (
+                  <span
+                    key={rs}
+                    className="rounded border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-2 py-0.5 text-[11px] text-[#7D5925]"
+                  >
+                    {rs}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.architecture.overview}
+              </p>
+
+              {/* Key Structures with Direct 3D View Links */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {dossier.architecture.keyStructures.map((st, idx) => (
+                  <div
+                    key={`${st.name}-${idx}`}
+                    className="flex flex-col justify-between rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/70 p-4"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-serif-sc text-base font-bold text-[#181F26]">
+                          {st.name}
+                        </h4>
+                        <span className="rounded bg-[#181F26]/8 px-2 py-0.5 text-[10px] font-medium text-[#2E3A42]">
+                          {st.kind}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-6 text-[#2E3A42]/88">
+                        {st.description}
+                      </p>
+                      {st.highlight && (
+                        <div className="rounded-md border border-[#B88B4A]/30 bg-[#FBF9F4] px-2.5 py-1.5 text-[11px] text-[#7A5722]">
+                          <Sparkles className="mr-1 inline h-3 w-3 text-[#B88B4A]" />
+                          营造亮点：{st.highlight}
+                        </div>
+                      )}
+                    </div>
+
+                    {onViewStructureIn3D && (
+                      <div className="mt-3 flex items-center gap-2 border-t border-[#2E3A42]/10 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onViewStructureIn3D(st.name, false)}
+                          className="inline-flex items-center gap-1 rounded-md bg-[#181F26] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#4D6E59]"
+                        >
+                          <Eye className="h-3 w-3" />
+                          在3D中查看此构筑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onViewStructureIn3D(st.name, true)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#A9382C]/35 bg-[#A9382C]/8 px-2.5 py-1 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
+                        >
+                          <Layers className="h-3 w-3" />
+                          解剖结构
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {dossier.architecture.craftHighlights.length > 0 && (
+                <div className="rounded-xl border border-[#2E3A42]/10 bg-[#FBF9F4] p-4">
+                  <div className="text-xs font-medium text-[#6E787B]">
+                    苏作营造细节提要
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {dossier.architecture.craftHighlights.map((ch) => (
+                      <span
+                        key={ch}
+                        className="rounded-lg border border-[#2E3A42]/14 bg-[#F6F2E9] px-2.5 py-1 text-xs text-[#2E3A42]"
+                      >
+                        {ch}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 3: 园林植被与四时花木 */}
+        {shouldShow('botany') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.botany = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">三</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                园林植被与四时花木
+              </h3>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.botany.overview}
+              </p>
+
+              {/* Four-Season Palette Cards */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { label: '春 · 芳菲', text: dossier.botany.fourSeasonPalette.spring, color: '#4D6E59', bg: '#EDF4EF' },
+                  { label: '夏 · 清荫', text: dossier.botany.fourSeasonPalette.summer, color: '#3E7A74', bg: '#EBF4F3' },
+                  { label: '秋 · 枫桂', text: dossier.botany.fourSeasonPalette.autumn, color: '#B86A35', bg: '#F8EFE6' },
+                  { label: '冬 · 岁寒', text: dossier.botany.fourSeasonPalette.winter, color: '#A9382C', bg: '#F7ECEA' },
+                ].map((s) => (
+                  <div
+                    key={s.label}
+                    className="rounded-xl border border-[#2E3A42]/10 p-3.5"
+                    style={{ backgroundColor: s.bg }}
+                  >
+                    <div
+                      className="font-serif-sc text-xs font-bold"
+                      style={{ color: s.color }}
+                    >
+                      {s.label}
+                    </div>
+                    <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                      {s.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Signature Plants */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {dossier.botany.signaturePlants.map((plant, idx) => (
+                  <div
+                    key={`${plant.name}-${idx}`}
+                    className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/75 p-3.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-serif-sc text-sm font-bold text-[#181F26]">
+                        {plant.name}
+                      </span>
+                      <span className="rounded-full bg-[#4D6E59]/12 px-2 py-0.5 text-[10px] font-medium text-[#355542]">
+                        {plant.season}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-5 text-[#6E787B]">
+                      {plant.symbolism}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {dossier.botany.ancientTrees.length > 0 && (
+                <div className="rounded-xl border border-[#4D6E59]/25 bg-[#4D6E59]/6 p-4">
+                  <div className="text-xs font-semibold text-[#355542]">
+                    名木古树档案
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {dossier.botany.ancientTrees.map((tree) => (
+                      <span
+                        key={tree}
+                        className="rounded-lg border border-[#4D6E59]/30 bg-[#FBF9F4] px-2.5 py-1 text-xs text-[#181F26]"
+                      >
+                        {tree}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 4: 园景造型与造园理法 */}
+        {shouldShow('scenery') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.scenery = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">四</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                园景造型与造园理法
+              </h3>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.scenery.overview}
+              </p>
+
+              <div className="rounded-xl border-l-4 border-[#B88B4A] bg-[#F6F2E9]/90 px-4 py-3 text-xs leading-6 text-[#2E3A42]">
+                <span className="font-serif-sc font-bold text-[#7D5925]">
+                  空间节奏与开合韵律：
+                </span>
+                {dossier.scenery.spatialRhythm}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {dossier.scenery.techniques.map((tech, idx) => (
+                  <div
+                    key={`${tech.name}-${idx}`}
+                    className="rounded-xl border border-[#2E3A42]/12 bg-[#FBF9F4] p-3.5"
+                  >
+                    <span className="seal-stamp-outline px-2 py-0.5 text-[11px]">
+                      {tech.name}
+                    </span>
+                    <p className="mt-2 text-xs leading-6 text-[#2E3A42]/90">
+                      {tech.example}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-[#F6F2E9]/75 p-3.5">
+                  <div className="text-[11px] font-medium text-[#6E787B]">
+                    苏式花街铺地纹样
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {dossier.scenery.pavingPatterns.map((p) => (
+                      <span
+                        key={p}
+                        className="rounded border border-[#2E3A42]/15 bg-[#FBF9F4] px-2 py-0.5 text-xs text-[#181F26]"
+                      >
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#F6F2E9]/75 p-3.5">
+                  <div className="text-[11px] font-medium text-[#6E787B]">
+                    粉墙漏窗与格扇花纹
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {dossier.scenery.latticeMotifs.map((l) => (
+                      <span
+                        key={l}
+                        className="rounded border border-[#2E3A42]/15 bg-[#FBF9F4] px-2 py-0.5 text-xs text-[#181F26]"
+                      >
+                        {l}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 5: 匾额楹联与诗词文脉 */}
+        {shouldShow('literature') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.literature = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">五</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                匾额楹联与诗词文脉
+              </h3>
+            </div>
+
+            <div className="mt-4 space-y-5">
+              {/* Classical Carved Plaques (匾额) */}
+              {dossier.literature.plaques.length > 0 && (
+                <div>
+                  <div className="mb-2.5 text-xs font-medium text-[#6E787B]">
+                    名匾题额
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {dossier.literature.plaques.map((plaque, idx) => (
+                      <div
+                        key={`${plaque.text}-${idx}`}
+                        className="overflow-hidden rounded-xl border border-[#B88B4A]/40 bg-[#FBF9F4]"
+                      >
+                        <div className="flex items-center justify-between bg-[#1F272E] px-4 py-3 text-[#F6F2E9]">
+                          <span className="font-serif-sc text-lg font-bold tracking-[0.22em] text-[#F1D59B]">
+                            {plaque.text}
+                          </span>
+                          <span className="seal-stamp h-5 w-5 text-[10px]">匾</span>
+                        </div>
+                        <div className="space-y-1 p-3.5 text-xs">
+                          <div className="font-medium text-[#A9382C]">
+                            悬于：{plaque.location}
+                          </div>
+                          <p className="leading-5 text-[#2E3A42]/88">
+                            {plaque.meaning}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Classical Vertical Couplets (楹联) */}
+              {dossier.literature.couplets.length > 0 && (
+                <div>
+                  <div className="mb-2.5 text-xs font-medium text-[#6E787B]">
+                    厅堂楹联
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {dossier.literature.couplets.map((cp, idx) => (
+                      <div
+                        key={idx}
+                        className="flex flex-col justify-between rounded-xl border border-[#2E3A42]/14 bg-[#F4EFE4] p-4"
+                      >
+                        <div className="flex items-center justify-center gap-6 py-2">
+                          <div className="vertical-text max-h-56 rounded border border-[#B88B4A]/45 bg-[#FBF9F4] px-3 py-3 font-serif-sc text-sm font-semibold text-[#181F26] shadow-2xs">
+                            {cp.upper}
+                          </div>
+                          <div className="flex flex-col items-center gap-2">
+                            <span className="seal-stamp px-1.5 py-1 text-[10px]">
+                              楹联
+                            </span>
+                            <span className="text-[11px] text-[#6E787B]">
+                              {cp.location}
+                            </span>
+                          </div>
+                          <div className="vertical-text max-h-56 rounded border border-[#B88B4A]/45 bg-[#FBF9F4] px-3 py-3 font-serif-sc text-sm font-semibold text-[#181F26] shadow-2xs">
+                            {cp.lower}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Classical Poems (题咏诗词) */}
+              {dossier.literature.poems.length > 0 && (
+                <div>
+                  <div className="mb-2.5 text-xs font-medium text-[#6E787B]">
+                    历代题咏
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {dossier.literature.poems.map((poem, idx) => (
+                      <blockquote
+                        key={idx}
+                        className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/85 p-4"
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-serif-sc text-sm font-bold text-[#181F26]">
+                            《{poem.title}》
+                          </span>
+                          <span className="text-xs text-[#6E787B]">
+                            {poem.author}
+                          </span>
+                        </div>
+                        <p className="mt-2 whitespace-pre-line font-serif-sc text-sm leading-7 text-[#2E3A42]">
+                          {poem.excerpt}
+                        </p>
+                      </blockquote>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 6: 空间格局与游线赏析 */}
+        {shouldShow('layout') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.layout = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">六</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                空间格局与游线赏析
+              </h3>
+              <span className="ml-auto rounded bg-[#4D6E59]/12 px-2 py-0.5 text-xs font-medium text-[#355542]">
+                {garden.spatialArchetype}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-5">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.layout.overview}
+              </p>
+
+              {/* Spatial Proportion Ring */}
+              <div className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/70 p-4">
+                <SpatialProportionRing ratios={garden.ratios} />
+              </div>
+
+              {/* Zones */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {dossier.layout.zones.map((z, idx) => (
+                  <div
+                    key={`${z.name}-${idx}`}
+                    className="rounded-xl border border-[#2E3A42]/12 bg-[#FBF9F4] p-3.5"
+                  >
+                    <div className="font-serif-sc text-sm font-bold text-[#181F26]">
+                      {z.name}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-[#6E787B]">
+                      {z.character}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Classic Touring Route */}
+              <div>
+                <div className="mb-2 text-xs font-medium text-[#6E787B]">
+                  推荐游园动线（步移景异）
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {dossier.layout.touringRoute.map((stop, idx) => (
+                    <React.Fragment key={`${stop}-${idx}`}>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2E3A42]/15 bg-[#FBF9F4] px-3 py-1 text-xs font-medium text-[#181F26]">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#A9382C] text-[10px] text-white">
+                          {idx + 1}
+                        </span>
+                        {stop}
+                      </span>
+                      {idx < dossier.layout.touringRoute.length - 1 && (
+                        <span className="text-[#B88B4A]">→</span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F6F2E9]/85 p-3.5 text-xs leading-6 text-[#2E3A42]">
+                <span className="font-medium text-[#181F26]">视线与轴线赏析：</span>
+                {dossier.layout.sightlineNotes}
+                {blueprint && blueprint.sightlines.length > 0 && (
+                  <span className="ml-2 text-[#4D6E59]">
+                    （三维模型含 {blueprint.sightlines.length} 条可交互透视线分析）
+                  </span>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 7: 水系山石与叠石工艺 */}
+        {shouldShow('hydroRockery') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.hydroRockery = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">七</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                水系山石与叠石工艺
+              </h3>
+              <span className="ml-auto rounded bg-[#5C7F84]/15 px-2.5 py-0.5 text-xs font-medium text-[#37595E]">
+                {garden.rockeryType}
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <p className="text-sm leading-7 text-[#2E3A42]/90">
+                {dossier.hydroRockery.overview}
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="rounded-xl bg-[#EAF1F2] p-4">
+                  <div className="text-xs font-bold text-[#37595E]">理水布局</div>
+                  <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                    {dossier.hydroRockery.waterSystem}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#F3EFE6] p-4">
+                  <div className="text-xs font-bold text-[#7A5722]">叠山佳作</div>
+                  <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                    {dossier.hydroRockery.rockeryMasterwork}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#EFECE8] p-4">
+                  <div className="text-xs font-bold text-[#2E3A42]">叠石工法</div>
+                  <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                    {dossier.hydroRockery.stoneCraft}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Chapter 8: 保护传承与游览贴士 */}
+        {shouldShow('conservation') && (
+          <section
+            ref={(el) => {
+              sectionRefs.current.conservation = el;
+            }}
+            className="xuan-card scroll-mt-20 rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 border-b border-[#2E3A42]/10 pb-3">
+              <span className="seal-stamp h-6 w-6 text-xs">八</span>
+              <h3 className="font-serif-sc text-lg font-bold text-[#181F26]">
+                保护传承与游览贴士
+              </h3>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/70 p-4">
+                <div className="text-xs font-bold text-[#A9382C]">保护级别与修缮</div>
+                <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                  {dossier.conservation.protectionNotes}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/70 p-4">
+                <div className="text-xs font-bold text-[#355542]">匠艺师承脉络</div>
+                <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                  {dossier.conservation.craftsmanLineage}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/70 p-4">
+                <div className="text-xs font-bold text-[#7A5722]">赏园与寻访贴士</div>
+                <p className="mt-1.5 text-xs leading-6 text-[#2E3A42]">
+                  {dossier.conservation.visitingTips}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2E3A42]/10 bg-[#FBF9F4] px-4 py-3 text-xs text-[#6E787B]">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-[#A9382C]" />
+                {garden.district} · {garden.address}
+              </span>
+              <span>
+                北纬 {garden.coordinates.lat.toFixed(4)}° · 东经{' '}
+                {garden.coordinates.lng.toFixed(4)}°
+              </span>
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Slide-over Monograph Drawer triggered whenever `openDossier(id)` is called
+ * from MuseumHome or GardenCatalog.
+ */
+export const DossierSlideOver: React.FC = () => {
+  const {
+    dossierOpen,
+    dossierGardenId,
+    dossierSection,
+    closeDossier,
+    openGardenInImmerse,
+    openGardenInStudio,
+    isFavoriteGarden,
+    toggleFavoriteGarden,
+  } = useMuseumStore();
+
+  if (!dossierOpen || !dossierGardenId) return null;
+  const garden = GARDEN_BY_ID[dossierGardenId];
+  if (!garden) return null;
+
+  const favorited = isFavoriteGarden(garden.id);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#181F26]/55 backdrop-blur-xs"
+      onClick={closeDossier}
+    >
+      <aside
+        className="museum-scroll relative flex h-full w-full max-w-4xl flex-col overflow-y-auto bg-[#F6F2E9] shadow-2xl animate-ink-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sticky Drawer Top Bar */}
+        <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#2E3A42]/14 bg-[#F6F2E9]/95 px-5 py-3.5 backdrop-blur-md">
+          <div className="flex items-center gap-2.5">
+            <span className="seal-stamp px-2 py-0.5 text-xs">八维图志</span>
+            <span className="font-serif-sc text-base font-bold text-[#181F26]">
+              {garden.name}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleFavoriteGarden(garden.id)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                favorited
+                  ? 'border-[#A9382C] bg-[#A9382C]/10 text-[#A9382C]'
+                  : 'border-[#2E3A42]/18 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${favorited ? 'fill-[#A9382C]' : ''}`} />
+              {favorited ? '已藏' : '藏园'}
+            </button>
+            <button
+              type="button"
+              onClick={closeDossier}
+              className="rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:bg-[#181F26] hover:text-white"
+              aria-label="关闭图志抽屉"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <EncyclopediaDossier
+            garden={garden}
+            initialSection={dossierSection}
+            onLaunchTour={() => openGardenInImmerse(garden.id, false)}
+            onLaunchDeconstruct={() => openGardenInImmerse(garden.id, true)}
+            onLaunchStudio={() => openGardenInStudio(garden.id)}
+            onViewStructureIn3D={(_, openDeconstruct) =>
+              openGardenInImmerse(garden.id, Boolean(openDeconstruct))
+            }
+          />
+        </div>
+      </aside>
+    </div>
+  );
+};

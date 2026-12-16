@@ -1,0 +1,263 @@
+@import "tailwindcss";
+
+@theme {
+  /* Contemporary Song-Ming Jiangnan Museum Palette */
+  --color-xuan: #F6F2E9;
+  --color-parchment: #EFE9DC;
+  --color-ivory: #FBF9F4;
+  --color-ink: #181F26;
+  --color-charcoal: #2E3A42;
+  --color-cinnabar: #A9382C;
+  --color-cinnabar-deep: #8A2A20;
+  --color-celadon: #4D6E59;
+  --color-celadon-soft: #6D8E79;
+  --color-taihu: #6E787B;
+  --color-osmanthus: #B88B4A;
+  --color-water-jade: #5C7F84;
+  --color-hairline: #DCD3C2;
+
+  /* Typography */
+  --font-serif-sc: "Noto Serif SC", "Songti SC", "STSong", "华文宋体", Georgia, serif;
+  --font-sans-sc: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --bg-xuan: #F6F2E9;
+  --bg-parchment: #EFE9DC;
+  --bg-ivory: #FBF9F4;
+  --text-ink: #181F26;
+  --text-charcoal: #2E3A42;
+  --text-stone: #6E787B;
+  --accent-cinnabar: #A9382C;
+  --accent-celadon: #4D6E59;
+  --accent-osmanthus: #B88B4A;
+  --border-lattice: rgba(46, 58, 66, 0.13);
+  --border-lattice-strong: rgba(46, 58, 66, 0.24);
+  --shadow-museum: 0 10px 30px -12px rgba(24, 31, 38, 0.12), 0 2px 6px -2px rgba(24, 31, 38, 0.06);
+  --shadow-hud: 0 12px 32px -8px rgba(15, 20, 26, 0.35);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100%;
+  background-color: var(--bg-xuan);
+  color: var(--text-ink);
+  font-family: var(--font-sans-sc);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Serif Display & Classical Poetry Helpers */
+.font-serif-sc {
+  font-family: var(--font-serif-sc);
+}
+
+.font-sans-sc {
+  font-family: var(--font-sans-sc);
+}
+
+.vertical-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 0.18em;
+}
+
+/* Subtle Xuan Paper Surface & Silk Wash */
+.xuan-surface {
+  background-color: var(--bg-xuan);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(184, 139, 74, 0.05), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(77, 110, 89, 0.05), transparent 45%);
+}
+
+.parchment-surface {
+  background-color: var(--bg-parchment);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 253, 248, 0.45) 0%,
+    rgba(239, 233, 220, 0.9) 100%
+  );
+}
+
+/* Museum Card & Panel Styling */
+.xuan-card {
+  background-color: var(--bg-ivory);
+  border: 1px solid var(--border-lattice);
+  box-shadow: 0 1px 2px rgba(24, 31, 38, 0.04);
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
+}
+
+.xuan-card:hover {
+  border-color: rgba(169, 56, 44, 0.3);
+  box-shadow: var(--shadow-museum);
+}
+
+.xuan-panel {
+  background-color: rgba(251, 249, 244, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-lattice);
+  box-shadow: var(--shadow-museum);
+}
+
+/* Dark Ink-Slate Glass Overlay for 3D Viewport HUD */
+.hud-ink-panel {
+  background: rgba(24, 31, 38, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(246, 242, 233, 0.14);
+  color: #F6F2E9;
+  box-shadow: var(--shadow-hud);
+}
+
+.hud-xuan-panel {
+  background: rgba(246, 242, 233, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(46, 58, 66, 0.18);
+  color: #181F26;
+  box-shadow: var(--shadow-museum);
+}
+
+/* Cinnabar Seal Stamp Motifs (朱文印 / 白文印) */
+.seal-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent-cinnabar);
+  color: #F6F2E9;
+  font-family: var(--font-serif-sc);
+  font-weight: 600;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(246, 242, 233, 0.65),
+    0 1px 3px rgba(169, 56, 44, 0.25);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  user-select: none;
+}
+
+.seal-stamp-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-cinnabar);
+  border: 1.5px solid var(--accent-cinnabar);
+  background-color: rgba(169, 56, 44, 0.04);
+  font-family: var(--font-serif-sc);
+  font-weight: 600;
+  border-radius: 3px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Classical Suzhou Lattice Hairlines & Architectural Dividers */
+.lattice-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(46, 58, 66, 0.18) 12%,
+    rgba(184, 139, 74, 0.45) 50%,
+    rgba(46, 58, 66, 0.18) 88%,
+    transparent 100%
+  );
+}
+
+.lattice-frame {
+  position: relative;
+  border: 1px solid var(--border-lattice);
+}
+
+.lattice-frame::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(184, 139, 74, 0.2);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* Full-Viewport 3D Canvas Utilities */
+.canvas-viewport-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2B3740 0%, #161D23 100%);
+  user-select: none;
+}
+
+.canvas-viewport-root canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+}
+
+/* Refined Jiangnan Scrollbars */
+.museum-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.museum-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.museum-scroll::-webkit-scrollbar-thumb {
+  background: rgba(110, 120, 123, 0.3);
+  border-radius: 999px;
+}
+
+.museum-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 120, 123, 0.55);
+}
+
+/* Subtle Entrance Animation */
+@keyframes inkFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-ink-in {
+  animation: inkFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Custom Range Sliders for Deconstruction & Atmosphere Controls */
+input[type="range"].garden-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(110, 120, 123, 0.28);
+  outline: none;
+}
+
+input[type="range"].garden-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #A9382C;
+  border: 2px solid #F6F2E9;
+  box-shadow: 0 1px 4px rgba(24, 31, 38, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].garden-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
