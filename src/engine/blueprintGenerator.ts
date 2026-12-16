@@ -1,732 +1,42 @@
 import type {
-  DeconstructState,
   ElementKind,
   GardenBlueprint,
-  GardenElement,
   LatticePattern,
-  RoofStyle,
-  SightlineVector,
-  TerrainCellType,
   TimberFinish,
 } from '../types/blueprint';
-import type { GardenRecord, RockeryType, ScenicViewpoint } from '../types/garden';
+import type { GardenRecord } from '../types/garden';
+import {
+  BlueprintBuilder,
+  DEFAULT_DECONSTRUCT_STATE,
+  gridToWorld,
+  hashString,
+  inferFloraKind,
+  inferKindFromStructure,
+  mulberry32,
+  sampleTerrainElevation,
+  worldToGrid,
+} from './blueprintBuilder';
+import {
+  buildFlagshipRemainingBlueprint,
+  hasFlagshipRemainingBlueprint,
+} from './blueprintsFlagshipRemaining';
+import {
+  buildRegistryBatch12Blueprint,
+  hasRegistryBatch12Blueprint,
+} from './blueprintsRegistryBatch1_2';
+import {
+  buildRegistryBatch34Blueprint,
+  hasRegistryBatch34Blueprint,
+} from './blueprintsRegistryBatch3_4';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
 
-// ============================================================================
-// Canonical Default Deconstruction State
-// ============================================================================
-
-export const DEFAULT_DECONSTRUCT_STATE: DeconstructState = {
-  enabled: false,
-  layerExplosion: 0,
-  visibleLayers: {
-    terrain: true,
-    rockery: true,
-    walls: true,
-    corridors: true,
-    buildings: true,
-    flora: true,
-  },
-  layerOpacity: {
-    terrain: 1,
-    rockery: 1,
-    walls: 1,
-    corridors: 1,
-    buildings: 1,
-    flora: 1,
-  },
-  hiddenElementIds: [],
-  selectedElementId: null,
-  buildingDissection: {
-    roof: true,
-    timber: true,
-    lattice: true,
-    foundation: true,
-    explode: 0,
-  },
-  showSightlines: false,
-  showTourPath: false,
+export {
+  BlueprintBuilder,
+  DEFAULT_DECONSTRUCT_STATE,
+  gridToWorld,
+  sampleTerrainElevation,
+  worldToGrid,
 };
-
-// ============================================================================
-// Grid <-> World Coordinate Helpers (Shared by Scene Engine & Studio)
-// ============================================================================
-
-export function gridToWorld(
-  row: number,
-  col: number,
-  gridSize: number,
-  cellSize: number,
-): { x: number; z: number } {
-  const half = (gridSize * cellSize) / 2;
-  return {
-    x: (col + 0.5) * cellSize - half,
-    z: (row + 0.5) * cellSize - half,
-  };
-}
-
-export function worldToGrid(
-  x: number,
-  z: number,
-  gridSize: number,
-  cellSize: number,
-): { row: number; col: number } {
-  const half = (gridSize * cellSize) / 2;
-  const col = Math.max(0, Math.min(gridSize - 1, Math.floor((x + half) / cellSize)));
-  const row = Math.max(0, Math.min(gridSize - 1, Math.floor((z + half) / cellSize)));
-  return { row, col };
-}
-
-function getCellElevationRaw(terrain: TerrainCellType[][], r: number, c: number): number {
-  const n = terrain.length;
-  if (n === 0) return 0;
-  const rr = Math.max(0, Math.min(n - 1, r));
-  const row = terrain[rr];
-  if (!row || row.length === 0) return 0;
-  const cc = Math.max(0, Math.min(row.length - 1, c));
-  const cell = row[cc];
-  if (cell === 'water') return -0.52;
-  if (cell === 'mound') return 1.15;
-  if (cell === 'path') return 0.03;
-  if (cell === 'paving') return 0.02;
-  return 0.0;
-}
-
-/**
- * Shared bilinear heightmap + mound dome sampler matching GardenSceneEngine.rebuildTerrain.
- * Returns -0.52 in water, ~0 on flat land (0..0.03), and 1.15 + dome on mound peaks.
- */
-export function sampleTerrainElevation(
-  terrain: TerrainCellType[][],
-  gridSize: number,
-  cellSize: number,
-  x: number,
-  z: number,
-): number {
-  if (!terrain.length || gridSize <= 0 || cellSize <= 0) return 0;
-  const half = (gridSize * cellSize) / 2;
-  const fc = (x + half) / cellSize - 0.5;
-  const fr = (z + half) / cellSize - 0.5;
-  const c0 = Math.floor(fc);
-  const r0 = Math.floor(fr);
-  const tx = Math.max(0, Math.min(1, fc - c0));
-  const tz = Math.max(0, Math.min(1, fr - r0));
-
-  const h00 = getCellElevationRaw(terrain, r0, c0);
-  const h10 = getCellElevationRaw(terrain, r0, c0 + 1);
-  const h01 = getCellElevationRaw(terrain, r0 + 1, c0);
-  const h11 = getCellElevationRaw(terrain, r0 + 1, c0 + 1);
-  const hTop = h00 + (h10 - h00) * tx;
-  const hBot = h01 + (h11 - h01) * tx;
-  let h = hTop + (hBot - hTop) * tz;
-
-  if (h > 0.25) {
-    h += Math.sin(x * 0.55) * Math.cos(z * 0.55) * 0.14;
-  }
-  return h;
-}
-
-const AQUATIC_OR_WATERSIDE_KINDS = new Set<ElementKind>([
-  'lotus_pond',
-  'waterside_lounge',
-  'stone_boat',
-  'corridor_water',
-  'bridge_zigzag',
-  'bridge_arch',
-  'stepping_stones',
-]);
-
-function getElementCollisionBox(el: GardenElement): { hx: number; y0: number; y1: number; hz: number } {
-  const s = el.scale || 1;
-  if (el.visualVariant === 'pagoda') {
-    return { hx: 2.9 * s, y0: 0, y1: 13.0 * s, hz: 2.9 * s };
-  }
-  switch (el.kind) {
-    case 'hall_main':
-      return { hx: 4.1 * s, y0: 0, y1: 5.6 * s, hz: 2.9 * s };
-    case 'hall_mandarin':
-      return { hx: 4.5 * s, y0: 0, y1: 5.9 * s, hz: 3.2 * s };
-    case 'study':
-      return { hx: 3.1 * s, y0: 0, y1: 4.6 * s, hz: 2.4 * s };
-    case 'tower':
-      return { hx: 3.6 * s, y0: 0, y1: 7.8 * s, hz: 2.8 * s };
-    case 'waterside_lounge':
-      return { hx: 3.2 * s, y0: 0, y1: 4.9 * s, hz: 2.5 * s };
-    case 'stone_boat':
-      return { hx: 4.2 * s, y0: 0, y1: 4.8 * s, hz: 1.9 * s };
-    case 'pavilion_hex':
-    case 'pavilion_square':
-      return { hx: 2.7 * s, y0: 0, y1: 4.9 * s, hz: 2.7 * s };
-    case 'pavilion_fan':
-      return { hx: 3.1 * s, y0: 0, y1: 4.3 * s, hz: 2.5 * s };
-    case 'pavilion_half':
-      return { hx: 2.1 * s, y0: 0, y1: 4.2 * s, hz: 1.5 * s };
-    case 'corridor_straight':
-      return { hx: 2.7 * s, y0: 0, y1: 3.7 * s, hz: 1.55 * s };
-    case 'corridor_water':
-      return { hx: 3.4 * s, y0: 0, y1: 3.9 * s, hz: 1.55 * s };
-    case 'corridor_corner':
-      return { hx: 2.9 * s, y0: 0, y1: 3.7 * s, hz: 2.9 * s };
-    case 'wall_white':
-    case 'wall_lattice':
-    case 'gate_moon':
-    case 'gate_begonia':
-      return { hx: 2.45 * s, y0: 0, y1: 3.0 * s, hz: 0.55 * s };
-    case 'rock_taihu_peak':
-      return { hx: 1.4 * s, y0: 0, y1: 3.8 * s, hz: 1.4 * s };
-    case 'rock_yellow_hill':
-      return { hx: 2.7 * s, y0: 0, y1: 3.6 * s, hz: 2.3 * s };
-    case 'rock_cave':
-      return { hx: 2.3 * s, y0: 0, y1: 3.3 * s, hz: 2.1 * s };
-    case 'rock_scatter':
-      return { hx: 1.7 * s, y0: 0, y1: 1.6 * s, hz: 1.6 * s };
-    case 'tree_pine':
-    case 'tree_willow':
-    case 'tree_maple':
-    case 'tree_plum':
-    case 'tree_magnolia':
-    case 'tree_osmanthus':
-      return { hx: 1.65 * s, y0: 0.9 * s, y1: 4.8 * s, hz: 1.65 * s };
-    case 'bamboo_grove':
-      return { hx: 1.45 * s, y0: 0, y1: 4.3 * s, hz: 1.45 * s };
-    case 'plant_banana':
-      return { hx: 1.25 * s, y0: 0, y1: 2.6 * s, hz: 1.25 * s };
-    default:
-      return { hx: 0.55 * s, y0: 0, y1: 1.6 * s, hz: 0.55 * s };
-  }
-}
-
-function isPointInsideElement(
-  px: number,
-  py: number,
-  pz: number,
-  el: GardenElement,
-  pad = 0.4,
-): boolean {
-  if (
-    el.kind === 'lotus_pond' ||
-    el.kind === 'bridge_arch' ||
-    el.kind === 'bridge_zigzag' ||
-    el.kind === 'stepping_stones' ||
-    el.kind === 'lantern_stone' ||
-    el.kind === 'stone_table'
-  ) {
-    return false;
-  }
-  const box = getElementCollisionBox(el);
-  const baseY = el.yOffset ?? 0;
-  if (py < baseY + box.y0 - pad || py > baseY + box.y1 + pad) return false;
-  const dx = px - el.x;
-  const dz = pz - el.z;
-  const rad = -(el.rotation * Math.PI) / 180;
-  const lx = dx * Math.cos(rad) - dz * Math.sin(rad);
-  const lz = dx * Math.sin(rad) + dz * Math.cos(rad);
-  return Math.abs(lx) <= box.hx + pad && Math.abs(lz) <= box.hz + pad;
-}
-
-// ============================================================================
-// Deterministic Seeded PRNG & Blueprint Builder DSL
-// ============================================================================
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function hashString(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-class BlueprintBuilder {
-  readonly gridSize: number;
-  readonly cellSize: number;
-  readonly terrain: TerrainCellType[][];
-  readonly elements: GardenElement[] = [];
-  readonly sightlines: SightlineVector[] = [];
-  tourPath: [number, number][] = [];
-  viewpoints: ScenicViewpoint[] = [];
-  private idSeq = 1;
-  private prefix: string;
-  private explicitYIds = new Set<string>();
-
-  constructor(prefix: string, gridSize: number, cellSize = 1.5, baseCell: TerrainCellType = 'ground') {
-    this.prefix = prefix;
-    this.gridSize = gridSize;
-    this.cellSize = cellSize;
-    this.terrain = Array.from({ length: gridSize }, () =>
-      Array.from({ length: gridSize }, () => baseCell),
-    );
-  }
-
-  get halfSpan(): number {
-    return (this.gridSize * this.cellSize) / 2;
-  }
-
-  setCell(row: number, col: number, type: TerrainCellType) {
-    if (row >= 0 && row < this.gridSize && col >= 0 && col < this.gridSize) {
-      this.terrain[row][col] = type;
-    }
-  }
-
-  fillRect(r0: number, c0: number, r1: number, c1: number, type: TerrainCellType) {
-    for (let r = Math.max(0, r0); r <= Math.min(this.gridSize - 1, r1); r++) {
-      for (let c = Math.max(0, c0); c <= Math.min(this.gridSize - 1, c1); c++) {
-        this.terrain[r][c] = type;
-      }
-    }
-  }
-
-  /** Paint organic ellipse in world coordinates (x, z) with semi-axes (rx, rz) */
-  paintEllipseWorld(
-    cx: number,
-    cz: number,
-    rx: number,
-    rz: number,
-    type: TerrainCellType,
-    wobble = 0.12,
-    seed = 1,
-  ) {
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        const { x, z } = gridToWorld(r, c, this.gridSize, this.cellSize);
-        const dx = (x - cx) / Math.max(0.1, rx);
-        const dz = (z - cz) / Math.max(0.1, rz);
-        const ang = Math.atan2(dz, dx);
-        const organic =
-          1 +
-          wobble * Math.sin(ang * 3 + seed) +
-          wobble * 0.6 * Math.cos(ang * 5 - seed * 1.3);
-        if (dx * dx + dz * dz <= organic * organic) {
-          this.terrain[r][c] = type;
-        }
-      }
-    }
-  }
-
-  /** Paint winding garden path through a sequence of world points */
-  paintPath(points: [number, number][], type: TerrainCellType = 'path', halfWidth = 1.0) {
-    for (let i = 0; i < points.length - 1; i++) {
-      const [x1, z1] = points[i];
-      const [x2, z2] = points[i + 1];
-      const steps = Math.max(4, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / (this.cellSize * 0.45)));
-      for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const px = x1 + (x2 - x1) * t;
-        const pz = z1 + (z2 - z1) * t;
-        for (let r = 0; r < this.gridSize; r++) {
-          for (let c = 0; c < this.gridSize; c++) {
-            const w = gridToWorld(r, c, this.gridSize, this.cellSize);
-            if (Math.hypot(w.x - px, w.z - pz) <= halfWidth && this.terrain[r][c] !== 'water') {
-              this.terrain[r][c] = type;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  add(
-    kind: ElementKind,
-    x: number,
-    z: number,
-    opts: {
-      name?: string;
-      label?: string;
-      plaqueText?: string;
-      rotation?: number;
-      scale?: number;
-      yOffset?: number;
-      roofStyle?: RoofStyle;
-      timberFinish?: TimberFinish;
-      latticePattern?: LatticePattern;
-      rockeryType?: RockeryType;
-      architecturalNote?: string;
-      visualVariant?: GardenElement['visualVariant'];
-    } = {},
-  ): GardenElement {
-    const cat = ELEMENT_CATALOG_BY_KIND[kind];
-    const id = `${this.prefix}_el_${this.idSeq++}`;
-    let yOff = opts.yOffset;
-    if (yOff !== undefined) {
-      this.explicitYIds.add(id);
-    } else {
-      const elev = sampleTerrainElevation(this.terrain, this.gridSize, this.cellSize, x, z);
-      yOff = elev > 0.15 ? Math.max(0, Number(elev.toFixed(2))) : 0;
-    }
-    const el: GardenElement = {
-      id,
-      kind,
-      category: cat.category,
-      layer: cat.layer,
-      name: opts.name ?? cat.name,
-      label: opts.label ?? opts.name ?? cat.name,
-      x: Math.round(x * 100) / 100,
-      z: Math.round(z * 100) / 100,
-      yOffset: yOff,
-      rotation: opts.rotation ?? 0,
-      scale: opts.scale ?? cat.defaultScale,
-      roofStyle: opts.roofStyle ?? cat.defaultRoofStyle,
-      timberFinish: opts.timberFinish ?? cat.defaultTimberFinish,
-      latticePattern: opts.latticePattern ?? cat.defaultLatticePattern,
-      plaqueText: opts.plaqueText,
-      rockeryType: opts.rockeryType ?? cat.defaultRockeryType,
-      architecturalNote: opts.architecturalNote ?? cat.summary,
-      structuralSpec: cat.structuralSpec,
-      visualVariant: opts.visualVariant ?? cat.visualVariant,
-    };
-    this.elements.push(el);
-    return el;
-  }
-
-  /** Builds a classical whitewashed perimeter wall around the garden, leaving optional openings */
-  addPerimeterWalls(opts: {
-    skipNorth?: boolean;
-    skipSouth?: boolean;
-    skipEast?: boolean;
-    skipWest?: boolean;
-    skipWaterWalls?: boolean;
-    minZ?: number;
-    maxZ?: number;
-    moonGateOn?: 'south' | 'east' | 'west' | 'north' | 'none';
-    moonGatePlaque?: string;
-    latticeOnNorth?: boolean;
-    latticePattern?: LatticePattern;
-    wallVisualVariant?: GardenElement['visualVariant'];
-    useCloudWalls?: boolean;
-  } = {}) {
-    const half = this.halfSpan - 1.1;
-    const step = 4.55;
-    const count = Math.max(3, Math.round((half * 2) / step));
-    const actualStep = (half * 2) / count;
-    const midIdx = Math.floor(count / 2);
-
-    const shouldPlace = (wx: number, wz: number): boolean => {
-      if (opts.minZ !== undefined && wz < opts.minZ) return false;
-      if (opts.maxZ !== undefined && wz > opts.maxZ) return false;
-      if (opts.skipWaterWalls) {
-        const { row, col } = worldToGrid(wx, wz, this.gridSize, this.cellSize);
-        if (this.terrain[row]?.[col] === 'water') return false;
-      }
-      return true;
-    };
-
-    for (let i = 0; i < count; i++) {
-      const pos = -half + (i + 0.5) * actualStep;
-      const wallScale = actualStep / 4.55;
-
-      // North wall (-Z)
-      if (!opts.skipNorth && shouldPlace(pos, -half)) {
-        const isGate = opts.moonGateOn === 'north' && i === midIdx;
-        const kind: ElementKind = isGate
-          ? 'gate_moon'
-          : opts.latticeOnNorth || i % 2 === 1
-            ? 'wall_lattice'
-            : 'wall_white';
-        const variant =
-          opts.wallVisualVariant ??
-          (opts.useCloudWalls && kind === 'wall_white' && i % 2 === 0 ? 'cloud_wall' : undefined);
-        this.add(kind, pos, -half, {
-          rotation: 0,
-          scale: wallScale,
-          plaqueText: isGate ? opts.moonGatePlaque : undefined,
-          latticePattern: opts.latticePattern ?? 'ice_crack',
-          visualVariant: variant,
-        });
-      }
-
-      // South wall (+Z)
-      if (!opts.skipSouth && shouldPlace(pos, half)) {
-        const isGate = (opts.moonGateOn ?? 'south') === 'south' && i === midIdx;
-        const kind: ElementKind = isGate
-          ? 'gate_moon'
-          : i === midIdx - 1 || i === midIdx + 1
-            ? 'wall_lattice'
-            : 'wall_white';
-        const variant =
-          opts.wallVisualVariant ??
-          (opts.useCloudWalls && kind === 'wall_white' && i % 2 === 0 ? 'cloud_wall' : undefined);
-        this.add(kind, pos, half, {
-          rotation: 180,
-          scale: wallScale,
-          plaqueText: isGate ? opts.moonGatePlaque ?? '探幽入胜' : undefined,
-          latticePattern: opts.latticePattern ?? 'begonia',
-          visualVariant: variant,
-        });
-      }
-
-      // West wall (-X)
-      if (!opts.skipWest && shouldPlace(-half, pos)) {
-        const isGate = opts.moonGateOn === 'west' && i === midIdx;
-        const kind: ElementKind = isGate
-          ? 'gate_begonia'
-          : i % 3 === 1
-            ? 'wall_lattice'
-            : 'wall_white';
-        const variant =
-          opts.wallVisualVariant ??
-          (opts.useCloudWalls && kind === 'wall_white' && i % 2 === 0 ? 'cloud_wall' : undefined);
-        this.add(kind, -half, pos, {
-          rotation: 90,
-          scale: wallScale,
-          plaqueText: isGate ? opts.moonGatePlaque : undefined,
-          latticePattern: opts.latticePattern ?? 'octagonal',
-          visualVariant: variant,
-        });
-      }
-
-      // East wall (+X)
-      if (!opts.skipEast && shouldPlace(half, pos)) {
-        const isGate = opts.moonGateOn === 'east' && i === midIdx;
-        const kind: ElementKind = isGate
-          ? 'gate_moon'
-          : i % 3 === 1
-            ? 'wall_lattice'
-            : 'wall_white';
-        const variant =
-          opts.wallVisualVariant ??
-          (opts.useCloudWalls && kind === 'wall_white' && i % 2 === 0 ? 'cloud_wall' : undefined);
-        this.add(kind, half, pos, {
-          rotation: -90,
-          scale: wallScale,
-          plaqueText: isGate ? opts.moonGatePlaque : undefined,
-          latticePattern: opts.latticePattern ?? 'swastika',
-          visualVariant: variant,
-        });
-      }
-    }
-  }
-
-  addSightline(
-    label: string,
-    technique: SightlineVector['technique'],
-    from: [number, number, number],
-    to: [number, number, number],
-    description: string,
-  ) {
-    this.sightlines.push({
-      id: `${this.prefix}_sl_${this.sightlines.length + 1}`,
-      label,
-      technique,
-      from,
-      to,
-      description,
-    });
-  }
-
-  addViewpoint(vp: Omit<ScenicViewpoint, 'id'>) {
-    this.viewpoints.push({
-      id: `${this.prefix}_vp_${this.viewpoints.length + 1}`,
-      ...vp,
-    });
-  }
-
-  private finalizePlacement() {
-    const waterCells: Array<{ row: number; col: number; x: number; z: number; interior: boolean }> = [];
-    const dryCells: Array<{ row: number; col: number; x: number; z: number; cell: TerrainCellType }> = [];
-
-    for (let r = 0; r < this.gridSize; r++) {
-      for (let c = 0; c < this.gridSize; c++) {
-        const cell = this.terrain[r]?.[c] ?? 'ground';
-        const { x, z } = gridToWorld(r, c, this.gridSize, this.cellSize);
-        if (cell === 'water') {
-          const interior =
-            this.terrain[r - 1]?.[c] === 'water' &&
-            this.terrain[r + 1]?.[c] === 'water' &&
-            this.terrain[r]?.[c - 1] === 'water' &&
-            this.terrain[r]?.[c + 1] === 'water';
-          waterCells.push({ row: r, col: c, x, z, interior });
-        } else {
-          dryCells.push({ row: r, col: c, x, z, cell });
-        }
-      }
-    }
-
-    const placedLotus: Array<{ x: number; z: number }> = [];
-    const solidObstacles = this.elements.filter(
-      (e) =>
-        e.category === 'building' ||
-        e.category === 'wall' ||
-        e.category === 'rockery' ||
-        e.category === 'corridor',
-    );
-
-    // 1. Validate lotus ponds (must sit strictly on water cells; drop if garden has no water)
-    for (let i = this.elements.length - 1; i >= 0; i--) {
-      const el = this.elements[i];
-      if (el.kind !== 'lotus_pond') continue;
-      if (waterCells.length === 0) {
-        this.elements.splice(i, 1);
-        continue;
-      }
-      const { row, col } = worldToGrid(el.x, el.z, this.gridSize, this.cellSize);
-      if (this.terrain[row]?.[col] !== 'water') {
-        let best = waterCells[0];
-        let bestScore = Infinity;
-        for (const wc of waterCells) {
-          const dist = Math.hypot(wc.x - el.x, wc.z - el.z);
-          const lotusCrowding = placedLotus.some((p) => Math.hypot(p.x - wc.x, p.z - wc.z) < 2.1)
-            ? 8.0
-            : 0;
-          const structOverlap = this.elements.some(
-            (o) =>
-              o !== el &&
-              (o.kind === 'bridge_arch' ||
-                o.kind === 'bridge_zigzag' ||
-                o.kind === 'stepping_stones' ||
-                o.kind === 'stone_boat' ||
-                o.kind === 'corridor_water') &&
-              Math.hypot(o.x - wc.x, o.z - wc.z) < 2.4,
-          )
-            ? 10.0
-            : 0;
-          const edgePenalty = wc.interior ? 0 : 1.5;
-          const score = dist + lotusCrowding + structOverlap + edgePenalty;
-          if (score < bestScore) {
-            bestScore = score;
-            best = wc;
-          }
-        }
-        el.x = Math.round(best.x * 100) / 100;
-        el.z = Math.round(best.z * 100) / 100;
-      }
-      el.yOffset = 0;
-      placedLotus.push({ x: el.x, z: el.z });
-    }
-
-    // 2. Snap any non-aquatic/non-waterside elements out of water onto nearest dry cell & sync mound yOffset
-    if (dryCells.length > 0) {
-      for (const el of this.elements) {
-        if (AQUATIC_OR_WATERSIDE_KINDS.has(el.kind)) continue;
-        const { row, col } = worldToGrid(el.x, el.z, this.gridSize, this.cellSize);
-        if (this.terrain[row]?.[col] === 'water') {
-          let best = dryCells[0];
-          let bestScore = Infinity;
-          for (const dc of dryCells) {
-            const dist = Math.hypot(dc.x - el.x, dc.z - el.z);
-            const crowd = solidObstacles.some(
-              (o) => o !== el && Math.hypot(o.x - dc.x, o.z - dc.z) < 1.7,
-            )
-              ? 4.5
-              : 0;
-            const moundPref =
-              el.category === 'building' && el.kind !== 'pavilion_hex' && el.kind !== 'pavilion_square' && dc.cell === 'mound'
-                ? 2.0
-                : 0;
-            const score = dist + crowd + moundPref;
-            if (score < bestScore) {
-              bestScore = score;
-              best = dc;
-            }
-          }
-          el.x = Math.round(best.x * 100) / 100;
-          el.z = Math.round(best.z * 100) / 100;
-          const elev = sampleTerrainElevation(this.terrain, this.gridSize, this.cellSize, el.x, el.z);
-          el.yOffset = elev > 0.15 ? Math.max(0, Number(elev.toFixed(2))) : 0;
-        } else if (!this.explicitYIds.has(el.id)) {
-          const elev = sampleTerrainElevation(this.terrain, this.gridSize, this.cellSize, el.x, el.z);
-          el.yOffset = elev > 0.15 ? Math.max(0, Number(elev.toFixed(2))) : 0;
-        }
-      }
-    }
-
-    // 3. Ensure first-person starting point tourPath[0] sits on dry land (or bridge) inside garden
-    if (this.tourPath.length > 0 && dryCells.length > 0) {
-      const [tx, tz] = this.tourPath[0];
-      const { row, col } = worldToGrid(tx, tz, this.gridSize, this.cellSize);
-      const onBridge = this.elements.some(
-        (e) =>
-          (e.kind === 'bridge_arch' ||
-            e.kind === 'bridge_zigzag' ||
-            e.kind === 'corridor_water' ||
-            e.kind === 'stepping_stones') &&
-          Math.hypot(e.x - tx, e.z - tz) < 2.2,
-      );
-      if (this.terrain[row]?.[col] === 'water' && !onBridge) {
-        let best = dryCells[0];
-        let bestDist = Infinity;
-        for (const dc of dryCells) {
-          const d = Math.hypot(dc.x - tx, dc.z - tz) + (dc.cell === 'path' || dc.cell === 'paving' ? 0 : 1.0);
-          if (d < bestDist) {
-            bestDist = d;
-            best = dc;
-          }
-        }
-        this.tourPath[0] = [Math.round(best.x * 100) / 100, Math.round(best.z * 100) / 100];
-      }
-    }
-
-    // 4. Ensure no viewpoint cameraPos collides with any solid element
-    const maxBound = this.halfSpan + 3.5;
-    for (const vp of this.viewpoints) {
-      let [cx, cy, cz] = vp.cameraPos;
-      const [lx, ly, lz] = vp.lookAt;
-      const collides = (x: number, y: number, z: number) =>
-        this.elements.some((el) => isPointInsideElement(x, y, z, el, 0.42));
-
-      if (collides(cx, cy, cz)) {
-        const dx = lx - cx;
-        const dz = lz - cz;
-        const len = Math.max(0.01, Math.hypot(dx, dz));
-        const fx = dx / len;
-        const fz = dz / len;
-        const rx = -fz;
-        const rz = fx;
-
-        const candidates: Array<[number, number, number]> = [];
-        for (let step = 0.8; step <= 5.6; step += 0.8) {
-          candidates.push([cx + fx * step, cy, cz + fz * step]);
-          candidates.push([cx - fx * step, cy, cz - fz * step]);
-          candidates.push([cx + rx * step, cy, cz + rz * step]);
-          candidates.push([cx - rx * step, cy, cz - rz * step]);
-          candidates.push([cx + fx * step + rx * 1.4, cy, cz + fz * step + rz * 1.4]);
-          candidates.push([cx + fx * step - rx * 1.4, cy, cz + fz * step - rz * 1.4]);
-        }
-        for (const [nx, ny, nz] of candidates) {
-          if (
-            Math.abs(nx) <= maxBound &&
-            Math.abs(nz) <= maxBound &&
-            !collides(nx, ny, nz)
-          ) {
-            cx = Math.round(nx * 100) / 100;
-            cy = Math.round(ny * 100) / 100;
-            cz = Math.round(nz * 100) / 100;
-            break;
-          }
-        }
-        vp.cameraPos = [cx, cy, cz];
-      }
-    }
-  }
-
-  build(id: string, name: string, gardenId?: string): GardenBlueprint {
-    this.finalizePlacement();
-    return {
-      id,
-      gardenId,
-      name,
-      author: '苏州园林博览馆 · 营造档案',
-      gridSize: this.gridSize,
-      cellSize: this.cellSize,
-      terrain: this.terrain,
-      elements: this.elements,
-      sightlines: this.sightlines,
-      tourPath: this.tourPath,
-      viewpoints: this.viewpoints,
-      updatedAt: new Date().toISOString(),
-    };
-  }
-}
 
 // ============================================================================
 // Hand-Crafted UNESCO World Heritage & Masterpiece Garden Blueprints
@@ -1950,11 +1260,10 @@ function buildTuisiyuan(garden: GardenRecord): GardenBlueprint {
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
 }
 
-/** Major Classic Specialty Builders (怡园 / 静思园 / 天平山庄 / 西园 / 五峰园) */
+/** Major Classic Specialty Builders (strictly matched by garden.id) */
 function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
-  const n = garden.name;
-
-  if (n.includes('怡园')) {
+  switch (garden.id) {
+    case 'yi-yuan': {
     const b = new BlueprintBuilder('yy', 26, 1.5, 'paving');
     b.paintEllipseWorld(4.5, 0, 7.8, 8.8, 'water', 0.14, 1.6);
     b.paintEllipseWorld(-10.5, 0, 5.5, 12.5, 'paving', 0.08, 0.7);
@@ -1987,7 +1296,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  if (n.includes('静思园')) {
+    case 'jingsi-yuan': {
     const b = new BlueprintBuilder('jsy', 34, 1.5, 'moss');
     b.paintEllipseWorld(0, 1.2, 13.5, 10.5, 'water', 0.14, 2.3);
     b.paintEllipseWorld(0, 1.2, 3.0, 3.0, 'paving', 0.05, 0.8); // Central island for 鹤亭
@@ -2018,7 +1327,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  if (n.includes('天平山') || n.includes('高义园') || (garden.alias?.includes('天平山') ?? false)) {
+    case 'gaoyi-yuan': {
     const b = new BlueprintBuilder('tps', 30, 1.5, 'moss');
     b.paintEllipseWorld(0, -12.5, 18, 8.5, 'mound', 0.18, 4.2); // Dramatic Tianping mountain backdrop!
     b.paintEllipseWorld(0, 4.5, 9.5, 5.2, 'water', 0.14, 2.1);
@@ -2050,7 +1359,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  if (n.includes('西园') || n.includes('戒幢')) {
+    case 'xi-yuan': {
     const b = new BlueprintBuilder('xy', 30, 1.5, 'paving');
     // Vast iconic 放生池 with central island!
     b.paintEllipseWorld(0, 0, 14.5, 12.2, 'water', 0.08, 1.4);
@@ -2077,7 +1386,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  if (n.includes('五峰园')) {
+    case 'wufeng-yuan': {
     const b = new BlueprintBuilder('wfy', 22, 1.5, 'paving');
     b.paintEllipseWorld(0, 1.8, 7.2, 4.8, 'water', 0.14, 1.8);
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '五峰清胜', latticePattern: 'ice_crack' });
@@ -2107,8 +1416,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 苏州博物馆花园 (I.M. Pei Geometric Water Court & 片石假山)
-  if (garden.id === 'suzhou-museum-garden' || n.includes('苏州博物馆')) {
+    // 苏州博物馆花园 (I.M. Pei Geometric Water Court & 片石假山)
+    case 'suzhou-museum-garden': {
     const b = new BlueprintBuilder('sbm', 30, 1.5, 'paving');
     // Geometric pebble-bed shallow pool at garden heart (leaving north wall & 片石假山 terrace dry)
     b.fillRect(12, 9, 18, 20, 'water');
@@ -2258,8 +1567,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 可园 (Ke Yuan — 书院园林, 与沧浪亭一水相望)
-  if (garden.id === 'ke-yuan' || n === '可园') {
+    // 可园 (Ke Yuan — 书院园林, 与沧浪亭一水相望)
+    case 'ke-yuan': {
     const b = new BlueprintBuilder('ky', 26, 1.5, 'paving');
     b.paintEllipseWorld(-1.2, -0.5, 8.2, 6.2, 'water', 0.13, 1.9); // 挹清池
     b.paintEllipseWorld(-11.2, 9.2, 4.8, 4.4, 'mound', 0.14, 2.6); // 西南土石山 for 浩歌亭
@@ -2292,8 +1601,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 畅园 (Chang Yuan — 螺蛳壳里做道场, 清代袖珍精园典范)
-  if (garden.id === 'chang-yuan' || n === '畅园') {
+    // 畅园 (Chang Yuan — 螺蛳壳里做道场, 清代袖珍精园典范)
+    case 'chang-yuan': {
     const b = new BlueprintBuilder('cy', 22, 1.5, 'paving');
     b.paintEllipseWorld(0, 0.2, 5.2, 6.4, 'water', 0.12, 1.5);
     b.paintEllipseWorld(-9.5, 7.8, 3.8, 3.4, 'mound', 0.14, 3.1); // 西南土石山 for 待月亭
@@ -2321,8 +1630,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 曲园 (Qu Yuan — 俞樾故居, 前宅后园 L形曲尺布局)
-  if (garden.id === 'qu-yuan' || n === '曲园') {
+    // 曲园 (Qu Yuan — 俞樾故居, 前宅后园 L形曲尺布局)
+    case 'qu-yuan': {
     const b = new BlueprintBuilder('qy', 22, 1.5, 'paving');
     // Winding narrow crescent creek on west side
     b.paintEllipseWorld(-6.8, 1.2, 3.2, 6.2, 'water', 0.14, 2.7);
@@ -2356,8 +1665,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 寒山寺 (Han Shan Si — 古运河照壁 + 大雄宝殿 + 六角钟楼 + 唐风普明宝塔)
-  if (garden.id === 'hanshan-si' || n.includes('寒山寺')) {
+    // 寒山寺 (Han Shan Si — 古运河照壁 + 大雄宝殿 + 六角钟楼 + 唐风普明宝塔)
+    case 'hanshan-si': {
     const b = new BlueprintBuilder('hss', 28, 1.5, 'paving');
     // Western Grand Canal river outside the west entrance + inner pagoda courtyard lotus pond
     b.fillRect(0, 0, 27, 4, 'water');
@@ -2398,8 +1707,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 严家花园 (Yanjia Garden — 前宅五进明式楠木尚贤堂 + 春夏秋冬四季小园)
-  if (garden.id === 'yanjia-huayuan' || n.includes('严家花园')) {
+    // 严家花园 (Yanjia Garden — 前宅五进明式楠木尚贤堂 + 春夏秋冬四季小园)
+    case 'yanjia-huayuan': {
     const b = new BlueprintBuilder('yjy', 28, 1.5, 'paving');
     b.paintEllipseWorld(-9.2, 0.2, 5.8, 4.8, 'water', 0.13, 1.8); // 夏景区荷池
     b.paintEllipseWorld(-4.8, -1.8, 3.2, 2.8, 'mound', 0.14, 2.4); // 洞天假山
@@ -2438,8 +1747,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  // 启园 (Qi Yuan — 依山傍太湖, 跳过南墙直面太湖烟波 + 康熙御码头长堤)
-  if (garden.id === 'qi-yuan' || n === '启园') {
+    // 启园 (Qi Yuan — 依山傍太湖, 跳过南墙直面太湖烟波 + 康熙御码头长堤)
+    case 'qi-yuan': {
     const b = new BlueprintBuilder('qy_taihu', 32, 1.5, 'paving');
     // Vast open Lake Taihu on South edge (rows 25..31) + Inner Mirror Lake (镜湖)
     b.fillRect(25, 0, 31, 31, 'water');
@@ -2493,42 +1802,14 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
-  return null;
+    default:
+      return null;
+  }
 }
 
 // ============================================================================
-// Rich Deterministic Architectural Generator for ALL Remaining 108 Gardens!
+// Procedural Safety Fallback Builder (for unknown / custom records only)
 // ============================================================================
-
-function inferKindFromStructure(kindStr: string, name: string): ElementKind {
-  const s = `${kindStr} ${name}`;
-  if (s.includes('鸳鸯')) return 'hall_mandarin';
-  if (s.includes('楼') || s.includes('阁') || s.includes('塔')) return 'tower';
-  if (s.includes('舫') || s.includes('船') || s.includes('舟') || s.includes('舸')) return 'stone_boat';
-  if (s.includes('榭') || s.includes('水阁')) return 'waterside_lounge';
-  if (s.includes('扇')) return 'pavilion_fan';
-  if (s.includes('半亭')) return 'pavilion_half';
-  if (s.includes('六角') || s.includes('八角') || s.includes('亭')) return 'pavilion_hex';
-  if (s.includes('斋') || s.includes('轩') || s.includes('书') || s.includes('馆') || s.includes('庐') || s.includes('簃')) return 'study';
-  if (s.includes('水廊') || s.includes('虹')) return 'corridor_water';
-  if (s.includes('廊')) return 'corridor_straight';
-  if (s.includes('桥')) return 'bridge_arch';
-  return 'hall_main';
-}
-
-function inferFloraKind(plantName: string, fallbackIdx: number): ElementKind {
-  if (plantName.includes('松') || plantName.includes('柏') || plantName.includes('杉')) return 'tree_pine';
-  if (plantName.includes('柳')) return 'tree_willow';
-  if (plantName.includes('枫') || plantName.includes('槭') || plantName.includes('银杏')) return 'tree_maple';
-  if (plantName.includes('竹')) return 'bamboo_grove';
-  if (plantName.includes('梅') || plantName.includes('樱') || plantName.includes('桃') || plantName.includes('海棠')) return 'tree_plum';
-  if (plantName.includes('玉兰') || plantName.includes('广玉兰') || plantName.includes('紫藤')) return 'tree_magnolia';
-  if (plantName.includes('桂') || plantName.includes('木樨')) return 'tree_osmanthus';
-  if (plantName.includes('蕉')) return 'plant_banana';
-  if (plantName.includes('荷') || plantName.includes('莲')) return 'lotus_pond';
-  const cycle: ElementKind[] = ['tree_pine', 'tree_maple', 'bamboo_grove', 'tree_osmanthus', 'tree_plum', 'tree_magnolia', 'tree_willow', 'plant_banana'];
-  return cycle[fallbackIdx % cycle.length];
-}
 
 const PAGODA_GARDEN_IDS = new Set([
   'beisi-ta',
@@ -2938,29 +2219,89 @@ function buildProceduralGardenFromRecord(garden: GardenRecord): GardenBlueprint 
 }
 
 // ============================================================================
-// Public API: generateBlueprintForGarden & createStarterBlueprint
+// Public API: Strict ID Dispatch, Bespoke Check & Starter Blueprints
 // ============================================================================
 
+const UNESCO_BUILDERS_BY_ID: Record<string, (garden: GardenRecord) => GardenBlueprint> = {
+  zhuozhengyuan: buildZhuozhengyuan,
+  liuyuan: buildLiuyuan,
+  wangshiyuan: buildWangshiyuan,
+  huanxiushanzhuang: buildHuanxiushanzhuang,
+  canglangting: buildCanglangting,
+  shizilin: buildShizilin,
+  yipu: buildYipu,
+  ouyuan: buildOuyuan,
+  tuisiyuan: buildTuisiyuan,
+};
+
+const SPECIAL_CLASSIC_IDS = new Set<string>([
+  'yi-yuan',
+  'jingsi-yuan',
+  'gaoyi-yuan',
+  'xi-yuan',
+  'wufeng-yuan',
+  'suzhou-museum-garden',
+  'ke-yuan',
+  'chang-yuan',
+  'qu-yuan',
+  'hanshan-si',
+  'yanjia-huayuan',
+  'qi-yuan',
+]);
+
+const proceduralFallbackBlueprints = new WeakSet<GardenBlueprint>();
+
+export function isBespokeBlueprint(gardenId: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(UNESCO_BUILDERS_BY_ID, gardenId) ||
+    SPECIAL_CLASSIC_IDS.has(gardenId) ||
+    hasFlagshipRemainingBlueprint(gardenId) ||
+    hasRegistryBatch12Blueprint(gardenId) ||
+    hasRegistryBatch34Blueprint(gardenId)
+  );
+}
+
+export function isProceduralFallbackBlueprint(bp: GardenBlueprint): boolean {
+  return proceduralFallbackBlueprints.has(bp);
+}
+
 export function generateBlueprintForGarden(garden: GardenRecord): GardenBlueprint {
-  const n = garden.name;
+  // 1. 9 UNESCO World Heritage Suzhou Gardens — strict ID match first
+  const unescoBuilder = Object.prototype.hasOwnProperty.call(UNESCO_BUILDERS_BY_ID, garden.id)
+    ? UNESCO_BUILDERS_BY_ID[garden.id]
+    : undefined;
+  if (unescoBuilder) {
+    return unescoBuilder(garden);
+  }
 
-  // All 9 UNESCO World Heritage Suzhou Gardens — Hand-Crafted Spatial Signatures!
-  if (n.includes('拙政园')) return buildZhuozhengyuan(garden);
-  if (n.includes('留园')) return buildLiuyuan(garden);
-  if (n.includes('网师园')) return buildWangshiyuan(garden);
-  if (n.includes('环秀山庄')) return buildHuanxiushanzhuang(garden);
-  if (n.includes('沧浪亭')) return buildCanglangting(garden);
-  if (n.includes('狮子林')) return buildShizilin(garden);
-  if (n.includes('艺圃')) return buildYipu(garden);
-  if (n.includes('耦园')) return buildOuyuan(garden);
-  if (n.includes('退思园')) return buildTuisiyuan(garden);
-
-  // Hand-Crafted Major Classics
+  // 2. 12 Special Classics — strict ID match
   const special = buildSpecialClassic(garden);
-  if (special) return special;
+  if (special) {
+    return special;
+  }
 
-  // Deterministic bespoke architectural generator for ALL remaining 108 gardens!
-  return buildProceduralGardenFromRecord(garden);
+  // 3. 12 Remaining Flagship Classics
+  const flagshipRemaining = buildFlagshipRemainingBlueprint(garden);
+  if (flagshipRemaining) {
+    return flagshipRemaining;
+  }
+
+  // 4. 28 Registry Batch 1-2 Gardens
+  const batch12 = buildRegistryBatch12Blueprint(garden);
+  if (batch12) {
+    return batch12;
+  }
+
+  // 5. 47 Registry Batch 3-4 Gardens
+  const batch34 = buildRegistryBatch34Blueprint(garden);
+  if (batch34) {
+    return batch34;
+  }
+
+  // 6. Safety fallback for unknown/custom records
+  const fallback = buildProceduralGardenFromRecord(garden);
+  proceduralFallbackBlueprints.add(fallback);
+  return fallback;
 }
 
 export function createStarterBlueprint(

@@ -31,6 +31,7 @@ export default defineConfig({
           if (id.includes('/src/data/gardensRegistryBatch34')) return 'gardens-registry-34';
           if (id.includes('/src/data/compendium')) return 'gardens-compendium';
           if (id.includes('/src/data/')) return 'garden-data';
+          if (id.includes('/src/engine/blueprintBuilder') || id.includes('/src/engine/elementCatalog')) return 'garden-blueprint-core';
           if (id.includes('/src/engine/blueprintsRegistry')) return 'garden-blueprints-registry';
           if (id.includes('/src/engine/')) return 'garden-engine';
           return undefined;
