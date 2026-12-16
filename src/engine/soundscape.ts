@@ -9,6 +9,7 @@ class JiangnanSoundscape {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private streamGain: GainNode | null = null;
+  private streamLowpass: BiquadFilterNode | null = null;
   private windGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
   private guqinGain: GainNode | null = null;
@@ -84,6 +85,7 @@ class JiangnanSoundscape {
     }
     this.masterGain = null;
     this.streamGain = null;
+    this.streamLowpass = null;
     this.windGain = null;
     this.rainGain = null;
     this.guqinGain = null;
@@ -128,6 +130,9 @@ class JiangnanSoundscape {
       streamFilter.type = 'bandpass';
       streamFilter.frequency.value = 540;
       streamFilter.Q.value = 0.9;
+      const streamLowpass = ctx.createBiquadFilter();
+      streamLowpass.type = 'lowpass';
+      streamLowpass.frequency.value = 4200;
       const streamGain = ctx.createGain();
       streamGain.gain.value = 0.16;
 
@@ -136,9 +141,14 @@ class JiangnanSoundscape {
       const streamLfoDepth = ctx.createGain();
       streamLfoDepth.gain.value = 140;
       streamLfo.connect(streamLfoDepth).connect(streamFilter.frequency);
-      streamSrc.connect(streamFilter).connect(streamGain).connect(master);
+      streamSrc
+        .connect(streamFilter)
+        .connect(streamLowpass)
+        .connect(streamGain)
+        .connect(master);
       streamSrc.start();
       streamLfo.start();
+      this.streamLowpass = streamLowpass;
       this.streamGain = streamGain;
       this.noiseSources.push(streamSrc);
       this.lfoOscs.push(streamLfo);
@@ -198,19 +208,39 @@ class JiangnanSoundscape {
     const now = this.ctx.currentTime;
     const isRain = this.atmosphere.weather === 'rain';
     const isSnow = this.atmosphere.weather === 'snow';
+    const isMist = this.atmosphere.weather === 'mist';
     const isNight = this.atmosphere.timeOfDay === 'night';
 
+    if (this.streamLowpass) {
+      this.streamLowpass.frequency.setTargetAtTime(
+        isMist ? 920 : isSnow ? 1100 : 4200,
+        now,
+        0.5,
+      );
+    }
     if (this.streamGain) {
-      this.streamGain.gain.setTargetAtTime(isSnow ? 0.08 : 0.16, now, 0.5);
+      this.streamGain.gain.setTargetAtTime(
+        isSnow ? 0.08 : isMist ? 0.13 : 0.16,
+        now,
+        0.5,
+      );
     }
     if (this.windGain) {
-      this.windGain.gain.setTargetAtTime(isSnow ? 0.075 : isRain ? 0.065 : 0.042, now, 0.5);
+      this.windGain.gain.setTargetAtTime(
+        isSnow ? 0.075 : isRain ? 0.065 : isMist ? 0.032 : 0.042,
+        now,
+        0.5,
+      );
     }
     if (this.rainGain) {
       this.rainGain.gain.setTargetAtTime(isRain ? 0.24 : 0.0001, now, 0.45);
     }
     if (this.guqinGain) {
-      this.guqinGain.gain.setTargetAtTime(isNight ? 0.28 : 0.22, now, 0.5);
+      this.guqinGain.gain.setTargetAtTime(
+        isNight ? 0.28 : isMist ? 0.24 : 0.22,
+        now,
+        0.5,
+      );
     }
   }
 

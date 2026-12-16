@@ -116,6 +116,23 @@ const VALID_SIGHTLINE_TECHNIQUES = new Set<SightlineTechnique>([
   '夹景',
 ]);
 
+const VALID_VISUAL_VARIANTS = new Set<NonNullable<GardenElement['visualVariant']>>([
+  'subo_geometric',
+  'subo_sliced_stone',
+  'pagoda',
+  'cloud_wall',
+  'courtyard_hall',
+]);
+
+let storageIdSeq = 0;
+function nextImportId(prefix: string): string {
+  storageIdSeq += 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${storageIdSeq}`;
+}
+
 export interface ExportedBlueprintEnvelope {
   schema: 'suzhou-garden-blueprint/v1';
   exportedAt: string;
@@ -295,7 +312,7 @@ function validateBlueprintObject(raw: unknown): {
     let id =
       typeof item.id === 'string' && item.id.trim().length > 0
         ? item.id.trim()
-        : `el-import-${Date.now()}-${i}`;
+        : nextImportId(`el-import-${i}`);
     while (seenIds.has(id)) {
       id = `${id}-${i}`;
     }
@@ -364,6 +381,13 @@ function validateBlueprintObject(raw: unknown): {
               lattice: item.structuralSpec.lattice,
               foundation: item.structuralSpec.foundation,
             }
+          : undefined,
+      visualVariant:
+        typeof item.visualVariant === 'string' &&
+        VALID_VISUAL_VARIANTS.has(
+          item.visualVariant as NonNullable<GardenElement['visualVariant']>,
+        )
+          ? (item.visualVariant as GardenElement['visualVariant'])
           : undefined,
     };
 
@@ -434,7 +458,7 @@ function validateBlueprintObject(raw: unknown): {
     id:
       typeof raw.id === 'string' && raw.id.trim().length > 0
         ? raw.id.trim()
-        : `custom-${Date.now()}`,
+        : nextImportId('custom'),
     gardenId: typeof raw.gardenId === 'string' ? raw.gardenId : undefined,
     name,
     author: typeof raw.author === 'string' ? raw.author : '工坊营造师',
@@ -501,8 +525,29 @@ export function loadSavedGardens(): SavedCustomGarden[] {
   }
 }
 
-/** Inserts or updates a SavedCustomGarden in LocalStorage and returns the updated list. */
-export function saveCustomGarden(entry: SavedCustomGarden): SavedCustomGarden[] {
+export interface StorageMutationResult {
+  ok: boolean;
+  entries: SavedCustomGarden[];
+  error?: string;
+}
+
+function formatStorageError(err: unknown): string {
+  if (
+    err instanceof DOMException &&
+    (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014)
+  ) {
+    return '本地存储空间已满，无法保存更多园林作品，请先删除旧作品或导出 JSON 备份。';
+  }
+  if (err instanceof Error && /quota/i.test(err.message)) {
+    return '本地存储空间已满，无法保存更多园林作品，请先删除旧作品或导出 JSON 备份。';
+  }
+  return '写入本地存储失败，请检查浏览器存储权限或导出 JSON 备份。';
+}
+
+/** Synchronously inserts or updates a SavedCustomGarden in LocalStorage and reports storage errors. */
+export function trySaveCustomGarden(
+  entry: SavedCustomGarden,
+): StorageMutationResult {
   const existing = loadSavedGardens();
   const idx = existing.findIndex((item) => item.id === entry.id);
   const next =
@@ -512,24 +557,43 @@ export function saveCustomGarden(entry: SavedCustomGarden): SavedCustomGarden[] 
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors gracefully
+    } catch (err) {
+      return {
+        ok: false,
+        entries: existing,
+        error: formatStorageError(err),
+      };
     }
   }
-  return next;
+  return { ok: true, entries: next };
+}
+
+/** Synchronously removes a saved custom garden by ID from LocalStorage and reports storage errors. */
+export function tryDeleteCustomGarden(id: string): StorageMutationResult {
+  const existing = loadSavedGardens();
+  const next = existing.filter((item) => item.id !== id);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(next));
+    } catch (err) {
+      return {
+        ok: false,
+        entries: existing,
+        error: formatStorageError(err),
+      };
+    }
+  }
+  return { ok: true, entries: next };
+}
+
+/** Inserts or updates a SavedCustomGarden in LocalStorage and returns the updated list. */
+export function saveCustomGarden(entry: SavedCustomGarden): SavedCustomGarden[] {
+  return trySaveCustomGarden(entry).entries;
 }
 
 /** Removes a saved custom garden by ID from LocalStorage and returns the updated list. */
 export function deleteCustomGarden(id: string): SavedCustomGarden[] {
-  const next = loadSavedGardens().filter((item) => item.id !== id);
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  }
-  return next;
+  return tryDeleteCustomGarden(id).entries;
 }
 
 /** Serializes a GardenBlueprint to a pretty, schema-tagged JSON string. */

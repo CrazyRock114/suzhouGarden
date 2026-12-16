@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Eye, Sparkles, MapPin } from 'lucide-react';
 import type { LatticeCategory, LatticeMotif } from '../../types/compendium';
 
@@ -98,10 +98,8 @@ export const LatticePatternSvg: React.FC<{
   parallax?: { x: number; y: number };
 }> = ({ motif, backdrop = BACKDROPS[0], size = 'thumb', parallax = { x: 0, y: 0 } }) => {
   const kind = resolvePatternKind(motif);
-  const uid = useMemo(
-    () => `lat-${motif.id.replace(/[^a-zA-Z0-9_-]/g, '')}-${size}`,
-    [motif.id, size],
-  );
+  const reactId = useId();
+  const uid = `lat-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const isHero = size === 'hero';
   const strokeColor = '#343D44';
   const trimColor = '#566066';
@@ -131,10 +129,6 @@ export const LatticePatternSvg: React.FC<{
   };
 
   const renderLatticeBars = () => {
-    // If historian provided explicit svgPaths, render them cleanly first!
-    if (motif.svgPaths && motif.svgPaths.length > 0 && !isHero) {
-      // Still combine with our rich architectural lines for full fidelity
-    }
     switch (kind) {
       case 'ice_crack':
         return (

@@ -218,6 +218,7 @@ export interface ElementPaletteProps {
   onToggleGridSnap: () => void;
   showGrid: boolean;
   onToggleShowGrid: () => void;
+  onClose?: () => void;
 }
 
 export const ElementPalette: React.FC<ElementPaletteProps> = ({
@@ -236,6 +237,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
   onToggleGridSnap,
   showGrid,
   onToggleShowGrid,
+  onClose,
 }) => {
   const [activeGroup, setActiveGroup] = useState<PaletteGroupId>('buildings');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -288,14 +290,26 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
   ];
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-[#2E3A42]/14 bg-[#FBF9F4]/96 text-[#181F26] backdrop-blur-md">
+    <aside className="flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-[#2E3A42]/14 bg-[#FBF9F4]/96 text-[#181F26] backdrop-blur-md">
       {/* Studio Primary Mode Tools */}
       <div className="border-b border-[#2E3A42]/10 p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="font-serif-sc text-xs font-semibold tracking-[0.14em] text-[#2E3A42]">
             营造工具箱
           </span>
-          <span className="text-[10px] text-[#6E787B]">快捷键 1–4</span>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] text-[#6E787B]">快捷键 1–4</span>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+                aria-label="关闭构件库"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {toolItems.map((tool) => {

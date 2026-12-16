@@ -12,12 +12,63 @@ import type {
   BuildingDissection,
   CameraMode,
   DeconstructState,
+  ElementKind,
+  GardenBlueprint,
   SavedCustomGarden,
   Season,
+  StudioTool,
+  TerrainCellType,
   TimeOfDay,
   Weather,
 } from '../types/blueprint';
 import type { GardenDossier, GardenFilterCriteria } from '../types/garden';
+import {
+  loadSavedGardens,
+  tryDeleteCustomGarden,
+  trySaveCustomGarden,
+} from '../utils/studioStorage';
+
+export type StudioMode = 'build' | 'walk' | 'dissect';
+export type StudioInspectorTab = 'inspector' | 'metrics';
+export type StudioStarterTemplateId =
+  | 'blank_courtyard'
+  | 'water_basin'
+  | 'mountain_lake';
+export type StudioStarterGridSize = 18 | 28 | 40;
+
+export interface StudioHistoryState {
+  past: GardenBlueprint[];
+  present: GardenBlueprint;
+  future: GardenBlueprint[];
+}
+
+export interface StudioDraftState {
+  initialized: boolean;
+  lastHandledNonce: number;
+  history: StudioHistoryState | null;
+  baseGardenId: string | null;
+  baseGardenName: string | null;
+  savedEntryId: string | null;
+  starterMeta: {
+    template: StudioStarterTemplateId;
+    gridSize: StudioStarterGridSize;
+  } | null;
+  studioMode: StudioMode;
+  buildCameraMode: CameraMode;
+  walkCameraMode: CameraMode;
+  walkViewpointIdx: number;
+  studioTool: StudioTool;
+  terrainBrush: TerrainCellType;
+  brushRadius: number;
+  placeKind: ElementKind;
+  placeRotationDeg: number;
+  gridSnap: boolean;
+  showGrid: boolean;
+  selectedElementId: string | null;
+  inspectorTab: StudioInspectorTab;
+  showBuildSightlines: boolean;
+  studioDeconstruct: DeconstructState;
+}
 
 export type MuseumTab =
   | 'overview'
@@ -110,13 +161,50 @@ export const DEFAULT_DECONSTRUCT_STATE: DeconstructState = {
 };
 
 const FAVORITES_STORAGE_KEY = 'suzhou_gardens_favorites_v1';
-const CUSTOM_GARDENS_STORAGE_KEY = 'suzhou_gardens_custom_blueprints_v1';
 
-function readStorageJson<T>(key: string, fallback: T): T {
+export const DEFAULT_STUDIO_DRAFT: StudioDraftState = {
+  initialized: false,
+  lastHandledNonce: 0,
+  history: null,
+  baseGardenId: 'zhuozhengyuan',
+  baseGardenName: null,
+  savedEntryId: null,
+  starterMeta: null,
+  studioMode: 'build',
+  buildCameraMode: 'orbit',
+  walkCameraMode: 'first_person',
+  walkViewpointIdx: 0,
+  studioTool: 'select',
+  terrainBrush: 'water',
+  brushRadius: 2,
+  placeKind: 'pavilion_hex',
+  placeRotationDeg: 0,
+  gridSnap: true,
+  showGrid: true,
+  selectedElementId: null,
+  inspectorTab: 'inspector',
+  showBuildSightlines: false,
+  studioDeconstruct: {
+    ...DEFAULT_DECONSTRUCT_STATE,
+    enabled: true,
+    layerExplosion: 0.42,
+    showSightlines: true,
+    showTourPath: true,
+  },
+};
+
+function readFavoriteGardenIds(fallback: string[]): string[] {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
     if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      Array.isArray(parsed) &&
+      parsed.every((item) => typeof item === 'string')
+    ) {
+      return parsed;
+    }
+    return fallback;
   } catch {
     return fallback;
   }
@@ -140,7 +228,13 @@ export interface MuseumStoreValue {
   // Cross-module deep navigation helpers
   experienceMode: ExperienceMode;
   setExperienceMode: (mode: ExperienceMode) => void;
-  openGardenInImmerse: (gardenId: string, enableDeconstruct?: boolean) => void;
+  focusStructureName: string | null;
+  clearFocusStructureName: () => void;
+  openGardenInImmerse: (
+    gardenId: string,
+    enableDeconstruct?: boolean,
+    structureName?: string,
+  ) => void;
   openGardenMonograph: (gardenId: string, section?: keyof GardenDossier) => void;
   openGardenInStudio: (baseGardenId?: string | null) => void;
   openSavedGardenInStudio: (savedId: string) => void;
@@ -149,6 +243,10 @@ export interface MuseumStoreValue {
   activeSavedGardenId: string | null;
   setActiveSavedGardenId: (id: string | null) => void;
   studioRequestNonce: number;
+
+  // Hoisted Studio Draft (survives tab switching without hiding WebGL via CSS)
+  studioDraft: StudioDraftState;
+  setStudioDraft: React.Dispatch<React.SetStateAction<StudioDraftState>>;
 
   // 108-garden atlas filters & favorites
   filterCriteria: GardenFilterCriteria;
@@ -164,7 +262,7 @@ export interface MuseumStoreValue {
   cameraMode: CameraMode;
   setCameraMode: (mode: CameraMode) => void;
   activeViewpointIndex: number;
-  setActiveViewpointIndex: (index: number) => void;
+  setActiveViewpointIndex: React.Dispatch<React.SetStateAction<number>>;
   atmosphere: AtmosphereState;
   setSeason: (season: Season) => void;
   setTimeOfDay: (timeOfDay: TimeOfDay) => void;
@@ -188,8 +286,8 @@ export interface MuseumStoreValue {
 
   // Saved DIY custom gardens
   customGardens: SavedCustomGarden[];
-  saveCustomGarden: (entry: SavedCustomGarden) => void;
-  deleteCustomGarden: (id: string) => void;
+  saveCustomGarden: (entry: SavedCustomGarden) => { ok: boolean; error?: string };
+  deleteCustomGarden: (id: string) => { ok: boolean; error?: string };
   setCustomGardens: (entries: SavedCustomGarden[]) => void;
 
   // Compendium tab section
@@ -211,6 +309,7 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [dossierSection, setDossierSection] =
     useState<keyof GardenDossier>('history');
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>('tour');
+  const [focusStructureName, setFocusStructureName] = useState<string | null>(null);
 
   const [studioBaseGardenId, setStudioBaseGardenId] = useState<string | null>(
     'zhuozhengyuan',
@@ -219,6 +318,9 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     null,
   );
   const [studioRequestNonce, setStudioRequestNonce] = useState<number>(0);
+  const [studioDraft, setStudioDraft] = useState<StudioDraftState>(
+    DEFAULT_STUDIO_DRAFT,
+  );
 
   const [filterCriteria, setFilterCriteria] = useState<GardenFilterCriteria>(
     DEFAULT_FILTER_CRITERIA,
@@ -227,7 +329,7 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [favoriteGardenIds, setFavoriteGardenIds] = useState<string[]>(() =>
     typeof window !== 'undefined'
-      ? readStorageJson<string[]>(FAVORITES_STORAGE_KEY, [
+      ? readFavoriteGardenIds([
           'zhuozhengyuan',
           'liuyuan',
           'wangshiyuan',
@@ -244,10 +346,7 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const [customGardens, setCustomGardensState] = useState<SavedCustomGarden[]>(
-    () =>
-      typeof window !== 'undefined'
-        ? readStorageJson<SavedCustomGarden[]>(CUSTOM_GARDENS_STORAGE_KEY, [])
-        : [],
+    () => (typeof window !== 'undefined' ? loadSavedGardens() : []),
   );
 
   const [compendiumSection, setCompendiumSection] =
@@ -264,17 +363,6 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [favoriteGardenIds]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        CUSTOM_GARDENS_STORAGE_KEY,
-        JSON.stringify(customGardens),
-      );
-    } catch {
-      // Ignore quota errors
-    }
-  }, [customGardens]);
-
   const openDossier = useCallback(
     (gardenId: string, section: keyof GardenDossier = 'history') => {
       setSelectedGardenId(gardenId);
@@ -289,13 +377,22 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     setDossierOpen(false);
   }, []);
 
+  const clearFocusStructureName = useCallback(() => {
+    setFocusStructureName(null);
+  }, []);
+
   const openGardenInImmerse = useCallback(
-    (gardenId: string, enableDeconstruct = false) => {
+    (gardenId: string, enableDeconstruct = false, structureName?: string) => {
       setSelectedGardenId(gardenId);
       setActiveViewpointIndex(0);
-      setCameraMode('orbit');
+      setCameraMode(enableDeconstruct ? 'isometric' : 'orbit');
       setDossierOpen(false);
       setExperienceMode(enableDeconstruct ? 'deconstruct' : 'tour');
+      setFocusStructureName(
+        structureName && structureName.trim().length > 0
+          ? structureName.trim()
+          : null,
+      );
       setDeconstruct((prev) => ({
         ...DEFAULT_DECONSTRUCT_STATE,
         enabled: enableDeconstruct,
@@ -363,8 +460,6 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     setAtmosphereState((prev) => ({
       ...prev,
       season,
-      weather:
-        season !== 'winter' && prev.weather === 'snow' ? 'clear' : prev.weather,
     }));
   }, []);
 
@@ -376,7 +471,6 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     setAtmosphereState((prev) => ({
       ...prev,
       weather,
-      season: weather === 'snow' ? 'winter' : prev.season,
     }));
   }, []);
 
@@ -492,19 +586,19 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const saveCustomGarden = useCallback((entry: SavedCustomGarden) => {
-    setCustomGardensState((prev) => {
-      const idx = prev.findIndex((item) => item.id === entry.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = entry;
-        return next;
-      }
-      return [entry, ...prev];
-    });
+    const res = trySaveCustomGarden(entry);
+    if (res.ok) {
+      setCustomGardensState(res.entries);
+    }
+    return { ok: res.ok, error: res.error };
   }, []);
 
   const deleteCustomGarden = useCallback((id: string) => {
-    setCustomGardensState((prev) => prev.filter((item) => item.id !== id));
+    const res = tryDeleteCustomGarden(id);
+    if (res.ok) {
+      setCustomGardensState(res.entries);
+    }
+    return { ok: res.ok, error: res.error };
   }, []);
 
   const setCustomGardens = useCallback((entries: SavedCustomGarden[]) => {
@@ -530,6 +624,8 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setDossierSection,
       experienceMode,
       setExperienceMode,
+      focusStructureName,
+      clearFocusStructureName,
       openGardenInImmerse,
       openGardenMonograph,
       openGardenInStudio,
@@ -539,6 +635,8 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       activeSavedGardenId,
       setActiveSavedGardenId,
       studioRequestNonce,
+      studioDraft,
+      setStudioDraft,
       filterCriteria,
       updateFilterCriteria,
       resetFilterCriteria,
@@ -586,6 +684,8 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       openDossier,
       closeDossier,
       experienceMode,
+      focusStructureName,
+      clearFocusStructureName,
       openGardenInImmerse,
       openGardenMonograph,
       openGardenInStudio,
@@ -593,6 +693,7 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       studioBaseGardenId,
       activeSavedGardenId,
       studioRequestNonce,
+      studioDraft,
       filterCriteria,
       updateFilterCriteria,
       resetFilterCriteria,

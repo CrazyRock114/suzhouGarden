@@ -988,6 +988,17 @@ export const DossierSlideOver: React.FC = () => {
     toggleFavoriteGarden,
   } = useMuseumStore();
 
+  useEffect(() => {
+    if (!dossierOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeDossier();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dossierOpen, closeDossier]);
+
   if (!dossierOpen || !dossierGardenId) return null;
   const garden = GARDEN_BY_ID[dossierGardenId];
   if (!garden) return null;
@@ -1000,6 +1011,9 @@ export const DossierSlideOver: React.FC = () => {
       onClick={closeDossier}
     >
       <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${garden.name} 八维图志`}
         className="museum-scroll relative flex h-full w-full max-w-4xl flex-col overflow-y-auto bg-[#F6F2E9] shadow-2xl animate-ink-in"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1042,8 +1056,12 @@ export const DossierSlideOver: React.FC = () => {
             onLaunchTour={() => openGardenInImmerse(garden.id, false)}
             onLaunchDeconstruct={() => openGardenInImmerse(garden.id, true)}
             onLaunchStudio={() => openGardenInStudio(garden.id)}
-            onViewStructureIn3D={(_, openDeconstruct) =>
-              openGardenInImmerse(garden.id, Boolean(openDeconstruct))
+            onViewStructureIn3D={(structureName, openDeconstruct) =>
+              openGardenInImmerse(
+                garden.id,
+                Boolean(openDeconstruct),
+                structureName,
+              )
             }
           />
         </div>

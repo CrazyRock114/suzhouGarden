@@ -10,6 +10,7 @@ import {
   Route,
   Sparkles,
   Wrench,
+  X,
 } from 'lucide-react';
 import { ELEMENT_CATALOG_BY_KIND } from '../../engine/elementCatalog';
 import { ARCHITECTURAL_LAYER_META } from '../../store/museumStore';
@@ -36,6 +37,7 @@ export interface DeconstructPanelProps {
   onSetShowSightlines: (show: boolean) => void;
   onSetShowTourPath: (show: boolean) => void;
   onResetDeconstruct: () => void;
+  onClose?: () => void;
 }
 
 const DISSECT_PARTS: Array<{
@@ -72,6 +74,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
   onSetShowSightlines,
   onSetShowTourPath,
   onResetDeconstruct,
+  onClose,
 }) => {
   const [showElementList, setShowElementList] = useState(false);
 
@@ -142,15 +145,27 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onResetDeconstruct}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
-          title="复位所有拆解状态"
-        >
-          <RotateCcw className="h-3 w-3" />
-          复位
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onResetDeconstruct}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
+            title="复位所有拆解状态"
+          >
+            <RotateCcw className="h-3 w-3" />
+            复位
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] p-1 text-[#2E3A42] hover:bg-[#181F26] hover:text-white lg:hidden"
+              aria-label="关闭拆解面板"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-5 p-4">

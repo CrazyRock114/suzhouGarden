@@ -16,7 +16,7 @@ import {
   Star,
   Table as TableIcon,
 } from 'lucide-react';
-import { ALL_GARDENS } from '../../data';
+import { ALL_GARDENS, filterGardens } from '../../data';
 import { useMuseumStore, type AtlasViewMode } from '../../store/museumStore';
 import type {
   GardenBatch,
@@ -133,83 +133,9 @@ export const GardenCatalog: React.FC = () => {
   }, []);
 
   const filteredGardens = useMemo(() => {
-    const q = filterCriteria.query.trim().toLowerCase();
-
-    const matched = ALL_GARDENS.filter((g) => {
-      if (filterCriteria.batch !== 'all' && g.batch !== filterCriteria.batch) return false;
-      if (filterCriteria.district !== 'all' && g.district !== filterCriteria.district) return false;
-      if (filterCriteria.era !== 'all' && g.era !== filterCriteria.era) return false;
-      if (
-        filterCriteria.heritageLevel !== 'all' &&
-        g.heritageLevel !== filterCriteria.heritageLevel
-      ) {
-        return false;
-      }
-      if (
-        filterCriteria.archetype !== 'all' &&
-        g.spatialArchetype !== filterCriteria.archetype
-      ) {
-        return false;
-      }
-      if (
-        filterCriteria.openStatus !== 'all' &&
-        g.openStatus !== filterCriteria.openStatus
-      ) {
-        return false;
-      }
-      if (filterCriteria.onlyWorldHeritage && !g.isWorldHeritage) return false;
-      if (filterCriteria.onlyFlagship && !g.isFlagship && !g.isWorldHeritage) return false;
-      if (onlyFavorites && !favoriteGardenIds.includes(g.id)) return false;
-
-      if (q) {
-        const haystack = [
-          g.name,
-          g.pinyin,
-          g.alias ?? '',
-          g.district,
-          g.address,
-          g.tagline,
-          g.summary,
-          g.spatialArchetype,
-          g.rockeryType,
-          ...g.dossier.literature.plaques.map((p) => p.text),
-          ...g.dossier.architecture.keyStructures.map((s) => s.name),
-          ...g.dossier.botany.signaturePlants.map((p) => p.name),
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
-
-    const sorted = [...matched];
-    switch (filterCriteria.sortBy) {
-      case 'area_desc':
-        sorted.sort((a, b) => b.areaSqm - a.areaSqm);
-        break;
-      case 'area_asc':
-        sorted.sort((a, b) => a.areaSqm - b.areaSqm);
-        break;
-      case 'batch':
-        sorted.sort((a, b) => a.batch - b.batch || Number(b.isWorldHeritage) - Number(a.isWorldHeritage));
-        break;
-      case 'era':
-        sorted.sort((a, b) => ERA_ORDER[a.era] - ERA_ORDER[b.era] || Number(b.isWorldHeritage) - Number(a.isWorldHeritage));
-        break;
-      case 'name':
-        sorted.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-        break;
-      default:
-        sorted.sort(
-          (a, b) =>
-            Number(b.isWorldHeritage) - Number(a.isWorldHeritage) ||
-            Number(b.isFlagship) - Number(a.isFlagship) ||
-            a.batch - b.batch,
-        );
-        break;
-    }
-    return sorted;
+    const matched = filterGardens(ALL_GARDENS, filterCriteria);
+    if (!onlyFavorites) return matched;
+    return matched.filter((g) => favoriteGardenIds.includes(g.id));
   }, [filterCriteria, onlyFavorites, favoriteGardenIds]);
 
   const matrixSortedGardens = useMemo(() => {
@@ -259,7 +185,6 @@ export const GardenCatalog: React.FC = () => {
     if (filterCriteria.archetype !== 'all') n++;
     if (filterCriteria.openStatus !== 'all') n++;
     if (filterCriteria.onlyWorldHeritage) n++;
-    if (filterCriteria.onlyFlagship) n++;
     if (onlyFavorites) n++;
     return n;
   }, [filterCriteria, onlyFavorites]);

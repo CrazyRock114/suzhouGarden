@@ -14,6 +14,7 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ELEMENT_CATALOG_BY_KIND } from '../../engine/elementCatalog';
 import type {
@@ -99,6 +100,7 @@ export interface PropertyInspectorProps {
   onDeleteElement: (id: string) => void;
   showSightlinesOverlay: boolean;
   onToggleSightlinesOverlay: () => void;
+  onClose?: () => void;
 }
 
 export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
@@ -113,6 +115,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
   onDeleteElement,
   showSightlinesOverlay,
   onToggleSightlinesOverlay,
+  onClose,
 }) => {
   const [outlinerFilter, setOutlinerFilter] = useState<string>('all');
 
@@ -157,46 +160,58 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
     : 0;
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-[#2E3A42]/14 bg-[#FBF9F4]/96 text-[#181F26] backdrop-blur-md">
+    <aside className="flex h-full w-80 max-w-[85vw] shrink-0 flex-col border-l border-[#2E3A42]/14 bg-[#FBF9F4]/96 text-[#181F26] backdrop-blur-md">
       {/* Top Tab Bar */}
-      <div className="grid grid-cols-2 border-b border-[#2E3A42]/12 bg-[#F6F2E9] p-1.5 gap-1">
-        <button
-          type="button"
-          onClick={() => onChangeTab('inspector')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all ${
-            activeTab === 'inspector'
-              ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
-              : 'text-[#2E3A42] hover:bg-[#EFE9DC]'
-          }`}
-        >
-          <Sliders className="h-3.5 w-3.5" />
-          <span className="font-serif-sc">构件属性</span>
-          {selectedElement && (
-            <span className="h-1.5 w-1.5 rounded-full bg-[#E5B977]" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangeTab('metrics')}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all ${
-            activeTab === 'metrics'
-              ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
-              : 'text-[#2E3A42] hover:bg-[#EFE9DC]'
-          }`}
-        >
-          <Award className="h-3.5 w-3.5" />
-          <span className="font-serif-sc">《园冶》评析</span>
-          <span
-            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-              activeTab === 'metrics'
-                ? 'bg-[#A9382C] text-[#F6F2E9]'
-                : 'bg-[#A9382C]/14 text-[#A9382C]'
+      <div className="flex items-center gap-1 border-b border-[#2E3A42]/12 bg-[#F6F2E9] p-1.5">
+        <div className="grid flex-1 grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => onChangeTab('inspector')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all ${
+              activeTab === 'inspector'
+                ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
+                : 'text-[#2E3A42] hover:bg-[#EFE9DC]'
             }`}
           >
-            {metrics.overallScore}
-          </span>
-        </button>
+            <Sliders className="h-3.5 w-3.5" />
+            <span className="font-serif-sc">构件属性</span>
+            {selectedElement && (
+              <span className="h-1.5 w-1.5 rounded-full bg-[#E5B977]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeTab('metrics')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all ${
+              activeTab === 'metrics'
+                ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
+                : 'text-[#2E3A42] hover:bg-[#EFE9DC]'
+            }`}
+          >
+            <Award className="h-3.5 w-3.5" />
+            <span className="font-serif-sc">《园冶》评析</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                activeTab === 'metrics'
+                  ? 'bg-[#A9382C] text-[#F6F2E9]'
+                  : 'bg-[#A9382C]/14 text-[#A9382C]'
+              }`}
+            >
+              {metrics.overallScore}
+            </span>
+          </button>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+            aria-label="关闭属性面板"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* PANEL A: Selected Element Architectural Inspector or Scene Outliner */}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type {
   ArchitecturalLayer,
   AtmosphereState,
@@ -11,16 +12,20 @@ import type {
   SightlineTechnique,
   StudioTool,
   TerrainCellType,
+  Weather,
 } from '../types/blueprint';
 import type { ScenicViewpoint } from '../types/garden';
 import {
+  animateFloraWind,
   applyAtmosphereToElementGroup,
   buildGardenElementMesh,
   disposeElementGroup,
+  setArchitectureRainWetness,
 } from './architectureModels';
 import {
   DEFAULT_DECONSTRUCT_STATE,
   gridToWorld,
+  sampleTerrainElevation,
   worldToGrid,
 } from './blueprintGenerator';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
@@ -31,6 +36,8 @@ export interface SceneCallbacks {
   onMoveElement?: (elementId: string, x: number, z: number) => void;
   onEraseElement?: (elementId: string) => void;
   onPaintTerrain?: (cells: Array<{ row: number; col: number }>) => void;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 export interface StudioInteractionConfig {
@@ -93,6 +100,68 @@ const BRUSH_RING_COLORS: Record<TerrainCellType, number> = {
   ground: 0xbda98a,
 };
 
+// Elements that first-person visitors can freely walk through or under
+const PASSABLE_KINDS = new Set<ElementKind>([
+  'gate_moon',
+  'gate_begonia',
+  'corridor_straight',
+  'corridor_corner',
+  'corridor_water',
+  'bridge_zigzag',
+  'bridge_arch',
+  'stepping_stones',
+  'pavilion_hex',
+  'pavilion_square',
+  'pavilion_fan',
+  'pavilion_half',
+  'waterside_lounge',
+  'lotus_pond',
+]);
+
+// Elements that allow walking across water cells
+const WATER_WALKWAY_KINDS = new Set<ElementKind>([
+  'bridge_zigzag',
+  'bridge_arch',
+  'corridor_water',
+  'corridor_straight',
+  'corridor_corner',
+  'waterside_lounge',
+  'stepping_stones',
+  'pavilion_hex',
+  'pavilion_square',
+  'pavilion_fan',
+  'pavilion_half',
+]);
+
+// Oriented half-extents (hx, hz) for solid wall/building collision
+const SOLID_BOX_EXTENTS: Partial<Record<ElementKind, [number, number]>> = {
+  wall_white: [2.15, 0.34],
+  wall_lattice: [2.15, 0.34],
+  hall_main: [3.2, 2.2],
+  hall_mandarin: [3.4, 2.3],
+  study: [2.25, 1.75],
+  tower: [2.35, 2.05],
+  stone_boat: [3.35, 1.25],
+};
+
+// Circular collision radii for rockeries, trunks, and stone ornaments
+const SOLID_RADIUS: Partial<Record<ElementKind, number>> = {
+  rock_taihu_peak: 0.95,
+  rock_yellow_hill: 1.75,
+  rock_cave: 1.45,
+  rock_scatter: 0.78,
+  tree_pine: 0.42,
+  tree_willow: 0.42,
+  tree_maple: 0.4,
+  bamboo_grove: 0.55,
+  tree_plum: 0.38,
+  tree_magnolia: 0.38,
+  tree_osmanthus: 0.38,
+  plant_banana: 0.45,
+  lantern_stone: 0.36,
+  stone_table: 0.65,
+};
+
 interface ElementEntry {
   element: GardenElement;
   signature: string;
@@ -100,21 +169,97 @@ interface ElementEntry {
   partCurrentY: Record<'roof' | 'timber' | 'lattice' | 'foundation', number>;
 }
 
+interface MistWisp {
+  sprite: THREE.Sprite;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  speedX: number;
+  phase: number;
+}
+
 // ============================================================================
-// Animated Jiangnan Water Shimmer Shader
+// Procedural Sky Dome & IBL Environment Shaders
+// ============================================================================
+
+const SKY_VERTEX_SHADER = /* glsl */ `
+  varying vec3 vWorldDir;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldDir = normalize(position);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const SKY_FRAGMENT_CORE = /* glsl */ `
+  varying vec3 vWorldDir;
+  uniform vec3 uZenithColor;
+  uniform vec3 uHorizonColor;
+  uniform vec3 uGroundColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uSunGlowColor;
+  uniform float uSunGlowStrength;
+  uniform float uMistFactor;
+
+  vec3 computeSkyRadiance() {
+    vec3 dir = normalize(vWorldDir);
+    float h = dir.y;
+    vec3 skyCol;
+    if (h >= 0.0) {
+      float t = pow(clamp(h, 0.0, 1.0), 0.55);
+      skyCol = mix(uHorizonColor, uZenithColor, t);
+    } else {
+      float t = pow(clamp(-h * 3.0, 0.0, 1.0), 0.75);
+      skyCol = mix(uHorizonColor, uGroundColor, t);
+    }
+    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+    float halo = pow(sunDot, 10.0) * 0.32 + pow(sunDot, 96.0) * 0.65;
+    skyCol += uSunGlowColor * (halo * uSunGlowStrength);
+
+    float horizonMist = exp(-abs(h) * 6.5) * uMistFactor;
+    skyCol = mix(skyCol, uHorizonColor * 1.04, clamp(horizonMist, 0.0, 0.75));
+    return skyCol;
+  }
+`;
+
+const SKY_DOME_FRAGMENT_SHADER = /* glsl */ `
+  ${SKY_FRAGMENT_CORE}
+  void main() {
+    gl_FragColor = vec4(computeSkyRadiance(), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+const ENV_IBL_FRAGMENT_SHADER = /* glsl */ `
+  ${SKY_FRAGMENT_CORE}
+  void main() {
+    vec3 dir = normalize(vWorldDir);
+    vec3 rad = computeSkyRadiance();
+    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+    rad += uSunGlowColor * pow(sunDot, 42.0) * (1.85 * uSunGlowStrength);
+    gl_FragColor = vec4(rad, 1.0);
+  }
+`;
+
+// ============================================================================
+// Animated Jiangnan Water Shimmer + Planar Reflection + Depth Shader
 // ============================================================================
 
 const WATER_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
+  varying vec4 vReflectUv;
   uniform float uTime;
+  uniform mat4 uReflectMatrix;
   void main() {
     vUv = uv;
     vec3 p = position;
-    float wave = sin(p.x * 1.15 + uTime * 1.25) * 0.018 + cos(p.z * 1.35 - uTime * 0.95) * 0.016;
+    float wave = sin(p.x * 1.15 + uTime * 1.25) * 0.015 + cos(p.z * 1.35 - uTime * 0.95) * 0.014;
     p.y += wave;
     vec4 wp = modelMatrix * vec4(p, 1.0);
     vWorldPos = wp.xyz;
+    vReflectUv = uReflectMatrix * wp;
     gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
@@ -122,6 +267,7 @@ const WATER_VERTEX_SHADER = /* glsl */ `
 const WATER_FRAGMENT_SHADER = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPos;
+  varying vec4 vReflectUv;
   uniform float uTime;
   uniform vec3 uDeepColor;
   uniform vec3 uShallowColor;
@@ -129,38 +275,83 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSunColor;
   uniform float uRain;
   uniform float uOpacity;
+  uniform float uHasReflection;
+  uniform sampler2D tReflect;
+  uniform sampler2D tShoreDepth;
 
   void main() {
     vec2 p = vWorldPos.xz;
-    // Layered gentle Jiangnan water ripples
+    float shoreDepth = texture2D(tShoreDepth, clamp(vUv, 0.001, 0.999)).r;
+
+    // Multi-layered gentle Jiangnan water ripples
     float w1 = sin(p.x * 2.1 + uTime * 1.35 + sin(p.y * 1.4 - uTime * 0.6));
     float w2 = cos(p.y * 2.4 - uTime * 1.1 + cos(p.x * 1.7 + uTime * 0.8));
-    float ripple = (w1 + w2) * 0.5;
+    float w3 = sin((p.x + p.y) * 3.8 + uTime * 1.9) * 0.35;
+    float ripple = (w1 + w2 + w3) * 0.42;
 
     // Raindrop concentric rings when weather === 'rain'
     float rainRings = 0.0;
     if (uRain > 0.01) {
-      vec2 cell = fract(p * 0.48) - 0.5;
-      float d = length(cell);
-      float t = fract(uTime * 0.9 + sin(dot(floor(p * 0.48), vec2(12.9898, 78.233))) * 43758.5453);
-      rainRings = smoothstep(0.05, 0.0, abs(d - t * 0.42)) * (1.0 - t) * uRain * 0.55;
+      vec2 cellA = fract(p * 0.52) - 0.5;
+      float dA = length(cellA);
+      float tA = fract(uTime * 0.95 + sin(dot(floor(p * 0.52), vec2(12.9898, 78.233))) * 43758.5453);
+      float ringA = smoothstep(0.055, 0.0, abs(dA - tA * 0.43)) * (1.0 - tA);
+
+      vec2 pB = p * 0.83 + vec2(3.7, 7.1);
+      vec2 cellB = fract(pB) - 0.5;
+      float dB = length(cellB);
+      float tB = fract(uTime * 1.18 + sin(dot(floor(pB), vec2(39.346, 11.135))) * 24634.6345);
+      float ringB = smoothstep(0.048, 0.0, abs(dB - tB * 0.4)) * (1.0 - tB) * 0.75;
+
+      rainRings = (ringA + ringB) * uRain * 0.62;
     }
 
-    vec3 baseCol = mix(uDeepColor, uShallowColor, clamp(0.45 + ripple * 0.25, 0.0, 1.0));
+    // Depth-modulated water tint (shallow jade edge -> deep ink pool)
+    vec3 baseCol = mix(uShallowColor, uDeepColor, clamp(shoreDepth * 0.86 + ripple * 0.14, 0.0, 1.0));
 
-    // Fresnel-like grazing sky reflection
+    // Perturbed water surface normal & Fresnel factor
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    vec3 normal = normalize(vec3(w1 * 0.06, 1.0, w2 * 0.06));
-    float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 2.8);
-    vec3 col = mix(baseCol, uSkyColor, fresnel * 0.55);
+    float nAmp = 0.055 + uRain * 0.035;
+    vec3 normal = normalize(vec3((w1 + w3) * nAmp, 1.0, (w2 - w3) * nAmp));
+    float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 2.5);
 
-    // Subtle specular sun/moon sparkle
-    float spec = pow(max(0.0, ripple * 0.5 + 0.5), 10.0) * 0.28;
-    col += uSunColor * (spec + rainRings);
+    vec3 reflCol = uSkyColor;
+    if (uHasReflection > 0.5 && vReflectUv.w > 0.001) {
+      vec2 rUv = vReflectUv.xy / vReflectUv.w;
+      rUv += vec2(w1 + w3 * 0.5, w2 - w3 * 0.5) * (0.009 + uRain * 0.007);
+      rUv = clamp(rUv, vec2(0.003), vec2(0.997));
+      vec3 planar = texture2D(tReflect, rUv).rgb;
+      float edgeFade = smoothstep(0.0, 0.08, rUv.x) * smoothstep(1.0, 0.92, rUv.x) *
+                       smoothstep(0.0, 0.08, rUv.y) * smoothstep(1.0, 0.92, rUv.y);
+      reflCol = mix(uSkyColor, planar, edgeFade);
+    }
 
-    gl_FragColor = vec4(col, uOpacity);
+    float uReflectMix = clamp(0.16 + fresnel * 0.64, 0.0, 0.82);
+    vec3 col = mix(baseCol, reflCol, uReflectMix);
+
+    // Subtle shoreline stone-contact shimmer
+    float edgeHighlight = smoothstep(0.32, 0.04, shoreDepth) * (0.08 + 0.06 * abs(ripple));
+    col = mix(col, uShallowColor * 1.25 + vec3(0.06), edgeHighlight);
+
+    // Specular sun/moon sparkle + raindrop glints
+    float spec = pow(max(0.0, ripple * 0.5 + 0.5), 12.0) * (0.24 - uRain * 0.1);
+    col += uSunColor * (max(0.0, spec) + rainRings);
+
+    // Preserve downward transparency for submerged basin & Koi while keeping deconstruct opacity control
+    float depthAlpha = mix(0.74, 0.94, clamp(fresnel + shoreDepth * 0.25, 0.0, 1.0));
+    float alpha = clamp(uOpacity * depthAlpha, 0.0, 0.95);
+
+    gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
+
+// Deterministic hash helper for organic procedural terrain painting
+function hash2(x: number, y: number): number {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
 
 // ============================================================================
 // Main Three.js Garden Scene Engine
@@ -173,14 +364,30 @@ export class GardenSceneEngine {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
 
+  // Sky Dome & Procedural IBL
+  private pmremGenerator: THREE.PMREMGenerator;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private skyDome: THREE.Mesh;
+  private skyUniforms: {
+    uZenithColor: { value: THREE.Color };
+    uHorizonColor: { value: THREE.Color };
+    uGroundColor: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+    uSunGlowColor: { value: THREE.Color };
+    uSunGlowStrength: { value: number };
+    uMistFactor: { value: number };
+  };
+
   // Lighting & Atmosphere
   private hemiLight: THREE.HemisphereLight;
   private sunLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
   private nightLights: THREE.PointLight[] = [];
   private distantHillsGroup: THREE.Group;
+  private distantHillMats: THREE.MeshStandardMaterial[] = [];
+  private outerGroundMat: THREE.MeshStandardMaterial | null = null;
 
-  // Architectural Layer Root Groups (For 6-layer vertical explosion!)
+  // Architectural Layer Root Groups (6-layer vertical explosion)
   private layerGroups: Record<ArchitecturalLayer, THREE.Group>;
   private layerCurrentY: Record<ArchitecturalLayer, number> = {
     terrain: 0,
@@ -191,10 +398,19 @@ export class GardenSceneEngine {
     flora: 0,
   };
 
-  // Terrain & Animated Water
+  // Terrain, Shoreline Coping & Offscreen Planar Water Reflector
   private terrainMesh: THREE.Mesh | null = null;
   private terrainTexture: THREE.CanvasTexture | null = null;
+  private terrainBumpTex: THREE.CanvasTexture | null = null;
+  private terrainRoughnessTex: THREE.CanvasTexture | null = null;
+  private shoreDepthTex: THREE.DataTexture | null = null;
+  private shorelineGroup: THREE.Group;
   private waterMesh: THREE.Mesh | null = null;
+  private reflector: Reflector;
+  private reflectorGeo: THREE.PlaneGeometry;
+  private reflectorInvWorld = new THREE.Matrix4();
+  private reflectWorldMatrix = new THREE.Matrix4();
+  private isReflectionPass = false;
   private waterUniforms: {
     uTime: { value: number };
     uDeepColor: { value: THREE.Color };
@@ -203,13 +419,17 @@ export class GardenSceneEngine {
     uSunColor: { value: THREE.Color };
     uRain: { value: number };
     uOpacity: { value: number };
+    uHasReflection: { value: number };
+    uReflectMatrix: { value: THREE.Matrix4 };
+    tReflect: { value: THREE.Texture | null };
+    tShoreDepth: { value: THREE.Texture | null };
   };
   private terrainSignature = '';
 
   // Elements registry
   private elementEntries = new Map<string, ElementEntry>();
 
-  // Overlays: Selection Bracket, Sightlines, Tour Path, Grid, Exploded Datums & Rails, Studio Ghost & Brush Ring
+  // Overlays
   private selectionGroup: THREE.Group;
   private sightlinesGroup: THREE.Group;
   private tourPathGroup: THREE.Group;
@@ -227,10 +447,13 @@ export class GardenSceneEngine {
   private ghostKind: ElementKind | null = null;
   private brushRing: THREE.Mesh;
 
-  // Weather particle systems
+  // Weather particle & mist systems
   private rainLines: THREE.LineSegments | null = null;
   private snowPoints: THREE.Points | null = null;
   private snowTex: THREE.CanvasTexture;
+  private mistGroup: THREE.Group;
+  private mistTex: THREE.CanvasTexture;
+  private mistWisps: MistWisp[] = [];
 
   // State
   private blueprint: GardenBlueprint | null = null;
@@ -294,19 +517,24 @@ export class GardenSceneEngine {
   private pointerDownPos = { x: 0, y: 0 };
   private isDraggingElement = false;
   private draggingElementId: string | null = null;
+  private dragOriginPos: { x: number; z: number; y: number } | null = null;
   private isPaintingTerrain = false;
   private paintedCellsThisStroke = new Set<string>();
 
-  // Animation loop & ResizeObserver
+  // Animation loop, ResizeObserver & WebGL context state
   private rafId: number | null = null;
   private lastFrameTime = performance.now();
   private elapsedTotal = 0;
   private resizeObserver: ResizeObserver;
+  private contextLost = false;
   private disposed = false;
 
   constructor(container: HTMLElement, callbacks: SceneCallbacks = {}) {
     this.container = container;
     this.callbacks = callbacks;
+
+    const initW = Math.max(1, container.clientWidth);
+    const initH = Math.max(1, container.clientHeight);
 
     // 1. Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -314,10 +542,7 @@ export class GardenSceneEngine {
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(
-      Math.max(1, container.clientWidth),
-      Math.max(1, container.clientHeight),
-    );
+    this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -325,14 +550,40 @@ export class GardenSceneEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
 
-    // 2. Scene & Fog
+    // 2. Scene, Fog & Gradient Sky Dome
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xdce8ec);
     this.scene.fog = new THREE.FogExp2(0xdce8ec, 0.0085);
 
+    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    this.pmremGenerator.compileEquirectangularShader();
+
+    this.skyUniforms = {
+      uZenithColor: { value: new THREE.Color(0x88b4cc) },
+      uHorizonColor: { value: new THREE.Color(0xdce8ec) },
+      uGroundColor: { value: new THREE.Color(0x8e998e) },
+      uSunDir: { value: new THREE.Vector3(26, 36, 20).normalize() },
+      uSunGlowColor: { value: new THREE.Color(0xfff0cc) },
+      uSunGlowStrength: { value: 0.55 },
+      uMistFactor: { value: 0.2 },
+    };
+    const skyGeo = new THREE.SphereGeometry(360, 32, 20);
+    const skyMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERTEX_SHADER,
+      fragmentShader: SKY_DOME_FRAGMENT_SHADER,
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.skyDome.name = 'jiangnan_sky_dome';
+    this.skyDome.renderOrder = -10;
+    this.scene.add(this.skyDome);
+
     // 3. Camera & Controls
-    const aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.15, 420);
+    const aspect = initW / initH;
+    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.15, 800);
     this.camera.position.set(-22, 18, 26);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -344,7 +595,7 @@ export class GardenSceneEngine {
     this.controls.target.set(0, 1.2, 0);
 
     // 4. Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xeef6f9, 0x7b7868, 0.9);
+    this.hemiLight = new THREE.HemisphereLight(0xeef6f9, 0x7b7868, 0.82);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e2, 1.55);
@@ -352,29 +603,30 @@ export class GardenSceneEngine {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 120;
-    this.sunLight.shadow.camera.left = -34;
-    this.sunLight.shadow.camera.right = 34;
-    this.sunLight.shadow.camera.top = 34;
-    this.sunLight.shadow.camera.bottom = -34;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.camera.far = 140;
+    this.sunLight.shadow.camera.left = -36;
+    this.sunLight.shadow.camera.right = 36;
+    this.sunLight.shadow.camera.top = 36;
+    this.sunLight.shadow.camera.bottom = -36;
+    this.sunLight.shadow.bias = -0.00045;
+    this.sunLight.shadow.normalBias = 0.015;
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.DirectionalLight(0xbcd5e5, 0.42);
+    this.fillLight = new THREE.DirectionalLight(0xbcd5e5, 0.38);
     this.fillLight.position.set(-24, 16, -20);
     this.scene.add(this.fillLight);
 
-    // Warm night-tour point lights positioned around garden halls
+    // Warm night-tour point lights (re-anchored per blueprint)
     const nightOffsets: [number, number, number][] = [
-      [0, 3.8, 8],
-      [-9, 3.8, 0],
-      [9, 3.8, 0],
-      [0, 3.8, -8],
-      [-10, 3.8, -10],
-      [10, 3.8, 10],
+      [0, 3.6, 8],
+      [-9, 3.6, 0],
+      [9, 3.6, 0],
+      [0, 3.6, -8],
+      [-10, 3.6, -10],
+      [10, 3.6, 10],
     ];
     for (const [nx, ny, nz] of nightOffsets) {
-      const pl = new THREE.PointLight(0xffa94d, 0, 22, 1.5);
+      const pl = new THREE.PointLight(0xffa94d, 0, 22, 1.45);
       pl.position.set(nx, ny, nz);
       this.scene.add(pl);
       this.nightLights.push(pl);
@@ -398,15 +650,38 @@ export class GardenSceneEngine {
       this.scene.add(this.layerGroups[layer]);
     }
 
-    // 7. Water Shader Uniforms
+    this.shorelineGroup = new THREE.Group();
+    this.shorelineGroup.name = 'granite_shoreline_coping';
+    this.layerGroups.terrain.add(this.shorelineGroup);
+
+    // 7. Offscreen Planar Water Reflector (persistent across rebuildTerrain!)
+    const rtW = Math.min(1024, Math.max(128, Math.floor(initW * 0.5)));
+    const rtH = Math.min(1024, Math.max(128, Math.floor(initH * 0.5)));
+    this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
+    this.reflector = new Reflector(this.reflectorGeo, {
+      clipBias: 0.003,
+      textureWidth: rtW,
+      textureHeight: rtH,
+      color: 0x8eaeb0,
+      multisample: 0,
+    });
+    this.reflector.position.set(0, -0.09, 0);
+    this.reflector.rotation.x = -Math.PI / 2;
+    this.reflector.updateMatrixWorld(true);
+    this.reflectorInvWorld.copy(this.reflector.matrixWorld).invert();
+
     this.waterUniforms = {
       uTime: { value: 0 },
-      uDeepColor: { value: new THREE.Color(0x285458) },
-      uShallowColor: { value: new THREE.Color(0x4b7d7c) },
+      uDeepColor: { value: new THREE.Color(0x245558) },
+      uShallowColor: { value: new THREE.Color(0x49827e) },
       uSkyColor: { value: new THREE.Color(0xcce0e6) },
       uSunColor: { value: new THREE.Color(0xfff2d6) },
       uRain: { value: 0 },
       uOpacity: { value: 0.84 },
+      uHasReflection: { value: 0 },
+      uReflectMatrix: { value: new THREE.Matrix4() },
+      tReflect: { value: this.reflector.getRenderTarget().texture },
+      tShoreDepth: { value: null },
     };
 
     // 8. Overlays
@@ -447,7 +722,13 @@ export class GardenSceneEngine {
     this.scene.add(this.brushRing);
 
     this.snowTex = this.createSnowflakeTexture();
+    this.mistTex = this.createMistTexture();
+    this.mistGroup = new THREE.Group();
+    this.mistGroup.name = 'jiangnan_mist_wisps';
+    this.mistGroup.visible = false;
+    this.scene.add(this.mistGroup);
     this.initWeatherParticles();
+    this.initMistWisps();
 
     // 9. Events & Resize
     this.bindEvents();
@@ -478,7 +759,11 @@ export class GardenSceneEngine {
       this.rebuildTerrain(next);
     }
 
-    // 2. Incremental Element Diff Sync (60fps Studio Editing!)
+    // 2. Dynamic shadow frustum & anchored night lantern lights
+    this.updateShadowFrustum(next);
+    this.updateNightLightAnchors(next);
+
+    // 3. Incremental Element Diff Sync (60fps Studio Editing)
     const incomingIds = new Set<string>();
     for (const el of next.elements) {
       incomingIds.add(el.id);
@@ -488,12 +773,10 @@ export class GardenSceneEngine {
       if (!existing) {
         this.mountElement(el, sig);
       } else if (existing.signature !== sig) {
-        // Structural visual property changed (kind/roof/timber/lattice/plaque/rockeryType) -> rebuild cleanly
         this.unmountElement(el.id);
         this.mountElement(el, sig);
       } else {
-        // Only transform changed (move/rotate/scale/yOffset) -> update in place with zero allocation!
-        existing.element = el;
+        existing.element = { ...el };
         existing.group.position.set(el.x, el.yOffset ?? 0, el.z);
         existing.group.rotation.y = (el.rotation * Math.PI) / 180;
         existing.group.scale.setScalar(el.scale || 1);
@@ -507,40 +790,54 @@ export class GardenSceneEngine {
       }
     }
 
-    // 3. Rebuild Sightlines & Tour Path overlays
+    // 4. Rebuild Sightlines & Tour Path overlays
     this.rebuildSightlines(next);
     this.rebuildTourPath(next);
 
-    // 4. Rebuild Grid helper & Exploded Layer Datum Frames if grid size changed
+    // 5. Rebuild Grid helper & Exploded Layer Datum Frames if grid size changed
     if (prevGridSize !== next.gridSize || !this.gridHelper) {
       this.rebuildGridHelper(next);
       this.rebuildLayerDatums(next);
     }
 
-    // 5. Re-apply current atmosphere & deconstruction visibility
+    // 6. Re-apply current atmosphere & deconstruction visibility
     this.applyDeconstructImmediate();
     this.updateSelectionBracket();
 
-    // 6. Frame camera smoothly when switching to a brand new garden!
+    // 7. Frame camera smoothly when switching to a new garden
     if (prevId !== next.id) {
       this.frameCameraForMode(this.cameraMode, false);
     }
   }
 
   setAtmosphere(next: AtmosphereState) {
+    const prev = this.atmosphere;
     const changed =
-      this.atmosphere.season !== next.season ||
-      this.atmosphere.timeOfDay !== next.timeOfDay ||
-      this.atmosphere.weather !== next.weather;
-    this.atmosphere = { ...next };
+      prev.season !== next.season ||
+      prev.timeOfDay !== next.timeOfDay ||
+      prev.weather !== next.weather;
     if (!changed) return;
 
+    const prevSnow = prev.weather === 'snow';
+    const nextSnow = next.weather === 'snow';
+    const needsTerrainRebuild = prev.season !== next.season || prevSnow !== nextSnow;
+
+    this.atmosphere = { ...next };
+
     this.applyAtmosphereVisuals();
+
+    const wetness = next.weather === 'rain' ? 1.0 : next.weather === 'mist' ? 0.35 : 0.0;
     for (const entry of this.elementEntries.values()) {
       applyAtmosphereToElementGroup(entry.group, this.atmosphere);
+      setArchitectureRainWetness(entry.group, wetness);
     }
-    if (this.blueprint) {
+
+    // Gate terrain rebuild strictly on season or snow changes (never on timeOfDay, rain, or mist)
+    if (needsTerrainRebuild && this.blueprint) {
       this.rebuildTerrain(this.blueprint);
+    } else if (this.terrainMesh) {
+      const tMat = this.terrainMesh.material as THREE.MeshStandardMaterial;
+      tMat.roughness = next.weather === 'rain' ? 0.44 : 0.9;
     }
   }
 
@@ -579,14 +876,12 @@ export class GardenSceneEngine {
     this.controls.autoRotate = next.autoRotateDemo && this.cameraMode === 'orbit';
     this.controls.autoRotateSpeed = 0.72;
 
-    // Disable left-click orbit while painting terrain so dragging paints smoothly!
     const paintingActive =
       next.interactiveMode === 'studio' && next.studioTool === 'paint_terrain';
     this.controls.mouseButtons.LEFT = paintingActive
       ? (null as unknown as THREE.MOUSE)
       : THREE.MOUSE.ROTATE;
 
-    // Rebuild or toggle placement ghost preview
     if (
       next.interactiveMode === 'studio' &&
       next.studioTool === 'place_element' &&
@@ -627,32 +922,69 @@ export class GardenSceneEngine {
     for (const id of Array.from(this.elementEntries.keys())) {
       this.unmountElement(id);
     }
-    if (this.terrainMesh) {
-      this.terrainMesh.geometry.dispose();
-      (this.terrainMesh.material as THREE.Material).dispose();
+
+    this.disposeTerrainResources();
+
+    if (this.gridHelper) {
+      this.scene.remove(this.gridHelper);
+      this.gridHelper.dispose();
+      this.gridHelper = null;
     }
-    this.terrainTexture?.dispose();
-    if (this.waterMesh) {
-      this.waterMesh.geometry.dispose();
-      (this.waterMesh.material as THREE.Material).dispose();
-    }
+
+    this.scene.remove(this.brushRing);
+    this.brushRing.geometry.dispose();
+    (this.brushRing.material as THREE.Material).dispose();
+
+    this.scene.remove(this.distantHillsGroup);
+    this.clearOverlayGroup(this.distantHillsGroup);
+    this.distantHillMats = [];
+    this.outerGroundMat = null;
+
+    this.scene.remove(this.skyDome);
+    this.skyDome.geometry.dispose();
+    (this.skyDome.material as THREE.Material).dispose();
+
+    this.scene.remove(this.mistGroup);
+    this.clearOverlayGroup(this.mistGroup);
+    this.mistWisps = [];
+    this.mistTex.dispose();
+
     if (this.rainLines) {
+      this.scene.remove(this.rainLines);
       this.rainLines.geometry.dispose();
       (this.rainLines.material as THREE.Material).dispose();
+      this.rainLines = null;
     }
     if (this.snowPoints) {
+      this.scene.remove(this.snowPoints);
       this.snowPoints.geometry.dispose();
       (this.snowPoints.material as THREE.Material).dispose();
+      this.snowPoints = null;
     }
     if (this.ghostGroup) {
+      this.scene.remove(this.ghostGroup);
       disposeElementGroup(this.ghostGroup);
+      this.ghostGroup = null;
     }
+
     this.clearOverlayGroup(this.sightlinesGroup);
     this.clearOverlayGroup(this.tourPathGroup);
     this.clearOverlayGroup(this.selectionGroup);
     this.disposeLayerDatums();
     this.cornerRailMat.dispose();
     this.snowTex.dispose();
+
+    this.waterUniforms.tReflect.value = null;
+    this.reflectorGeo.dispose();
+    this.reflector.dispose();
+
+    this.scene.environment = null;
+    if (this.envTarget) {
+      this.envTarget.dispose();
+      this.envTarget = null;
+    }
+    this.pmremGenerator.dispose();
+
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);
@@ -666,6 +998,7 @@ export class GardenSceneEngine {
   private getElementBuildSignature(el: GardenElement): string {
     return [
       el.kind,
+      el.visualVariant ?? '',
       el.roofStyle ?? '',
       el.timberFinish ?? '',
       el.latticePattern ?? '',
@@ -678,9 +1011,12 @@ export class GardenSceneEngine {
   private mountElement(el: GardenElement, sig: string) {
     const group = buildGardenElementMesh(el);
     applyAtmosphereToElementGroup(group, this.atmosphere);
+    const wetness =
+      this.atmosphere.weather === 'rain' ? 1.0 : this.atmosphere.weather === 'mist' ? 0.35 : 0.0;
+    setArchitectureRainWetness(group, wetness);
     this.layerGroups[el.layer].add(group);
     this.elementEntries.set(el.id, {
-      element: el,
+      element: { ...el },
       signature: sig,
       group,
       partCurrentY: { foundation: 0, lattice: 0, timber: 0, roof: 0 },
@@ -696,165 +1032,480 @@ export class GardenSceneEngine {
   }
 
   // ==========================================================================
-  // Sculpted Terrain & Procedural Jiangnan Paving Texture + Shimmering Water
+  // Shadow Frustum & Blueprint-Anchored Night Lantern Lights
   // ==========================================================================
 
-  private getCellElevation(terrain: TerrainCellType[][], r: number, c: number): number {
-    const n = terrain.length;
-    const rr = Math.max(0, Math.min(n - 1, r));
-    const cc = Math.max(0, Math.min(n - 1, c));
-    const cell = terrain[rr][cc];
-    if (cell === 'water') return -0.52;
-    if (cell === 'mound') return 1.15;
-    if (cell === 'path') return 0.03;
-    if (cell === 'paving') return 0.02;
-    return 0.0;
+  private updateShadowFrustum(bp: GardenBlueprint) {
+    const span = bp.gridSize * bp.cellSize;
+    const halfSpan = Math.max(24, span * 0.68);
+    this.sunLight.shadow.camera.left = -halfSpan;
+    this.sunLight.shadow.camera.right = halfSpan;
+    this.sunLight.shadow.camera.top = halfSpan;
+    this.sunLight.shadow.camera.bottom = -halfSpan;
+    this.sunLight.shadow.camera.far = Math.max(130, span * 2.8);
+    this.sunLight.shadow.camera.updateProjectionMatrix();
   }
+
+  private updateNightLightAnchors(bp: GardenBlueprint) {
+    const candidates: Array<{ x: number; y: number; z: number; priority: number }> = [];
+    for (const el of bp.elements) {
+      const baseY = el.yOffset ?? 0;
+      if (el.kind === 'lantern_stone') {
+        candidates.push({ x: el.x, y: baseY + 1.85, z: el.z, priority: 3 });
+      } else if (
+        el.kind === 'hall_main' ||
+        el.kind === 'hall_mandarin' ||
+        el.kind === 'waterside_lounge' ||
+        el.kind === 'tower' ||
+        el.kind === 'study'
+      ) {
+        candidates.push({ x: el.x, y: baseY + 3.4, z: el.z, priority: 2 });
+      } else if (
+        el.kind === 'pavilion_hex' ||
+        el.kind === 'pavilion_square' ||
+        el.kind === 'pavilion_fan' ||
+        el.kind === 'pavilion_half' ||
+        el.kind === 'stone_boat'
+      ) {
+        candidates.push({ x: el.x, y: baseY + 2.9, z: el.z, priority: 1 });
+      }
+    }
+
+    candidates.sort((a, b) => b.priority - a.priority);
+
+    const chosen: Array<[number, number, number]> = [];
+    const minSepSq = 32; // ~5.6m minimum spacing for broad warm wash
+    for (const c of candidates) {
+      if (chosen.length >= this.nightLights.length) break;
+      const tooClose = chosen.some(([cx, , cz]) => {
+        const dx = cx - c.x;
+        const dz = cz - c.z;
+        return dx * dx + dz * dz < minSepSq;
+      });
+      if (!tooClose) {
+        chosen.push([c.x, c.y, c.z]);
+      }
+    }
+
+    const half = (bp.gridSize * bp.cellSize) / 2;
+    const fallbacks: Array<[number, number, number]> = [
+      [0, 3.6, half * 0.45],
+      [-half * 0.45, 3.6, 0],
+      [half * 0.45, 3.6, 0],
+      [0, 3.6, -half * 0.45],
+      [-half * 0.48, 3.6, -half * 0.48],
+      [half * 0.48, 3.6, half * 0.48],
+    ];
+    let fbIdx = 0;
+    while (chosen.length < this.nightLights.length && fbIdx < fallbacks.length) {
+      chosen.push(fallbacks[fbIdx++]);
+    }
+
+    for (let i = 0; i < this.nightLights.length; i++) {
+      const [nx, ny, nz] = chosen[i] ?? [0, 3.6, 0];
+      this.nightLights[i].position.set(nx, ny, nz);
+    }
+  }
+
+  // ==========================================================================
+  // Sculpted Terrain, Bump/Roughness Maps, Shoreline Coping & Water
+  // ==========================================================================
 
   private getTerrainHeightAt(x: number, z: number): number {
     if (!this.blueprint) return 0;
-    const { row, col } = worldToGrid(x, z, this.blueprint.gridSize, this.blueprint.cellSize);
-    const cell = this.blueprint.terrain[row]?.[col];
-    if (cell === 'mound') return 0.92;
-    if (cell === 'water') return 0.05; // walking on bridges/water edge stays above water
-    return 0.02;
+    const bp = this.blueprint;
+    const h = sampleTerrainElevation(bp.terrain, bp.gridSize, bp.cellSize, x, z);
+    const { row, col } = worldToGrid(x, z, bp.gridSize, bp.cellSize);
+    const cell = bp.terrain[row]?.[col];
+    if (cell === 'water') {
+      return this.isOnWaterWalkway(x, z) ? 0.14 : Math.max(0.05, h);
+    }
+    return h;
   }
 
-  private rebuildTerrain(bp: GardenBlueprint) {
+  private disposeMeshTree(root: THREE.Object3D) {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
+        mesh.geometry.dispose();
+      }
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m && !disposedMats.has(m)) {
+          disposedMats.add(m);
+          m.dispose();
+        }
+      }
+    });
+  }
+
+  private disposeTerrainResources() {
     const terrainLayer = this.layerGroups.terrain;
     if (this.terrainMesh) {
       terrainLayer.remove(this.terrainMesh);
-      this.terrainMesh.geometry.dispose();
-      (this.terrainMesh.material as THREE.Material).dispose();
+      this.disposeMeshTree(this.terrainMesh);
       this.terrainMesh = null;
     }
-    if (this.terrainTexture) {
-      this.terrainTexture.dispose();
-      this.terrainTexture = null;
-    }
+    this.clearOverlayGroup(this.shorelineGroup);
+
+    this.terrainTexture?.dispose();
+    this.terrainTexture = null;
+    this.terrainBumpTex?.dispose();
+    this.terrainBumpTex = null;
+    this.terrainRoughnessTex?.dispose();
+    this.terrainRoughnessTex = null;
+    this.shoreDepthTex?.dispose();
+    this.shoreDepthTex = null;
+    this.waterUniforms.tShoreDepth.value = null;
+
     if (this.waterMesh) {
       terrainLayer.remove(this.waterMesh);
       this.waterMesh.geometry.dispose();
       (this.waterMesh.material as THREE.Material).dispose();
       this.waterMesh = null;
     }
+  }
+
+  private rebuildTerrain(bp: GardenBlueprint) {
+    const terrainLayer = this.layerGroups.terrain;
+    this.disposeTerrainResources();
 
     const totalSpan = bp.gridSize * bp.cellSize;
+    const half = totalSpan / 2;
     const segs = bp.gridSize * 2;
     const geo = new THREE.PlaneGeometry(totalSpan, totalSpan, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
-    const half = totalSpan / 2;
-
-    // Smooth heightmap sampling over terrain grid
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      const fc = (x + half) / bp.cellSize - 0.5;
-      const fr = (z + half) / bp.cellSize - 0.5;
-      const c0 = Math.floor(fc);
-      const r0 = Math.floor(fr);
-      const tx = Math.max(0, Math.min(1, fc - c0));
-      const tz = Math.max(0, Math.min(1, fr - r0));
-
-      const h00 = this.getCellElevation(bp.terrain, r0, c0);
-      const h10 = this.getCellElevation(bp.terrain, r0, c0 + 1);
-      const h01 = this.getCellElevation(bp.terrain, r0 + 1, c0);
-      const h11 = this.getCellElevation(bp.terrain, r0 + 1, c0 + 1);
-      const hTop = h00 + (h10 - h00) * tx;
-      const hBot = h01 + (h11 - h01) * tx;
-      let h = hTop + (hBot - hTop) * tz;
-
-      // Subtle organic mound dome
-      if (h > 0.25) {
-        h += Math.sin(x * 0.55) * Math.cos(z * 0.55) * 0.14;
-      }
-      pos.setY(i, h);
+      pos.setY(i, sampleTerrainElevation(bp.terrain, bp.gridSize, bp.cellSize, x, z));
     }
     geo.computeVertexNormals();
 
-    // Procedural Jiangnan terrain texture (花街铺地 / 青石小径 / 苔藓草坪 / 水岸石驳)
-    const texSize = Math.min(1024, bp.gridSize * 24);
-    const canvas = document.createElement('canvas');
-    canvas.width = texSize;
-    canvas.height = texSize;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const step = texSize / bp.gridSize;
-      const isWinter = this.atmosphere.season === 'winter' || this.atmosphere.weather === 'snow';
-      const isAutumn = this.atmosphere.season === 'autumn';
+    // 1. Compute smooth water-depth field for water shader & shoreline blending
+    const subRes = bp.gridSize * 4;
+    let depthField = new Float32Array(subRes * subRes);
+    for (let sr = 0; sr < subRes; sr++) {
+      const gr = Math.min(bp.gridSize - 1, Math.floor(sr / 4));
+      for (let sc = 0; sc < subRes; sc++) {
+        const gc = Math.min(bp.gridSize - 1, Math.floor(sc / 4));
+        depthField[sr * subRes + sc] = bp.terrain[gr][gc] === 'water' ? 1.0 : 0.0;
+      }
+    }
+    // 4-pass separable smoothing for natural shoreline depth gradient
+    const tempField = new Float32Array(subRes * subRes);
+    for (let pass = 0; pass < 4; pass++) {
+      for (let r = 0; r < subRes; r++) {
+        for (let c = 0; c < subRes; c++) {
+          const l = depthField[r * subRes + Math.max(0, c - 1)];
+          const m = depthField[r * subRes + c];
+          const ri = depthField[r * subRes + Math.min(subRes - 1, c + 1)];
+          tempField[r * subRes + c] = (l + m * 2 + ri) * 0.25;
+        }
+      }
+      for (let r = 0; r < subRes; r++) {
+        const u = Math.max(0, r - 1);
+        const d = Math.min(subRes - 1, r + 1);
+        for (let c = 0; c < subRes; c++) {
+          depthField[r * subRes + c] =
+            (tempField[u * subRes + c] + tempField[r * subRes + c] * 2 + tempField[d * subRes + c]) * 0.25;
+        }
+      }
+    }
 
-      const cellFill: Record<TerrainCellType, string> = {
-        ground: isWinter ? '#cfc9bd' : '#c6bca8',
-        water: '#244144',
-        path: isWinter ? '#969ea3' : '#858f94',
-        paving: isWinter ? '#cbc7be' : '#bcb5a6',
-        moss: isWinter ? '#8a968e' : isAutumn ? '#777c4e' : '#58784f',
-        mound: isWinter ? '#99a49c' : isAutumn ? '#7d7a4c' : '#527049',
-      };
+    const depthPixels = new Uint8Array(subRes * subRes * 4);
+    for (let sr = 0; sr < subRes; sr++) {
+      // Flip vertically so DataTexture flipY=false or flipY=true aligns with row=0 at z=-half
+      const srcRow = subRes - 1 - sr;
+      for (let sc = 0; sc < subRes; sc++) {
+        const v = Math.round(Math.max(0, Math.min(1, depthField[srcRow * subRes + sc])) * 255);
+        const idx = (sr * subRes + sc) * 4;
+        depthPixels[idx] = v;
+        depthPixels[idx + 1] = v;
+        depthPixels[idx + 2] = v;
+        depthPixels[idx + 3] = 255;
+      }
+    }
+    const shoreTex = new THREE.DataTexture(depthPixels, subRes, subRes, THREE.RGBAFormat);
+    shoreTex.minFilter = THREE.LinearFilter;
+    shoreTex.magFilter = THREE.LinearFilter;
+    shoreTex.wrapS = THREE.ClampToEdgeWrapping;
+    shoreTex.wrapT = THREE.ClampToEdgeWrapping;
+    shoreTex.needsUpdate = true;
+    this.shoreDepthTex = shoreTex;
+    this.waterUniforms.tShoreDepth.value = shoreTex;
 
+    // 2. High-res organic Jiangnan terrain diffuse + bump + roughness canvases
+    const texSize = Math.min(2048, Math.max(1024, bp.gridSize * 40));
+    const step = texSize / bp.gridSize;
+    const hasSnow = this.atmosphere.weather === 'snow';
+    const isAutumn = this.atmosphere.season === 'autumn';
+    const isSpring = this.atmosphere.season === 'spring';
+
+    const diffuseCanvas = document.createElement('canvas');
+    diffuseCanvas.width = texSize;
+    diffuseCanvas.height = texSize;
+    const ctx = diffuseCanvas.getContext('2d');
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = texSize;
+    bumpCanvas.height = texSize;
+    const bCtx = bumpCanvas.getContext('2d');
+
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = texSize;
+    roughCanvas.height = texSize;
+    const rCtx = roughCanvas.getContext('2d');
+
+    if (ctx && bCtx && rCtx) {
+      // Base organic ground wash
+      ctx.fillStyle = isAutumn ? '#b7aa90' : '#bfb49c';
+      ctx.fillRect(0, 0, texSize, texSize);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, texSize, texSize);
+      rCtx.fillStyle = '#dedede';
+      rCtx.fillRect(0, 0, texSize, texSize);
+
+      // Pass 1: Soft organic ground, moss, mound & pond-bed blends (overlapping feathered dabs eliminate grid edges)
+      for (let r = 0; r < bp.gridSize; r++) {
+        for (let c = 0; c < bp.gridSize; c++) {
+          const cell = bp.terrain[r][c];
+          const cx = (c + 0.5) * step;
+          const cy = (r + 0.5) * step;
+
+          if (cell === 'water') {
+            const g = ctx.createRadialGradient(cx, cy, step * 0.1, cx, cy, step * 0.9);
+            g.addColorStop(0, '#1a3235');
+            g.addColorStop(1, 'rgba(34, 58, 60, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(cx - step, cy - step, step * 2, step * 2);
+
+            // Submerged river pebbles on basin bed
+            for (let p = 0; p < 5; p++) {
+              const px = cx + (hash2(c * 7 + p, r * 11) - 0.5) * step * 0.75;
+              const py = cy + (hash2(r * 13, c * 5 + p) - 0.5) * step * 0.75;
+              ctx.fillStyle = p % 2 === 0 ? 'rgba(66, 84, 80, 0.35)' : 'rgba(22, 34, 36, 0.42)';
+              ctx.beginPath();
+              ctx.ellipse(px, py, step * 0.08, step * 0.055, hash2(p, r) * Math.PI, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            rCtx.fillStyle = '#505050';
+            rCtx.fillRect(c * step, r * step, step + 1, step + 1);
+          } else if (cell === 'moss' || cell === 'mound' || cell === 'ground') {
+            const baseCol =
+              cell === 'ground'
+                ? isAutumn
+                  ? 'rgba(182, 168, 138, 0.86)'
+                  : 'rgba(193, 182, 158, 0.85)'
+                : cell === 'moss'
+                  ? isAutumn
+                    ? 'rgba(116, 120, 74, 0.92)'
+                    : isSpring
+                      ? 'rgba(84, 122, 74, 0.92)'
+                      : 'rgba(72, 108, 68, 0.92)'
+                  : isAutumn
+                    ? 'rgba(124, 114, 72, 0.94)'
+                    : 'rgba(78, 106, 68, 0.94)';
+
+            const rad = step * (0.82 + hash2(c, r) * 0.25);
+            const grad = ctx.createRadialGradient(cx, cy, step * 0.14, cx, cy, rad);
+            grad.addColorStop(0, baseCol);
+            grad.addColorStop(0.68, baseCol);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Subtle dappled moss & earth texture
+            const specks = cell === 'ground' ? 6 : 10;
+            for (let s = 0; s < specks; s++) {
+              const sx = cx + (hash2(c * 17 + s, r * 19) - 0.5) * step * 0.95;
+              const sy = cy + (hash2(r * 23, c * 13 + s) - 0.5) * step * 0.95;
+              const sr = step * (0.06 + hash2(s, r + c) * 0.12);
+              if (cell === 'ground') {
+                ctx.fillStyle = s % 2 === 0 ? 'rgba(148, 136, 112, 0.24)' : 'rgba(214, 204, 182, 0.22)';
+              } else if (isAutumn && s % 3 === 0) {
+                // Subtle autumn fallen leaves on moss
+                ctx.fillStyle = s % 2 === 0 ? 'rgba(186, 114, 52, 0.36)' : 'rgba(162, 68, 44, 0.3)';
+              } else {
+                ctx.fillStyle = s % 2 === 0 ? 'rgba(114, 152, 90, 0.24)' : 'rgba(54, 78, 48, 0.22)';
+              }
+              ctx.beginPath();
+              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+              ctx.fill();
+
+              bCtx.fillStyle = s % 2 === 0 ? 'rgba(155, 155, 155, 0.35)' : 'rgba(105, 105, 105, 0.35)';
+              bCtx.beginPath();
+              bCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+              bCtx.fill();
+            }
+          }
+        }
+      }
+
+      // Pass 2: Crisp architectural stone paving (花街铺地) & slate garden paths (青石小径)
       for (let r = 0; r < bp.gridSize; r++) {
         for (let c = 0; c < bp.gridSize; c++) {
           const cell = bp.terrain[r][c];
           const px = c * step;
           const py = r * step;
-          ctx.fillStyle = cellFill[cell];
-          ctx.fillRect(px, py, step + 0.8, step + 0.8);
 
-          // Decorative Suzhou paving motifs (花街铺地 & 青石板缝)
           if (cell === 'paving') {
-            ctx.strokeStyle = 'rgba(72, 68, 60, 0.24)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(px + 2, py + 2, step - 4, step - 4);
-            // Subtle diamond floral pebble inset
-            ctx.beginPath();
-            ctx.moveTo(px + step * 0.5, py + 3);
-            ctx.lineTo(px + step - 3, py + step * 0.5);
-            ctx.lineTo(px + step * 0.5, py + step - 3);
-            ctx.lineTo(px + 3, py + step * 0.5);
-            ctx.closePath();
-            ctx.stroke();
-          } else if (cell === 'path') {
-            ctx.strokeStyle = 'rgba(42, 48, 52, 0.34)';
-            ctx.lineWidth = 1.2;
-            ctx.strokeRect(px + 1, py + 1, step - 2, step * 0.48);
-            ctx.strokeRect(px + 1, py + step * 0.5, step - 2, step * 0.48);
-          } else if (cell === 'moss' || cell === 'mound') {
-            ctx.fillStyle = isWinter
-              ? 'rgba(245, 248, 252, 0.32)'
-              : 'rgba(130, 165, 102, 0.16)';
-            ctx.beginPath();
-            ctx.arc(px + step * 0.35, py + step * 0.42, step * 0.22, 0, Math.PI * 2);
-            ctx.arc(px + step * 0.72, py + step * 0.68, step * 0.18, 0, Math.PI * 2);
-            ctx.fill();
-          }
+            const tone = Math.round((hash2(c * 3, r * 5) - 0.5) * 14);
+            ctx.fillStyle = `rgb(${186 + tone}, ${179 + tone}, ${163 + tone})`;
+            ctx.fillRect(px - 0.5, py - 0.5, step + 1, step + 1);
 
-          // Dark stone shore coping edge wherever land meets water
-          if (cell !== 'water') {
-            const touchesWater =
-              bp.terrain[r - 1]?.[c] === 'water' ||
-              bp.terrain[r + 1]?.[c] === 'water' ||
-              bp.terrain[r]?.[c - 1] === 'water' ||
-              bp.terrain[r]?.[c + 1] === 'water';
-            if (touchesWater) {
-              ctx.strokeStyle = 'rgba(65, 72, 74, 0.45)';
-              ctx.lineWidth = 2.4;
-              ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
+            // Outer stone border & floral pebble diamond (花街铺地)
+            ctx.strokeStyle = 'rgba(78, 73, 64, 0.34)';
+            ctx.lineWidth = Math.max(1.2, step * 0.045);
+            ctx.strokeRect(px + step * 0.06, py + step * 0.06, step * 0.88, step * 0.88);
+
+            ctx.beginPath();
+            ctx.moveTo(px + step * 0.5, py + step * 0.1);
+            ctx.lineTo(px + step * 0.9, py + step * 0.5);
+            ctx.lineTo(px + step * 0.5, py + step * 0.9);
+            ctx.lineTo(px + step * 0.1, py + step * 0.5);
+            ctx.closePath();
+            ctx.fillStyle = `rgba(${162 + tone}, ${156 + tone}, ${144 + tone}, 0.55)`;
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner four-petal plum pebble rosette
+            const pr = step * 0.07;
+            ctx.fillStyle = 'rgba(116, 110, 98, 0.5)';
+            for (const [dx, dy] of [
+              [0, -1],
+              [1, 0],
+              [0, 1],
+              [-1, 0],
+            ]) {
+              ctx.beginPath();
+              ctx.arc(px + step * 0.5 + dx * step * 0.11, py + step * 0.5 + dy * step * 0.11, pr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            bCtx.fillStyle = '#bcbcbc';
+            bCtx.fillRect(px, py, step, step);
+            bCtx.strokeStyle = '#555555';
+            bCtx.lineWidth = Math.max(1.5, step * 0.055);
+            bCtx.strokeRect(px + step * 0.06, py + step * 0.06, step * 0.88, step * 0.88);
+
+            rCtx.fillStyle = '#9a9a9a';
+            rCtx.fillRect(px, py, step, step);
+          } else if (cell === 'path') {
+            // Staggered Qing-stone flagstones (青石板路)
+            ctx.fillStyle = '#7b858b';
+            ctx.fillRect(px - 0.5, py - 0.5, step + 1, step + 1);
+
+            const slabs: Array<[number, number, number, number]> =
+              (r + c) % 2 === 0
+                ? [
+                    [0.05, 0.05, 0.56, 0.42],
+                    [0.65, 0.05, 0.3, 0.42],
+                    [0.05, 0.52, 0.36, 0.43],
+                    [0.45, 0.52, 0.5, 0.43],
+                  ]
+                : [
+                    [0.05, 0.05, 0.44, 0.44],
+                    [0.53, 0.05, 0.42, 0.44],
+                    [0.05, 0.53, 0.6, 0.42],
+                    [0.69, 0.53, 0.26, 0.42],
+                  ];
+
+            slabs.forEach(([sx, sy, sw, sh], idx) => {
+              const j = Math.round((hash2(c * 11 + idx, r * 7) - 0.5) * 16);
+              ctx.fillStyle = `rgb(${132 + j}, ${142 + j}, ${147 + j})`;
+              ctx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
+              ctx.strokeStyle = 'rgba(42, 52, 46, 0.48)';
+              ctx.lineWidth = Math.max(1, step * 0.04);
+              ctx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
+
+              bCtx.fillStyle = '#b4b4b4';
+              bCtx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
+              bCtx.strokeStyle = '#484848';
+              bCtx.lineWidth = Math.max(1.2, step * 0.045);
+              bCtx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
+            });
+
+            rCtx.fillStyle = '#8e8e8e';
+            rCtx.fillRect(px, py, step, step);
+          }
+        }
+      }
+
+      // Pass 3: Soft radial snow blanket drifts ONLY when weather === 'snow' (never stipple dots!)
+      if (hasSnow) {
+        for (let r = 0; r < bp.gridSize; r++) {
+          for (let c = 0; c < bp.gridSize; c++) {
+            const cell = bp.terrain[r][c];
+            if (cell === 'water') continue;
+            const cx = (c + 0.5) * step;
+            const cy = (r + 0.5) * step;
+
+            const isHardstone = cell === 'paving' || cell === 'path';
+            const centerAlpha = isHardstone ? 0.54 : 0.88;
+            const edgeAlpha = isHardstone ? 0.14 : 0.58;
+            const rad = step * (isHardstone ? 0.82 : 1.05);
+
+            const snowGrad = ctx.createRadialGradient(cx, cy, step * 0.08, cx, cy, rad);
+            snowGrad.addColorStop(0, `rgba(244, 248, 252, ${centerAlpha})`);
+            snowGrad.addColorStop(0.65, `rgba(226, 236, 245, ${edgeAlpha})`);
+            snowGrad.addColorStop(1, 'rgba(220, 232, 242, 0)');
+            ctx.fillStyle = snowGrad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (!isHardstone) {
+              // Gentle wind-swept shadow drift across snow mounds
+              const driftGrad = ctx.createLinearGradient(cx - step * 0.6, cy - step * 0.3, cx + step * 0.6, cy + step * 0.3);
+              driftGrad.addColorStop(0, 'rgba(196, 212, 228, 0.24)');
+              driftGrad.addColorStop(0.5, 'rgba(250, 252, 255, 0.26)');
+              driftGrad.addColorStop(1, 'rgba(204, 218, 232, 0.12)');
+              ctx.fillStyle = driftGrad;
+              ctx.fillRect(c * step - step * 0.2, r * step - step * 0.2, step * 1.4, step * 1.4);
+
+              bCtx.fillStyle = 'rgba(205, 205, 205, 0.55)';
+              bCtx.beginPath();
+              bCtx.arc(cx, cy, step * 0.85, 0, Math.PI * 2);
+              bCtx.fill();
+
+              rCtx.fillStyle = 'rgba(220, 220, 220, 0.7)';
+              rCtx.fillRect(c * step, r * step, step, step);
             }
           }
         }
       }
     }
 
-    const tex = new THREE.CanvasTexture(canvas);
+    const tex = new THREE.CanvasTexture(diffuseCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     this.terrainTexture = tex;
 
+    const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+    bumpTex.colorSpace = THREE.NoColorSpace;
+    bumpTex.anisotropy = 4;
+    this.terrainBumpTex = bumpTex;
+
+    const roughTex = new THREE.CanvasTexture(roughCanvas);
+    roughTex.colorSpace = THREE.NoColorSpace;
+    roughTex.anisotropy = 4;
+    this.terrainRoughnessTex = roughTex;
+
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.92,
+      bumpMap: bumpTex,
+      bumpScale: 0.045,
+      roughnessMap: roughTex,
+      roughness: this.atmosphere.weather === 'rain' ? 0.44 : 0.9,
       metalness: 0.02,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -863,7 +1514,10 @@ export class GardenSceneEngine {
     terrainLayer.add(mesh);
     this.terrainMesh = mesh;
 
-    // Animated Shimmering Water Plane covering the garden basin at y = -0.08
+    // 3. 3D Granite Shoreline Curb Stones along water/land borders (青石驳岸)
+    this.buildShorelineCoping(bp, hasSnow);
+
+    // 4. Animated Shimmering Water Plane with Offscreen Planar Reflection
     const waterGeo = new THREE.PlaneGeometry(totalSpan - 0.15, totalSpan - 0.15, 36, 36);
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = new THREE.ShaderMaterial({
@@ -879,138 +1533,442 @@ export class GardenSceneEngine {
     terrainLayer.add(wMesh);
     this.waterMesh = wMesh;
 
-    // Subtle wooden/stone architectural plinth border around the whole garden plot (museum maquette feel!)
+    // 5. Architectural plinth border around the garden plot (shared geometries/material for clean disposal)
     const rimMat = new THREE.MeshStandardMaterial({ color: 0x3b3833, roughness: 0.85 });
     const rimH = 0.8;
     const rimThickness = 0.35;
+    const nsGeo = new THREE.BoxGeometry(totalSpan + rimThickness * 2, rimH, rimThickness);
+    const ewGeo = new THREE.BoxGeometry(rimThickness, rimH, totalSpan);
     const rimGroup = new THREE.Group();
-    const northRim = new THREE.Mesh(new THREE.BoxGeometry(totalSpan + rimThickness * 2, rimH, rimThickness), rimMat);
+    rimGroup.name = 'garden_plinth_rim';
+
+    const northRim = new THREE.Mesh(nsGeo, rimMat);
     northRim.position.set(0, -rimH / 2 - 0.02, -half - rimThickness / 2);
-    const southRim = northRim.clone();
-    southRim.position.z = half + rimThickness / 2;
-    const westRim = new THREE.Mesh(new THREE.BoxGeometry(rimThickness, rimH, totalSpan), rimMat);
+    const southRim = new THREE.Mesh(nsGeo, rimMat);
+    southRim.position.set(0, -rimH / 2 - 0.02, half + rimThickness / 2);
+    const westRim = new THREE.Mesh(ewGeo, rimMat);
     westRim.position.set(-half - rimThickness / 2, -rimH / 2 - 0.02, 0);
-    const eastRim = westRim.clone();
-    eastRim.position.x = half + rimThickness / 2;
+    const eastRim = new THREE.Mesh(ewGeo, rimMat);
+    eastRim.position.set(half + rimThickness / 2, -rimH / 2 - 0.02, 0);
+
     rimGroup.add(northRim, southRim, westRim, eastRim);
     mesh.add(rimGroup);
   }
 
+  private buildShorelineCoping(bp: GardenBlueprint, hasSnow: boolean) {
+    interface CopingTransform {
+      x: number;
+      y: number;
+      z: number;
+      ry: number;
+      sx: number;
+      sy: number;
+      sz: number;
+    }
+
+    const blocks: CopingTransform[] = [];
+    const boulders: CopingTransform[] = [];
+    const cell = bp.cellSize;
+
+    for (let r = 0; r < bp.gridSize; r++) {
+      for (let c = 0; c < bp.gridSize; c++) {
+        const cur = bp.terrain[r][c];
+        if (cur === 'water') continue;
+        const center = gridToWorld(r, c, bp.gridSize, cell);
+        const dirs: Array<{ dr: number; dc: number; ry: number }> = [
+          { dr: -1, dc: 0, ry: 0 },
+          { dr: 1, dc: 0, ry: 0 },
+          { dr: 0, dc: -1, ry: Math.PI / 2 },
+          { dr: 0, dc: 1, ry: Math.PI / 2 },
+        ];
+
+        for (const d of dirs) {
+          const nr = r + d.dr;
+          const nc = c + d.dc;
+          if (nr < 0 || nr >= bp.gridSize || nc < 0 || nc >= bp.gridSize) continue;
+          if (bp.terrain[nr][nc] !== 'water') continue;
+
+          const edgeX = center.x + d.dc * (cell * 0.46);
+          const edgeZ = center.z + d.dr * (cell * 0.46);
+          const jitter = (hash2(r * 13 + d.dr, c * 17 + d.dc) - 0.5) * 0.08;
+
+          if (cur === 'paving' || cur === 'path') {
+            // Dressed granite coping slabs (青石条石驳岸)
+            blocks.push({
+              x: edgeX,
+              y: -0.02,
+              z: edgeZ,
+              ry: d.ry + jitter * 0.5,
+              sx: cell * 0.92,
+              sy: 0.24,
+              sz: 0.26,
+            });
+          } else {
+            // Natural lakeside granite boulders (湖石自然驳岸)
+            for (let k = -1; k <= 1; k += 2) {
+              const offset = k * cell * 0.25;
+              const bx = edgeX + (d.dc === 0 ? offset : 0);
+              const bz = edgeZ + (d.dr === 0 ? offset : 0);
+              const s = 0.72 + hash2(r + k, c - k) * 0.46;
+              boulders.push({
+                x: bx,
+                y: -0.04 + (s - 0.8) * 0.06,
+                z: bz,
+                ry: hash2(bx, bz) * Math.PI * 2,
+                sx: 0.34 * s,
+                sy: 0.24 * s,
+                sz: 0.28 * s,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    const dummy = new THREE.Object3D();
+
+    if (blocks.length > 0) {
+      const slabGeo = new THREE.BoxGeometry(1, 1, 1);
+      const slabMat = new THREE.MeshStandardMaterial({
+        color: hasSnow ? 0xbcc4ca : 0x767d80,
+        roughness: 0.76,
+        metalness: 0.04,
+      });
+      const inst = new THREE.InstancedMesh(slabGeo, slabMat, blocks.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      blocks.forEach((b, i) => {
+        dummy.position.set(b.x, b.y, b.z);
+        dummy.rotation.set(0, b.ry, 0);
+        dummy.scale.set(b.sx, b.sy, b.sz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.shorelineGroup.add(inst);
+    }
+
+    if (boulders.length > 0) {
+      const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: hasSnow ? 0xaab4bc : 0x69706e,
+        roughness: 0.84,
+        metalness: 0.02,
+      });
+      const inst = new THREE.InstancedMesh(rockGeo, rockMat, boulders.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      boulders.forEach((b, i) => {
+        dummy.position.set(b.x, b.y, b.z);
+        dummy.rotation.set(0.08, b.ry, 0.05);
+        dummy.scale.set(b.sx, b.sy, b.sz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      this.shorelineGroup.add(inst);
+    }
+  }
+
   // ==========================================================================
-  // Distant Misty Jiangnan Mountain Silhouette (远山借景)
+  // Multi-Layered Misty Ink-Wash Distant Hills (远山借景)
   // ==========================================================================
+
+  private buildRidgeRingGeometry(
+    radius: number,
+    baseHeight: number,
+    amp1: number,
+    amp2: number,
+    phase: number,
+    segments = 128,
+  ): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+
+    const baseCol = new THREE.Color(0x9cb0b3);
+    const peakCol = new THREE.Color(0x5f747c);
+
+    for (let i = 0; i <= segments; i++) {
+      const t = (i / segments) * Math.PI * 2;
+      const x = Math.cos(t) * radius;
+      const z = Math.sin(t) * radius;
+
+      // Smooth undulating Jiangnan ridge silhouette
+      const hWave =
+        Math.sin(t * 3 + phase) * amp1 +
+        Math.sin(t * 7 + phase * 1.7) * amp2 +
+        Math.cos(t * 11 - phase * 0.9) * (amp2 * 0.45);
+      const peakY = Math.max(2.0, baseHeight + hWave);
+      const heightRatio = Math.min(1, peakY / (baseHeight + amp1 + amp2));
+
+      // Bottom vertex anchored below ground horizon
+      positions.push(x * 1.04, -1.6, z * 1.04);
+      colors.push(baseCol.r, baseCol.g, baseCol.b);
+
+      // Top ridge crest vertex
+      positions.push(x, peakY - 1.2, z);
+      const crest = baseCol.clone().lerp(peakCol, heightRatio);
+      colors.push(crest.r, crest.g, crest.b);
+    }
+
+    for (let i = 0; i < segments; i++) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, b, c);
+      indices.push(b, d, c);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
 
   private buildDistantJiangnanHills(): THREE.Group {
     const group = new THREE.Group();
-    const hillMat1 = new THREE.MeshStandardMaterial({
-      color: 0x8da0a4,
-      roughness: 1.0,
-      metalness: 0.0,
-      flatShading: true,
-    });
-    const hillMat2 = new THREE.MeshStandardMaterial({
-      color: 0xa6b7ba,
-      roughness: 1.0,
-      metalness: 0.0,
-      flatShading: true,
-    });
+    group.name = 'distant_jiangnan_hills';
+    this.distantHillMats = [];
 
     // Outer ground apron extending smoothly into Jiangnan fog
-    const outerGround = new THREE.Mesh(
-      new THREE.CircleGeometry(180, 48),
-      new THREE.MeshStandardMaterial({ color: 0x9aa498, roughness: 1.0 }),
-    );
+    const outerMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa498,
+      roughness: 1.0,
+      metalness: 0.0,
+    });
+    this.outerGroundMat = outerMat;
+    const outerGround = new THREE.Mesh(new THREE.CircleGeometry(220, 64), outerMat);
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.82;
     outerGround.name = 'outer_ground';
     group.add(outerGround);
 
-    // Soft ring of distant ink-wash Suzhou peaks (灵岩/天平/虎丘 distant skyline)
-    const peakCount = 14;
-    for (let i = 0; i < peakCount; i++) {
-      const ang = (i / peakCount) * Math.PI * 2 + 0.2;
-      const dist = 78 + (i % 3) * 18;
-      const rad = 22 + (i % 4) * 9;
-      const height = 12 + ((i * 7) % 14);
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(rad, height, 7),
-        i % 2 === 0 ? hillMat1 : hillMat2,
-      );
-      cone.position.set(Math.cos(ang) * dist, height * 0.42 - 1.2, Math.sin(ang) * dist);
-      cone.scale.set(1.3, 1.0, 0.85);
-      cone.rotation.y = i * 0.8;
-      group.add(cone);
+    // Three concentric ink-wash Suzhou mountain ridge rings (灵岩 / 天平 / 虎丘远黛)
+    const layers = [
+      { radius: 74, baseH: 7.5, amp1: 3.4, amp2: 1.8, phase: 0.3, color: 0x8ea3a6, opacity: 0.94 },
+      { radius: 108, baseH: 13.5, amp1: 5.2, amp2: 2.6, phase: 1.7, color: 0xa4b7ba, opacity: 0.88 },
+      { radius: 148, baseH: 20.5, amp1: 7.5, amp2: 3.4, phase: 3.1, color: 0xbacacc, opacity: 0.8 },
+    ];
+
+    for (const l of layers) {
+      const geo = this.buildRidgeRingGeometry(l.radius, l.baseH, l.amp1, l.amp2, l.phase);
+      const mat = new THREE.MeshStandardMaterial({
+        color: l.color,
+        vertexColors: true,
+        roughness: 1.0,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: l.opacity,
+      });
+      this.distantHillMats.push(mat);
+      const ridge = new THREE.Mesh(geo, mat);
+      group.add(ridge);
     }
 
     return group;
   }
 
+  private updateDistantHillsAtmosphere() {
+    const { timeOfDay, season, weather } = this.atmosphere;
+    const hasSnow = weather === 'snow';
+
+    let groundHex = 0x949e8f;
+    let ringHexes = [0x82989c, 0x9ab0b4, 0xb6c7ca];
+
+    if (season === 'autumn') {
+      groundHex = 0x9b947c;
+      ringHexes = [0x8d958c, 0xa3aba3, 0xbac1bb];
+    }
+
+    if (hasSnow) {
+      groundHex = 0xdbe3ea;
+      ringHexes = [0xc2d0da, 0xd4dfe8, 0xe4ecf2];
+    } else if (weather === 'mist') {
+      groundHex = 0xa9b6b8;
+      ringHexes = [0xa8b8bc, 0xbdcbce, 0xd2dcde];
+    } else if (weather === 'rain') {
+      groundHex = 0x738082;
+      ringHexes = [0x6e8086, 0x84969c, 0x9baab0];
+    }
+
+    if (timeOfDay === 'sunset') {
+      groundHex = hasSnow ? 0xcfc1c2 : 0x88766d;
+      ringHexes = hasSnow
+        ? [0xc4b8c2, 0xd4c6cd, 0xe2d4d6]
+        : [0x8f7e86, 0xa89496, 0xc3aba5];
+    } else if (timeOfDay === 'night') {
+      groundHex = 0x16202a;
+      ringHexes = [0x1c2a3a, 0x223346, 0x2a3e54];
+    } else if (timeOfDay === 'morning') {
+      ringHexes = hasSnow
+        ? [0xc6d4de, 0xd6e2ea, 0xe4edf2]
+        : [0x8ba3a6, 0xa5babc, 0xc2d3d4];
+    }
+
+    this.outerGroundMat?.color.setHex(groundHex);
+    this.distantHillMats.forEach((mat, idx) => {
+      mat.color.setHex(ringHexes[idx] ?? ringHexes[0]);
+    });
+  }
+
   // ==========================================================================
-  // Atmosphere: TimeOfDay + Season + Weather
+  // Procedural IBL & Atmosphere: TimeOfDay + Season + Weather
   // ==========================================================================
+
+  private updateEnvironmentIBL(envIntensity: number) {
+    if (this.contextLost) return;
+    const envScene = new THREE.Scene();
+    const envGeo = new THREE.SphereGeometry(12, 20, 14);
+    const envMat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERTEX_SHADER,
+      fragmentShader: ENV_IBL_FRAGMENT_SHADER,
+      uniforms: {
+        uZenithColor: { value: this.skyUniforms.uZenithColor.value },
+        uHorizonColor: { value: this.skyUniforms.uHorizonColor.value },
+        uGroundColor: { value: this.skyUniforms.uGroundColor.value },
+        uSunDir: { value: this.skyUniforms.uSunDir.value },
+        uSunGlowColor: { value: this.skyUniforms.uSunGlowColor.value },
+        uSunGlowStrength: { value: this.skyUniforms.uSunGlowStrength.value },
+        uMistFactor: { value: this.skyUniforms.uMistFactor.value },
+      },
+      side: THREE.BackSide,
+    });
+    const envMesh = new THREE.Mesh(envGeo, envMat);
+    envScene.add(envMesh);
+
+    const nextTarget = this.pmremGenerator.fromScene(envScene, 0.04);
+
+    // Immediately dispose temporary env-scene geometry & material
+    envGeo.dispose();
+    envMat.dispose();
+
+    // Dispose previous envTarget before replacing
+    if (this.envTarget) {
+      this.envTarget.dispose();
+    }
+    this.envTarget = nextTarget;
+    this.scene.environment = nextTarget.texture;
+    this.scene.environmentIntensity = envIntensity;
+  }
 
   private applyAtmosphereVisuals() {
     const { timeOfDay, season, weather } = this.atmosphere;
-    const isSnow = weather === 'snow' || season === 'winter';
+    const hasSnow = weather === 'snow';
     const isRain = weather === 'rain';
+    const isMist = weather === 'mist';
 
-    let skyHex = 0xdbe8ec;
-    let fogDensity = 0.008;
+    let zenithHex = 0x7ba8c7;
+    let horizonHex = 0xdbe8ec;
+    let groundHex = 0x828c7d;
+    let fogDensity = 0.0075;
     let sunHex = 0xfff5e0;
+    let sunGlowHex = 0xfff2cf;
+    let sunGlowStrength = 0.55;
     let sunIntensity = 1.55;
     let sunPos: [number, number, number] = [26, 36, 20];
     let hemiSky = 0xeaf4f7;
     let hemiGround = 0x7a7666;
-    let hemiInt = 0.9;
+    let hemiInt = 0.82;
     let nightLightInt = 0;
     let exposure = 1.08;
+    let envIntensity = 0.72;
+    let mistFactor = 0.22;
 
     if (timeOfDay === 'morning') {
-      skyHex = 0xd6e6e4;
-      fogDensity = 0.0115;
+      zenithHex = 0x8ab4c4;
+      horizonHex = 0xd8e8e6;
+      groundHex = 0x7c8678;
+      fogDensity = 0.011;
       sunHex = 0xffe4b8;
+      sunGlowHex = 0xffe6ba;
+      sunGlowStrength = 0.75;
       sunIntensity = 1.35;
       sunPos = [34, 18, 16];
       hemiSky = 0xdcf0ee;
       hemiGround = 0x767f73;
-      hemiInt = 0.92;
+      hemiInt = 0.86;
       exposure = 1.04;
+      envIntensity = 0.75;
+      mistFactor = 0.36;
     } else if (timeOfDay === 'sunset') {
-      skyHex = 0xdfb194;
-      fogDensity = 0.0105;
+      zenithHex = 0x5d6d8c;
+      horizonHex = 0xdfb194;
+      groundHex = 0x5c4c47;
+      fogDensity = 0.01;
       sunHex = 0xff9d60;
+      sunGlowHex = 0xffa468;
+      sunGlowStrength = 1.05;
       sunIntensity = 1.5;
       sunPos = [-36, 14, 18];
       hemiSky = 0xf2c2a2;
       hemiGround = 0x5c4b47;
-      hemiInt = 0.78;
+      hemiInt = 0.72;
       nightLightInt = 3.2;
       exposure = 1.02;
+      envIntensity = 0.68;
+      mistFactor = 0.3;
     } else if (timeOfDay === 'night') {
-      skyHex = 0x111a2b;
-      fogDensity = 0.0115;
-      sunHex = 0x8eb2dc; // Cool Jiangnan moonlight
-      sunIntensity = 0.52;
+      zenithHex = 0x0a111f;
+      horizonHex = 0x162338;
+      groundHex = 0x0c1118;
+      fogDensity = 0.011;
+      sunHex = 0x8eb2dc;
+      sunGlowHex = 0x9cc0ec;
+      sunGlowStrength = 0.4;
+      sunIntensity = 0.54;
       sunPos = [-22, 32, -18];
       hemiSky = 0x263856;
       hemiGround = 0x151921;
-      hemiInt = 0.45;
+      hemiInt = 0.42;
       nightLightInt = 11.5;
       exposure = 1.15;
+      envIntensity = 0.38;
+      mistFactor = 0.28;
     }
 
     if (isRain) {
-      skyHex = timeOfDay === 'night' ? 0x0d1522 : 0x9aa9b2;
+      zenithHex = timeOfDay === 'night' ? 0x0a101b : 0x73828b;
+      horizonHex = timeOfDay === 'night' ? 0x111c2b : 0x9aa9b2;
       fogDensity += 0.0045;
-      sunIntensity *= 0.65;
-    } else if (isSnow && timeOfDay !== 'night') {
-      skyHex = timeOfDay === 'sunset' ? 0xd9c2b8 : 0xdce4ea;
+      sunIntensity *= 0.62;
+      sunGlowStrength *= 0.2;
+      envIntensity *= 0.65;
+      mistFactor = 0.52;
+    } else if (isMist) {
+      zenithHex = timeOfDay === 'night' ? 0x121d2b : timeOfDay === 'sunset' ? 0x9aa3ab : 0xb3c4ca;
+      horizonHex = timeOfDay === 'night' ? 0x1e2c3b : timeOfDay === 'sunset' ? 0xd2c0b6 : 0xd6e1e2;
+      fogDensity += 0.014;
+      sunIntensity *= 0.74;
+      sunGlowStrength *= 0.45;
+      envIntensity *= 0.8;
+      mistFactor = 0.78;
+    } else if (hasSnow && timeOfDay !== 'night') {
+      zenithHex = timeOfDay === 'sunset' ? 0x898a9e : 0xa5b9c9;
+      horizonHex = timeOfDay === 'sunset' ? 0xd9c2b8 : 0xdce4ea;
+      groundHex = 0xc5ced6;
       fogDensity += 0.0025;
+      sunGlowStrength *= 0.6;
+      envIntensity *= 0.92;
+      mistFactor = 0.34;
     }
 
     this.baseFogDensity = fogDensity;
-    this.scene.background = new THREE.Color(skyHex);
-    this.scene.fog = new THREE.FogExp2(skyHex, this.getEffectiveFogDensity());
+    this.scene.background = new THREE.Color(horizonHex);
+    this.scene.fog = new THREE.FogExp2(horizonHex, this.getEffectiveFogDensity());
+
+    this.skyUniforms.uZenithColor.value.setHex(zenithHex);
+    this.skyUniforms.uHorizonColor.value.setHex(horizonHex);
+    this.skyUniforms.uGroundColor.value.setHex(groundHex);
+    this.skyUniforms.uSunDir.value.set(...sunPos).normalize();
+    this.skyUniforms.uSunGlowColor.value.setHex(sunGlowHex);
+    this.skyUniforms.uSunGlowStrength.value = sunGlowStrength;
+    this.skyUniforms.uMistFactor.value = mistFactor;
+
     this.sunLight.color.setHex(sunHex);
     this.sunLight.intensity = sunIntensity;
     this.sunLight.position.set(...sunPos);
@@ -1023,8 +1981,12 @@ export class GardenSceneEngine {
       pl.intensity = nightLightInt;
     }
 
+    // Update procedural IBL & distant mountain tints
+    this.updateEnvironmentIBL(envIntensity);
+    this.updateDistantHillsAtmosphere();
+
     // Update water shader palette
-    this.waterUniforms.uSkyColor.value.setHex(skyHex);
+    this.waterUniforms.uSkyColor.value.setHex(horizonHex);
     this.waterUniforms.uSunColor.value.setHex(sunHex);
     this.waterUniforms.uRain.value = isRain ? 1.0 : 0.0;
     if (timeOfDay === 'night') {
@@ -1033,7 +1995,7 @@ export class GardenSceneEngine {
     } else if (season === 'autumn') {
       this.waterUniforms.uDeepColor.value.setHex(0x2b4e50);
       this.waterUniforms.uShallowColor.value.setHex(0x4c736d);
-    } else if (isSnow) {
+    } else if (hasSnow) {
       this.waterUniforms.uDeepColor.value.setHex(0x2a4552);
       this.waterUniforms.uShallowColor.value.setHex(0x526e7a);
     } else {
@@ -1041,9 +2003,13 @@ export class GardenSceneEngine {
       this.waterUniforms.uShallowColor.value.setHex(0x49827e);
     }
 
-    // Toggle weather particles
-    if (this.rainLines) this.rainLines.visible = weather === 'rain';
-    if (this.snowPoints) this.snowPoints.visible = weather === 'snow';
+    // Toggle weather particles & drifting mist wisps
+    if (this.rainLines) this.rainLines.visible = isRain;
+    if (this.snowPoints) this.snowPoints.visible = hasSnow;
+    this.mistGroup.visible = isMist;
+    for (const w of this.mistWisps) {
+      w.sprite.material.color.setHex(timeOfDay === 'night' ? 0x627488 : 0xeef4f5);
+    }
   }
 
   private getEffectiveFogDensity(): number {
@@ -1068,6 +2034,55 @@ export class GardenSceneEngine {
     const t = new THREE.CanvasTexture(c);
     t.needsUpdate = true;
     return t;
+  }
+
+  private createMistTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+      g.addColorStop(0, 'rgba(245, 250, 252, 0.34)');
+      g.addColorStop(0.45, 'rgba(232, 240, 244, 0.16)');
+      g.addColorStop(1, 'rgba(232, 240, 244, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  private initMistWisps() {
+    this.clearOverlayGroup(this.mistGroup);
+    this.mistWisps = [];
+    const count = 22;
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.mistTex,
+        transparent: true,
+        opacity: 0.42 + (i % 3) * 0.1,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      const bx = (hash2(i, 11) - 0.5) * 42;
+      const by = 0.55 + (i % 4) * 0.45;
+      const bz = (hash2(19, i) - 0.5) * 42;
+      const wScale = 11 + (i % 5) * 3.2;
+      sp.scale.set(wScale * 1.45, wScale * 0.42, 1);
+      sp.position.set(bx, by, bz);
+      this.mistGroup.add(sp);
+      this.mistWisps.push({
+        sprite: sp,
+        baseX: bx,
+        baseY: by,
+        baseZ: bz,
+        speedX: 0.32 + (i % 4) * 0.14,
+        phase: i * 0.7,
+      });
+    }
   }
 
   private initWeatherParticles() {
@@ -1158,6 +2173,15 @@ export class GardenSceneEngine {
       }
       attr.needsUpdate = true;
     }
+
+    if (this.mistGroup.visible) {
+      for (const w of this.mistWisps) {
+        const drift = ((this.elapsedTotal * w.speedX + w.phase * 3.0) % 48) - 24;
+        w.sprite.position.x = w.baseX * 0.4 + drift;
+        w.sprite.position.y = w.baseY + Math.sin(this.elapsedTotal * 0.45 + w.phase) * 0.18;
+        w.sprite.position.z = w.baseZ + Math.cos(this.elapsedTotal * 0.32 + w.phase) * 1.4;
+      }
+    }
   }
 
   // ==========================================================================
@@ -1184,17 +2208,19 @@ export class GardenSceneEngine {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
           if (!(m instanceof THREE.MeshStandardMaterial)) continue;
-          // Preserve alphaTest fretwork transparency without forcing blend issues
+          const baseOpacity =
+            typeof m.userData.baseOpacity === 'number' ? m.userData.baseOpacity : 1;
+          const effectiveOpacity = baseOpacity * opacity;
           if (m.alphaTest > 0) {
-            m.opacity = opacity;
+            m.opacity = effectiveOpacity;
             continue;
           }
-          const needsTrans = opacity < 0.99;
+          const needsTrans = Boolean(m.userData.alwaysTransparent) || effectiveOpacity < 0.99;
           if (m.transparent !== needsTrans) {
             m.transparent = needsTrans;
             m.needsUpdate = true;
           }
-          m.opacity = opacity;
+          m.opacity = effectiveOpacity;
         }
       });
     }
@@ -1204,7 +2230,6 @@ export class GardenSceneEngine {
     for (const [id, entry] of this.elementEntries.entries()) {
       entry.group.visible = !hiddenSet.has(id);
 
-      // Single-building 4-part visibility toggle on selected building!
       const isDissected = active && activeSelectedId === id;
       entry.group.children.forEach((child) => {
         const part = child.userData.structuralPart as
@@ -1228,7 +2253,6 @@ export class GardenSceneEngine {
     const exp = active ? dec.layerExplosion : 0;
     const factor = 1 - Math.exp(-8.5 * dt);
 
-    // 1. 6-Layer Vertical Explosion
     let maxVisibleLayerY = 0;
     LAYER_ORDER.forEach((layer, idx) => {
       const targetY = idx * LAYER_EXPLODE_STEP * exp;
@@ -1239,12 +2263,10 @@ export class GardenSceneEngine {
       }
     });
 
-    // 1a. Update Exploded Layer Datum Wireframes, Stratum Planes & 4 Corner Elevation Rails
     const targetDatumFade = active && exp > 0.04 ? Math.min(1, (exp - 0.04) / 0.16) : 0;
     this.datumFadeCurrent += (targetDatumFade - this.datumFadeCurrent) * factor;
     this.updateExplodedDatumVisuals(maxVisibleLayerY);
 
-    // 1b. Smoothly keep the 6-layer exploded stack centered in isometric / orbit views
     if (!this.camAnim.active && (this.cameraMode === 'isometric' || this.cameraMode === 'orbit')) {
       const desiredCamExp = active ? dec.layerExplosion : 0;
       const deltaExp = (desiredCamExp - this.appliedCamStackExp) * factor;
@@ -1254,7 +2276,6 @@ export class GardenSceneEngine {
         this.controls.target.y += yShift;
         this.camera.position.y += yShift;
 
-        // Pull distance modestly outward along current view ray as layers expand
         const ray = this.camera.position.clone().sub(this.controls.target);
         const curLen = ray.length();
         const nextLen = Math.max(8, Math.min(205, curLen + deltaExp * (half * 0.55 + 22.0)));
@@ -1266,7 +2287,6 @@ export class GardenSceneEngine {
       }
     }
 
-    // 2. Single-Building 4-Part Vertical Dissection
     const activeSelectedId = this.getActiveSelectedElementId();
     const partOffsets: Record<'foundation' | 'lattice' | 'timber' | 'roof', number> = {
       foundation: 0,
@@ -1292,7 +2312,6 @@ export class GardenSceneEngine {
       });
     }
 
-    // Keep selection bracket synced with exploded layer height
     if (this.selectionGroup.visible && activeSelectedId) {
       const entry = this.elementEntries.get(activeSelectedId);
       if (entry) {
@@ -1334,7 +2353,6 @@ export class GardenSceneEngine {
       return;
     }
 
-    // Compute rough footprint radius from bounding box
     const box = new THREE.Box3().setFromObject(entry.group);
     const size = new THREE.Vector3();
     box.getSize(size);
@@ -1349,13 +2367,14 @@ export class GardenSceneEngine {
       side: THREE.DoubleSide,
     });
 
-    // Subtle glowing architectural ground halo ring
-    const ring = new THREE.Mesh(new THREE.RingGeometry(Math.max(rx, rz) * 0.95, Math.max(rx, rz) * 1.06, 40), goldMat);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(rx, rz) * 0.95, Math.max(rx, rz) * 1.06, 40),
+      goldMat,
+    );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.08;
     this.selectionGroup.add(ring);
 
-    // Four crisp cinnabar architectural corner brackets (角标)
     const arm = 0.55;
     const thick = 0.09;
     const corners: [number, number][] = [
@@ -1412,6 +2431,8 @@ export class GardenSceneEngine {
   }
 
   private clearOverlayGroup(group: THREE.Group) {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
     while (group.children.length) {
       const ch = group.children[0];
       group.remove(ch);
@@ -1419,17 +2440,36 @@ export class GardenSceneEngine {
         if ((obj as THREE.Sprite).isSprite) {
           const sp = obj as THREE.Sprite;
           sp.material.map?.dispose();
-          sp.material.dispose();
+          if (!disposedMats.has(sp.material)) {
+            disposedMats.add(sp.material);
+            sp.material.dispose();
+          }
         } else if ((obj as THREE.Line).isLine) {
           const ln = obj as THREE.Line;
-          ln.geometry?.dispose();
+          if (ln.geometry && !disposedGeos.has(ln.geometry)) {
+            disposedGeos.add(ln.geometry);
+            ln.geometry.dispose();
+          }
           const mats = Array.isArray(ln.material) ? ln.material : [ln.material];
-          mats.forEach((m) => m?.dispose());
+          mats.forEach((m) => {
+            if (m && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          });
         } else if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
-          mesh.geometry?.dispose();
+          if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+            disposedGeos.add(mesh.geometry);
+            mesh.geometry.dispose();
+          }
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => m?.dispose());
+          mats.forEach((m) => {
+            if (m && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          });
         }
       });
     }
@@ -1452,7 +2492,6 @@ export class GardenSceneEngine {
       );
       this.sightlinesGroup.add(tube);
 
-      // Origin orb & target arrow cone
       const originOrb = new THREE.Mesh(
         new THREE.SphereGeometry(0.24, 12, 10),
         new THREE.MeshBasicMaterial({ color: colorHex }),
@@ -1497,7 +2536,6 @@ export class GardenSceneEngine {
     );
     this.tourPathGroup.add(tube);
 
-    // Waypoint nodes + animated gliding beacons along the tour path!
     for (const p of pts) {
       const pin = new THREE.Mesh(
         new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12),
@@ -1553,7 +2591,6 @@ export class GardenSceneEngine {
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      // Colored layer indicator dot
       ctx.fillStyle = accentCss;
       ctx.beginPath();
       ctx.arc(28, 34, 8, 0, Math.PI * 2);
@@ -1589,7 +2626,6 @@ export class GardenSceneEngine {
     }
     this.layerDatums = {};
 
-    // Clear corner rail lines (keep shared cornerRailMat) and corner tick groups
     while (this.elevationRailsGroup.children.length) {
       const ch = this.elevationRailsGroup.children[0];
       this.elevationRailsGroup.remove(ch);
@@ -1621,7 +2657,6 @@ export class GardenSceneEngine {
       [-half, half],
     ];
 
-    // 1. Per-layer horizontal datum perimeter wireframes, subtle translucent planes & left-edge badges
     for (const layer of LAYER_ORDER) {
       const meta = LAYER_DATUM_META[layer];
       const group = new THREE.Group();
@@ -1635,7 +2670,6 @@ export class GardenSceneEngine {
         depthWrite: false,
       });
 
-      // Outer perimeter datum rectangle
       const perimPts = [
         new THREE.Vector3(-half, 0.04, -half),
         new THREE.Vector3(half, 0.04, -half),
@@ -1647,7 +2681,6 @@ export class GardenSceneEngine {
       loop.renderOrder = 5;
       group.add(loop);
 
-      // Subtle architectural cross-axis hairlines (center north-south & east-west) on lifted layers
       if (layer !== 'terrain') {
         const tickPts: THREE.Vector3[] = [];
         for (const [cx, cz] of corners) {
@@ -1668,7 +2701,6 @@ export class GardenSceneEngine {
         group.add(cornerSegs);
       }
 
-      // Faint translucent stratum plane (only on lifted layers above terrain)
       let planeMat: THREE.MeshBasicMaterial | null = null;
       if (layer !== 'terrain') {
         planeMat = new THREE.MeshBasicMaterial({
@@ -1686,7 +2718,6 @@ export class GardenSceneEngine {
         group.add(plane);
       }
 
-      // Stratum label sprite anchored just outside the screen-left corner (-half, +half)
       const { sprite, mat: badgeMat } = this.createDatumBadgeSprite(meta.label, meta.css);
       sprite.position.set(-half - 3.6, 0.25, half + 0.8);
       group.add(sprite);
@@ -1695,7 +2726,6 @@ export class GardenSceneEngine {
       this.layerDatums[layer] = { group, outlineMat, planeMat, badgeMat };
     }
 
-    // 2. Four vertical corner elevation guide rails spanning from y = 0 to top visible layer
     for (const [cx, cz] of corners) {
       const railGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(cx, 0, cz),
@@ -1707,7 +2737,6 @@ export class GardenSceneEngine {
       this.cornerRailLines.push(rail);
     }
 
-    // 3. Per-layer horizontal corner elevation tick markers riding along the 4 vertical corner rails
     const tickLen = 1.05;
     for (const layer of LAYER_ORDER) {
       const meta = LAYER_DATUM_META[layer];
@@ -1782,8 +2811,156 @@ export class GardenSceneEngine {
   }
 
   // ==========================================================================
-  // All 6 Camera Modes (Orbit / First-Person / Viewpoint / Framing / Plan / Iso)
+  // All 6 Camera Modes & First-Person Collision Detection
   // ==========================================================================
+
+  private isElementActiveInScene(entry: ElementEntry): boolean {
+    if (!entry.group.visible) return false;
+    if (this.deconstruct.enabled) {
+      if (!this.deconstruct.visibleLayers[entry.element.layer]) return false;
+      if (this.deconstruct.hiddenElementIds.includes(entry.element.id)) return false;
+    }
+    return true;
+  }
+
+  private isPointInOrientedElement(
+    px: number,
+    pz: number,
+    el: GardenElement,
+    hx: number,
+    hz: number,
+    padding: number,
+  ): boolean {
+    const dx = px - el.x;
+    const dz = pz - el.z;
+    const rad = ((el.rotation || 0) * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    // Rotate world offset into element's local frame
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const sc = el.scale || 1;
+    return Math.abs(lx) <= hx * sc + padding && Math.abs(lz) <= hz * sc + padding;
+  }
+
+  private isOnWaterWalkway(x: number, z: number): boolean {
+    const padding = 0.35;
+    for (const entry of this.elementEntries.values()) {
+      if (!this.isElementActiveInScene(entry)) continue;
+      const el = entry.element;
+      if (!WATER_WALKWAY_KINDS.has(el.kind)) continue;
+
+      if (el.kind === 'corridor_corner') {
+        const dx = x - el.x;
+        const dz = z - el.z;
+        const rad = ((el.rotation || 0) * Math.PI) / 180;
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        const sc = el.scale || 1;
+        const inArmX =
+          lx >= -0.98 * sc - padding &&
+          lx <= 2.85 * sc + padding &&
+          Math.abs(lz) <= 0.98 * sc + padding;
+        const inArmZ =
+          Math.abs(lx) <= 0.98 * sc + padding &&
+          lz >= -0.98 * sc - padding &&
+          lz <= 2.85 * sc + padding;
+        if (inArmX || inArmZ) return true;
+        continue;
+      }
+
+      let hx = 1.65;
+      let hz = 1.65;
+      if (el.kind === 'bridge_zigzag') {
+        hx = 3.1;
+        hz = 1.65;
+      } else if (el.kind === 'bridge_arch') {
+        hx = 2.8;
+        hz = 1.1;
+      } else if (el.kind === 'corridor_water') {
+        hx = 3.1;
+        hz = 1.05;
+      } else if (el.kind === 'corridor_straight') {
+        hx = 2.4;
+        hz = 1.05;
+      } else if (el.kind === 'waterside_lounge') {
+        hx = 2.55;
+        hz = 1.95;
+      } else if (el.kind === 'stepping_stones') {
+        hx = 2.6;
+        hz = 1.1;
+      }
+      if (this.isPointInOrientedElement(x, z, el, hx, hz, padding)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isNearPassableGate(x: number, z: number): boolean {
+    for (const entry of this.elementEntries.values()) {
+      if (!this.isElementActiveInScene(entry)) continue;
+      const el = entry.element;
+      if (el.kind !== 'gate_moon' && el.kind !== 'gate_begonia') continue;
+      const sc = el.scale || 1;
+      const dx = x - el.x;
+      const dz = z - el.z;
+      if (dx * dx + dz * dz <= (1.2 * sc) * (1.2 * sc)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isWalkablePosition(x: number, z: number): boolean {
+    const bp = this.blueprint;
+    if (!bp) return true;
+    const maxBound = (bp.gridSize * bp.cellSize) / 2 + 2.2;
+    if (Math.abs(x) > maxBound || Math.abs(z) > maxBound) return false;
+
+    const playerRadius = 0.36;
+
+    // 1. Water check (allow crossing only when standing on a bridge, water corridor, lounge, or stepping stones)
+    const { row, col } = worldToGrid(x, z, bp.gridSize, bp.cellSize);
+    const cell = bp.terrain[row]?.[col];
+    if (cell === 'water' && !this.isOnWaterWalkway(x, z)) {
+      return false;
+    }
+
+    const nearGate = this.isNearPassableGate(x, z);
+
+    // 2. Solid building / wall / rockery / trunk collision
+    for (const entry of this.elementEntries.values()) {
+      if (!this.isElementActiveInScene(entry)) continue;
+      const el = entry.element;
+      if (PASSABLE_KINDS.has(el.kind)) continue;
+
+      const boxExt = SOLID_BOX_EXTENTS[el.kind];
+      if (boxExt) {
+        if ((el.kind === 'wall_white' || el.kind === 'wall_lattice') && nearGate) {
+          continue;
+        }
+        if (this.isPointInOrientedElement(x, z, el, boxExt[0], boxExt[1], playerRadius)) {
+          return false;
+        }
+        continue;
+      }
+
+      const rad = SOLID_RADIUS[el.kind];
+      if (rad !== undefined) {
+        const effRad = rad * (el.scale || 1) + playerRadius;
+        const dx = x - el.x;
+        const dz = z - el.z;
+        if (dx * dx + dz * dz <= effRad * effRad) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
 
   private animateCameraTo(
     pos: THREE.Vector3,
@@ -1872,7 +3049,6 @@ export class GardenSceneEngine {
     }
 
     if (mode === 'framing') {
-      // 1. Prefer explicit framing viewpoint if selected or present in blueprint
       const framingVp =
         (this.activeViewpoint?.mode === 'framing' ? this.activeViewpoint : null) ??
         bp?.viewpoints.find((v) => v.mode === 'framing');
@@ -1885,7 +3061,6 @@ export class GardenSceneEngine {
         );
         return;
       }
-      // 2. Otherwise dynamically snap behind any Moon Gate / Begonia Gate / Lattice Wall looking through it!
       const aperture = bp?.elements.find(
         (e) => e.kind === 'gate_moon' || e.kind === 'gate_begonia' || e.kind === 'wall_lattice',
       );
@@ -1903,17 +3078,42 @@ export class GardenSceneEngine {
       }
     }
 
-    // Default 'orbit': grand classical bird's-eye establishing shot
     const exp = this.deconstruct.enabled ? this.deconstruct.layerExplosion : 0;
     const orbitTargetY = 1.2 + exp * 10.5;
     const orbitScale = 1 + exp * 0.45;
     this.appliedCamStackExp = exp;
     this.animateCameraTo(
-      new THREE.Vector3(-half * 0.95 * orbitScale, orbitTargetY + half * 0.68 * orbitScale, half * 1.12 * orbitScale),
+      new THREE.Vector3(
+        -half * 0.95 * orbitScale,
+        orbitTargetY + half * 0.68 * orbitScale,
+        half * 1.12 * orbitScale,
+      ),
       new THREE.Vector3(0, orbitTargetY, 0),
       46,
       dur,
     );
+  }
+
+  private tryMoveFirstPerson(dx: number, dz: number): boolean {
+    const curX = this.camera.position.x;
+    const curZ = this.camera.position.z;
+
+    if (this.isWalkablePosition(curX + dx, curZ + dz)) {
+      this.camera.position.x = curX + dx;
+      this.camera.position.z = curZ + dz;
+      return true;
+    }
+    // Axis-separated sliding along walls & shorelines
+    let moved = false;
+    if (Math.abs(dx) > 1e-4 && this.isWalkablePosition(curX + dx, curZ)) {
+      this.camera.position.x = curX + dx;
+      moved = true;
+    }
+    if (Math.abs(dz) > 1e-4 && this.isWalkablePosition(this.camera.position.x, curZ + dz)) {
+      this.camera.position.z = curZ + dz;
+      moved = true;
+    }
+    return moved;
   }
 
   private updateFirstPerson(dt: number) {
@@ -1933,8 +3133,7 @@ export class GardenSceneEngine {
     if (move.lengthSq() > 0.001) {
       this.fpTargetPos = null;
       move.normalize().multiplyScalar(speed);
-      this.camera.position.add(move);
-      moving = true;
+      moving = this.tryMoveFirstPerson(move.x, move.z);
     } else if (this.fpTargetPos) {
       const toDest = new THREE.Vector3(
         this.fpTargetPos.x - this.camera.position.x,
@@ -1946,17 +3145,17 @@ export class GardenSceneEngine {
         this.fpTargetPos = null;
       } else {
         toDest.normalize().multiplyScalar(Math.min(dist, speed));
-        this.camera.position.add(toDest);
-        moving = true;
+        moving = this.tryMoveFirstPerson(toDest.x, toDest.z);
+        if (!moving) {
+          this.fpTargetPos = null;
+        }
       }
     }
 
-    // Clamp inside garden bounds
-    const maxBound = this.blueprint ? (this.blueprint.gridSize * this.blueprint.cellSize) / 2 + 2.5 : 22;
+    const maxBound = this.blueprint ? (this.blueprint.gridSize * this.blueprint.cellSize) / 2 + 2.2 : 22;
     this.camera.position.x = Math.max(-maxBound, Math.min(maxBound, this.camera.position.x));
     this.camera.position.z = Math.max(-maxBound, Math.min(maxBound, this.camera.position.z));
 
-    // Eye-level elevation + gentle footstep head-bobbing
     const groundY = this.getTerrainHeightAt(this.camera.position.x, this.camera.position.z);
     if (moving) {
       this.fpWalkPhase += dt * 7.8;
@@ -2003,20 +3202,30 @@ export class GardenSceneEngine {
       timberFinish: cat.defaultTimberFinish,
       latticePattern: cat.defaultLatticePattern,
       rockeryType: cat.defaultRockeryType,
+      visualVariant: cat.visualVariant,
     };
     const g = buildGardenElementMesh(dummyEl);
+    const ghostMat = new THREE.MeshStandardMaterial({
+      color: 0x4d9e77,
+      emissive: 0x1d4d38,
+      transparent: true,
+      opacity: 0.55,
+      roughness: 0.6,
+    });
+    const disposedOldMats = new Set<THREE.Material>();
     g.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const m = obj as THREE.Mesh;
+        const oldMats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const old of oldMats) {
+          if (old && !disposedOldMats.has(old)) {
+            disposedOldMats.add(old);
+            old.dispose();
+          }
+        }
         m.castShadow = false;
         m.receiveShadow = false;
-        m.material = new THREE.MeshStandardMaterial({
-          color: 0x4d9e77,
-          emissive: 0x1d4d38,
-          transparent: true,
-          opacity: 0.55,
-          roughness: 0.6,
-        });
+        m.material = ghostMat;
       }
     });
     g.visible = false;
@@ -2095,7 +3304,7 @@ export class GardenSceneEngine {
   }
 
   // ==========================================================================
-  // DOM Event Listeners
+  // DOM & WebGL Context Event Listeners
   // ==========================================================================
 
   private onPointerDown = (e: PointerEvent) => {
@@ -2123,9 +3332,17 @@ export class GardenSceneEngine {
       if (this.studioCfg.studioTool === 'select') {
         const hitId = this.raycastElementId();
         if (hitId && hitId === this.getActiveSelectedElementId()) {
-          this.isDraggingElement = true;
-          this.draggingElementId = hitId;
-          this.controls.enabled = false;
+          const entry = this.elementEntries.get(hitId);
+          if (entry) {
+            this.isDraggingElement = true;
+            this.draggingElementId = hitId;
+            this.dragOriginPos = {
+              x: entry.element.x,
+              z: entry.element.z,
+              y: entry.element.yOffset ?? 0,
+            };
+            this.controls.enabled = false;
+          }
         }
       }
     }
@@ -2150,22 +3367,23 @@ export class GardenSceneEngine {
 
     const pt = this.raycastGround();
 
-    // Dragging selected element in studio
     if (this.isDraggingElement && this.draggingElementId && pt) {
       const snapped = this.snapPosition(pt);
       const entry = this.elementEntries.get(this.draggingElementId);
       if (entry) {
-        entry.group.position.x = snapped.x;
-        entry.group.position.z = snapped.z;
+        const previewY = this.getTerrainHeightAt(snapped.x, snapped.z);
+        entry.group.position.set(snapped.x, previewY, snapped.z);
         entry.element.x = snapped.x;
         entry.element.z = snapped.z;
-        this.selectionGroup.position.x = snapped.x;
-        this.selectionGroup.position.z = snapped.z;
+        this.selectionGroup.position.set(
+          snapped.x,
+          previewY + this.layerCurrentY[entry.element.layer],
+          snapped.z,
+        );
       }
       return;
     }
 
-    // Painting terrain brush preview & stroke
     if (this.studioCfg.studioTool === 'paint_terrain') {
       if (pt) {
         this.brushRing.visible = true;
@@ -2179,7 +3397,6 @@ export class GardenSceneEngine {
       return;
     }
 
-    // Placement ghost preview
     if (this.studioCfg.studioTool === 'place_element' && this.ghostGroup && this.ghostKind) {
       if (pt) {
         const snapped = this.snapPosition(pt);
@@ -2202,13 +3419,25 @@ export class GardenSceneEngine {
     );
 
     if (this.isDraggingElement && this.draggingElementId) {
+      const entry = this.elementEntries.get(this.draggingElementId);
       const pt = this.raycastGround();
       if (pt && movedDist > 4) {
         const snapped = this.snapPosition(pt);
         this.callbacks.onMoveElement?.(this.draggingElementId, snapped.x, snapped.z);
+      } else if (entry && this.dragOriginPos) {
+        // Restore pre-drag transform when drag was canceled or below threshold
+        entry.element.x = this.dragOriginPos.x;
+        entry.element.z = this.dragOriginPos.z;
+        entry.group.position.set(this.dragOriginPos.x, this.dragOriginPos.y, this.dragOriginPos.z);
+        this.selectionGroup.position.set(
+          this.dragOriginPos.x,
+          this.dragOriginPos.y + this.layerCurrentY[entry.element.layer],
+          this.dragOriginPos.z,
+        );
       }
       this.isDraggingElement = false;
       this.draggingElementId = null;
+      this.dragOriginPos = null;
       this.controls.enabled = true;
       return;
     }
@@ -2222,16 +3451,14 @@ export class GardenSceneEngine {
     if (this.cameraMode === 'first_person') {
       this.isFpDragging = false;
       if (movedDist < 6) {
-        // Click on ground to walk smoothly toward that spot!
         const pt = this.raycastGround();
-        if (pt) {
+        if (pt && this.isWalkablePosition(pt.x, pt.z)) {
           this.fpTargetPos = pt.clone();
         }
       }
       return;
     }
 
-    // Short click actions (ignore orbit drags)
     if (movedDist > 6) return;
 
     if (this.studioCfg.interactiveMode === 'studio') {
@@ -2252,7 +3479,6 @@ export class GardenSceneEngine {
       }
     }
 
-    // Select element (works in Tour, Deconstruct, and Studio Select tool!)
     const hitId = this.raycastElementId();
     this.callbacks.onSelectElement?.(hitId);
   };
@@ -2271,22 +3497,85 @@ export class GardenSceneEngine {
     this.keysDown.delete(e.code);
   };
 
+  private cancelActiveInteractions() {
+    this.keysDown.clear();
+    this.isFpDragging = false;
+
+    if (this.isDraggingElement && this.draggingElementId) {
+      const entry = this.elementEntries.get(this.draggingElementId);
+      if (entry && this.dragOriginPos) {
+        entry.element.x = this.dragOriginPos.x;
+        entry.element.z = this.dragOriginPos.z;
+        entry.group.position.set(this.dragOriginPos.x, this.dragOriginPos.y, this.dragOriginPos.z);
+        this.selectionGroup.position.set(
+          this.dragOriginPos.x,
+          this.dragOriginPos.y + this.layerCurrentY[entry.element.layer],
+          this.dragOriginPos.z,
+        );
+      }
+      this.isDraggingElement = false;
+      this.draggingElementId = null;
+      this.dragOriginPos = null;
+      this.controls.enabled = this.cameraMode !== 'first_person';
+    }
+
+    if (this.isPaintingTerrain) {
+      this.isPaintingTerrain = false;
+      this.paintedCellsThisStroke.clear();
+    }
+  }
+
+  private onWindowBlur = () => {
+    this.cancelActiveInteractions();
+  };
+
+  private onContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.cancelActiveInteractions();
+    this.callbacks.onContextLost?.();
+  };
+
+  private onContextRestored = () => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    this.pmremGenerator.dispose();
+    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    this.pmremGenerator.compileEquirectangularShader();
+
+    if (this.terrainTexture) this.terrainTexture.needsUpdate = true;
+    if (this.terrainBumpTex) this.terrainBumpTex.needsUpdate = true;
+    if (this.terrainRoughnessTex) this.terrainRoughnessTex.needsUpdate = true;
+    if (this.shoreDepthTex) this.shoreDepthTex.needsUpdate = true;
+    this.snowTex.needsUpdate = true;
+    this.mistTex.needsUpdate = true;
+
+    this.applyAtmosphereVisuals();
+    this.callbacks.onContextRestored?.();
+  };
+
   private bindEvents() {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDown);
+    dom.addEventListener('webglcontextlost', this.onContextLost);
+    dom.addEventListener('webglcontextrestored', this.onContextRestored);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
   }
 
   private unbindEvents() {
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onPointerDown);
+    dom.removeEventListener('webglcontextlost', this.onContextLost);
+    dom.removeEventListener('webglcontextrestored', this.onContextRestored);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onWindowBlur);
   }
 
   private handleResize() {
@@ -2296,11 +3585,78 @@ export class GardenSceneEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+
+    const rtW = Math.min(1024, Math.max(128, Math.floor(w * 0.5)));
+    const rtH = Math.min(1024, Math.max(128, Math.floor(h * 0.5)));
+    this.reflector.getRenderTarget().setSize(rtW, rtH);
   }
 
   // ==========================================================================
-  // Main 60FPS Render Loop
+  // Main 60FPS Render Loop (with Safe Offscreen Planar Water Reflection)
   // ==========================================================================
+
+  private renderWaterReflectionPass() {
+    const canReflect =
+      !this.contextLost &&
+      !this.isReflectionPass &&
+      this.waterMesh !== null &&
+      this.waterMesh.visible &&
+      this.layerGroups.terrain.visible &&
+      !(this.deconstruct.enabled && this.deconstruct.layerExplosion > 0.05) &&
+      this.cameraMode !== 'plan' &&
+      this.camera.position.y > -0.04;
+
+    if (!canReflect || !this.waterMesh) {
+      this.waterUniforms.uHasReflection.value = 0.0;
+      return;
+    }
+
+    this.isReflectionPass = true;
+    const prevWaterVis = this.waterMesh.visible;
+    const prevBrushVis = this.brushRing.visible;
+    const prevSelVis = this.selectionGroup.visible;
+    const prevGridVis = this.gridHelper?.visible ?? false;
+    const prevGhostVis = this.ghostGroup?.visible ?? false;
+
+    try {
+      // Hide water mesh (prevents WebGL RT read/write feedback loop!) and editor overlays
+      this.waterMesh.visible = false;
+      this.brushRing.visible = false;
+      this.selectionGroup.visible = false;
+      if (this.gridHelper) this.gridHelper.visible = false;
+      if (this.ghostGroup) this.ghostGroup.visible = false;
+
+      this.camera.updateMatrixWorld();
+      this.reflector.updateMatrixWorld(true);
+      this.reflector.forceUpdate = true;
+      this.reflector.onBeforeRender(
+        this.renderer,
+        this.scene,
+        this.camera,
+        this.reflectorGeo,
+        this.reflector.material as THREE.Material,
+        this.layerGroups.terrain,
+      );
+
+      const refMat = this.reflector.material as THREE.ShaderMaterial;
+      const texMat = refMat.uniforms['textureMatrix']?.value as THREE.Matrix4 | undefined;
+      if (texMat) {
+        this.reflectWorldMatrix.copy(texMat).multiply(this.reflectorInvWorld);
+        this.waterUniforms.uReflectMatrix.value.copy(this.reflectWorldMatrix);
+        this.waterUniforms.tReflect.value = this.reflector.getRenderTarget().texture;
+        this.waterUniforms.uHasReflection.value = 1.0;
+      } else {
+        this.waterUniforms.uHasReflection.value = 0.0;
+      }
+    } finally {
+      this.waterMesh.visible = prevWaterVis;
+      this.brushRing.visible = prevBrushVis;
+      this.selectionGroup.visible = prevSelVis;
+      if (this.gridHelper) this.gridHelper.visible = prevGridVis;
+      if (this.ghostGroup) this.ghostGroup.visible = prevGhostVis;
+      this.isReflectionPass = false;
+    }
+  }
 
   private startLoop() {
     const tick = (now: number) => {
@@ -2318,7 +3674,7 @@ export class GardenSceneEngine {
         this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 8);
       }
 
-      // 2. Smooth Cubic Camera Fly-Through
+      // 2. Smooth Cubic Camera Fly-Through (with D2 lookAt fix in first_person!)
       if (this.camAnim.active) {
         this.camAnim.elapsed += dt;
         const rawT = Math.min(1, this.camAnim.elapsed / this.camAnim.duration);
@@ -2327,6 +3683,9 @@ export class GardenSceneEngine {
         this.controls.target.lerpVectors(this.camAnim.fromTarget, this.camAnim.toTarget, ease);
         this.camera.fov = this.camAnim.fromFov + (this.camAnim.toFov - this.camAnim.fromFov) * ease;
         this.camera.updateProjectionMatrix();
+        if (this.cameraMode === 'first_person') {
+          this.camera.lookAt(this.controls.target);
+        }
         if (rawT >= 1) {
           this.camAnim.active = false;
         }
@@ -2342,8 +3701,12 @@ export class GardenSceneEngine {
       // 4. Animate 6-layer & single-building architectural dissection
       this.animateDeconstructLerp(dt);
 
-      // 5. Animate Koi fish swimming in lotus ponds!
+      // 5. Animate Koi fish swimming in lotus ponds + gentle flora wind sway
+      const weather: Weather = this.atmosphere.weather;
       for (const entry of this.elementEntries.values()) {
+        if (entry.element.layer === 'flora') {
+          animateFloraWind(entry.group, this.elapsedTotal, weather);
+        }
         if (entry.element.kind !== 'lotus_pond') continue;
         entry.group.traverse((obj) => {
           const koi = obj.userData.koiSwim as
@@ -2366,10 +3729,14 @@ export class GardenSceneEngine {
         }
       }
 
-      // 7. Weather particles (Rain & Snow)
+      // 7. Weather particles (Rain, Snow & Drifting Mist)
       this.animateWeather(dt);
 
-      this.renderer.render(this.scene, this.camera);
+      // 8. Offscreen planar water reflection pass + main render
+      if (!this.contextLost) {
+        this.renderWaterReflectionPass();
+        this.renderer.render(this.scene, this.camera);
+      }
     };
 
     this.rafId = requestAnimationFrame(tick);

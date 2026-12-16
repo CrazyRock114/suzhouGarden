@@ -32,6 +32,7 @@ export interface GardenViewportProps {
   onEraseElement?: (elementId: string) => void;
   onPaintTerrain?: (cells: Array<{ row: number; col: number }>) => void;
   autoRotateDemo?: boolean;
+  showFirstPersonHint?: boolean;
   className?: string;
 }
 
@@ -56,11 +57,13 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
   onEraseElement,
   onPaintTerrain,
   autoRotateDemo = false,
+  showFirstPersonHint = false,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GardenSceneEngine | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   const callbacksRef = useRef({
     onSelectElement,
@@ -93,9 +96,12 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
         onMoveElement: (id, x, z) => callbacksRef.current.onMoveElement?.(id, x, z),
         onEraseElement: (id) => callbacksRef.current.onEraseElement?.(id),
         onPaintTerrain: (cells) => callbacksRef.current.onPaintTerrain?.(cells),
+        onContextLost: () => setContextLost(true),
+        onContextRestored: () => setContextLost(false),
       });
       engineRef.current = engine;
       setWebglError(null);
+      setContextLost(false);
     } catch (err) {
       setWebglError(
         err instanceof Error ? err.message : '浏览器暂不支持 WebGL 三维渲染引擎',
@@ -170,7 +176,7 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
     >
       <div ref={containerRef} className="w-full h-full" />
 
-      {cameraMode === 'first_person' && !webglError && (
+      {showFirstPersonHint && cameraMode === 'first_person' && !webglError && !contextLost && (
         <div
           className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs tracking-wide shadow-md backdrop-blur-md"
           style={{
@@ -180,6 +186,18 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
           }}
         >
           WASD / 方向键漫步 · 拖拽环顾四周 · 点击路径自动前行
+        </div>
+      )}
+
+      {contextLost && !webglError && (
+        <div
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center p-6 text-center backdrop-blur-xs"
+          style={{ background: 'rgba(239, 233, 220, 0.88)', color: '#181F26' }}
+        >
+          <div className="mb-1.5 text-base font-semibold">三维画境上下文暂离，正在恢复中…</div>
+          <p className="max-w-md text-xs opacity-75">
+            浏览器正在重建 WebGL 渲染上下文，片刻后将自动恢复画境。
+          </p>
         </div>
       )}
 

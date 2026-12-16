@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Check,
+  CloudFog,
   CloudRain,
   Compass,
   Download,
@@ -15,6 +16,7 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Sliders,
   Snowflake,
   Sparkles,
   Sun,
@@ -30,6 +32,7 @@ import {
   DEFAULT_DECONSTRUCT_STATE,
   createStarterBlueprint,
   generateBlueprintForGarden,
+  sampleTerrainElevation,
 } from '../../engine/blueprintGenerator';
 import { ELEMENT_CATALOG_BY_KIND } from '../../engine/elementCatalog';
 import { GardenViewport } from '../../engine/GardenViewport';
@@ -37,6 +40,8 @@ import {
   ARCHITECTURAL_LAYER_META,
   DEFAULT_BUILDING_DISSECTION,
   useMuseumStore,
+  type StudioHistoryState,
+  type StudioMode,
 } from '../../store/museumStore';
 import type {
   CameraMode,
@@ -58,10 +63,8 @@ import {
 } from '../../utils/gardenMetrics';
 import {
   cloneBlueprint,
-  deleteCustomGarden as deleteStoredGarden,
   downloadBlueprintJson,
   importBlueprintJson,
-  saveCustomGarden as saveStoredGarden,
 } from '../../utils/studioStorage';
 import { ElementPalette, TERRAIN_BRUSHES } from './ElementPalette';
 import { PropertyInspector, type InspectorTab } from './PropertyInspector';
@@ -72,14 +75,6 @@ import {
   type TemplateModalTab,
 } from './TemplatePickerModal';
 
-type StudioMode = 'build' | 'walk' | 'dissect';
-
-interface HistoryState {
-  past: GardenBlueprint[];
-  present: GardenBlueprint;
-  future: GardenBlueprint[];
-}
-
 interface ToastMessage {
   id: number;
   text: string;
@@ -87,6 +82,15 @@ interface ToastMessage {
 }
 
 const MAX_HISTORY = 50;
+
+let studioIdSeq = 0;
+function nextStudioId(prefix: string): string {
+  studioIdSeq += 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${studioIdSeq}`;
+}
 
 /** Resolves a garden ID resiliently (handles both hyphenated and plain IDs). */
 function resolveGardenById(id: string | null | undefined): GardenRecord | undefined {
@@ -142,7 +146,7 @@ function createInitialBlueprint(
       return {
         blueprint: enrichBlueprintSpatialAnalysis({
           ...generated,
-          id: `diy-${targetGarden.id}-${Date.now()}`,
+          id: nextStudioId(`diy-${targetGarden.id}`),
           name: `${targetGarden.name} · 改建稿`,
         }),
         baseGardenId: targetGarden.id,
@@ -187,6 +191,7 @@ const WEATHER_OPTIONS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'clear', label: '晴', icon: Sparkles },
+  { id: 'mist', label: '烟岚', icon: CloudFog },
   { id: 'rain', label: '烟雨', icon: CloudRain },
   { id: 'snow', label: '微雪', icon: Snowflake },
 ];
@@ -203,88 +208,266 @@ export const GardenStudioView: React.FC = () => {
     setSeason,
     setTimeOfDay,
     setWeather,
+    studioDraft,
+    setStudioDraft,
   } = useMuseumStore();
 
-  // Initial session state
-  const initialBoot = useMemo(
-    () =>
-      createInitialBlueprint(
-        activeSavedGardenId,
-        studioBaseGardenId,
-        customGardens,
-      ),
-    // Intentionally compute initial snapshot once on mount; deep-link updates are synced via studioRequestNonce
+  // Initial session fallback (computed lazily only when studioDraft is not yet initialized)
+  const initialBoot = useMemo(() => {
+    if (studioDraft.initialized && studioDraft.history) {
+      return null;
+    }
+    return createInitialBlueprint(
+      activeSavedGardenId,
+      studioBaseGardenId,
+      customGardens,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  }, []);
 
-  const [history, setHistory] = useState<HistoryState>({
+  // Seed hoisted Studio draft in museumStore once on first entry
+  useEffect(() => {
+    if (studioDraft.initialized || !initialBoot) return;
+    setStudioDraft((prev) =>
+      prev.initialized
+        ? prev
+        : {
+            ...prev,
+            initialized: true,
+            lastHandledNonce: studioRequestNonce,
+            history: {
+              past: [],
+              present: initialBoot.blueprint,
+              future: [],
+            },
+            baseGardenId: initialBoot.baseGardenId,
+            baseGardenName: initialBoot.baseGardenName,
+            savedEntryId: initialBoot.savedEntryId,
+            starterMeta: initialBoot.starterMeta,
+          },
+    );
+  }, [studioDraft.initialized, initialBoot, studioRequestNonce, setStudioDraft]);
+
+  const history: StudioHistoryState = studioDraft.history ?? {
     past: [],
-    present: initialBoot.blueprint,
+    present: initialBoot!.blueprint,
     future: [],
-  });
-  const [baseGardenId, setBaseGardenId] = useState<string | null>(
-    initialBoot.baseGardenId,
-  );
-  const [baseGardenName, setBaseGardenName] = useState<string | null>(
-    initialBoot.baseGardenName,
-  );
-  const [savedEntryId, setSavedEntryId] = useState<string | null>(
-    initialBoot.savedEntryId,
-  );
-  const [starterMeta, setStarterMeta] = useState<{
-    template: StarterTemplateId;
-    gridSize: StarterGridSize;
-  } | null>(initialBoot.starterMeta);
+  };
+  const baseGardenId = studioDraft.initialized
+    ? studioDraft.baseGardenId
+    : (initialBoot?.baseGardenId ?? null);
+  const baseGardenName = studioDraft.initialized
+    ? studioDraft.baseGardenName
+    : (initialBoot?.baseGardenName ?? null);
+  const savedEntryId = studioDraft.initialized
+    ? studioDraft.savedEntryId
+    : (initialBoot?.savedEntryId ?? null);
+  const starterMeta = studioDraft.initialized
+    ? studioDraft.starterMeta
+    : (initialBoot?.starterMeta ?? null);
 
-  // Studio interaction states
-  const [studioMode, setStudioMode] = useState<StudioMode>('build');
-  const [buildCameraMode, setBuildCameraMode] = useState<CameraMode>('orbit');
-  const [walkCameraMode, setWalkCameraMode] =
-    useState<CameraMode>('first_person');
-  const [walkViewpointIdx, setWalkViewpointIdx] = useState<number>(0);
+  const {
+    studioMode,
+    buildCameraMode,
+    walkCameraMode,
+    walkViewpointIdx,
+    studioTool,
+    terrainBrush,
+    brushRadius,
+    placeKind,
+    placeRotationDeg,
+    gridSnap,
+    showGrid,
+    selectedElementId,
+    inspectorTab,
+    showBuildSightlines,
+    studioDeconstruct,
+  } = studioDraft;
 
-  const [studioTool, setStudioTool] = useState<StudioTool>('select');
-  const [terrainBrush, setTerrainBrush] = useState<TerrainCellType>('water');
-  const [brushRadius, setBrushRadius] = useState<number>(2);
-  const [placeKind, setPlaceKind] = useState<ElementKind>('pavilion_hex');
-  const [placeRotationDeg, setPlaceRotationDeg] = useState<number>(0);
-  const [gridSnap, setGridSnap] = useState<boolean>(true);
-  const [showGrid, setShowGrid] = useState<boolean>(true);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(
-    null,
+  const setHistory = useCallback(
+    (
+      updater:
+        | StudioHistoryState
+        | ((prev: StudioHistoryState) => StudioHistoryState),
+    ) => {
+      setStudioDraft((prev) => {
+        const currHistory =
+          prev.history ??
+          (initialBoot
+            ? { past: [], present: initialBoot.blueprint, future: [] }
+            : null);
+        if (!currHistory) return prev;
+        const nextHistory =
+          typeof updater === 'function' ? updater(currHistory) : updater;
+        return {
+          ...prev,
+          initialized: true,
+          history: nextHistory,
+        };
+      });
+    },
+    [setStudioDraft, initialBoot],
   );
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('inspector');
-  const [showBuildSightlines, setShowBuildSightlines] =
-    useState<boolean>(false);
 
-  // Local Studio Dissection State (isolated from Immerse tab)
-  const [studioDeconstruct, setStudioDeconstruct] = useState<DeconstructState>(
-    () => ({
-      ...DEFAULT_DECONSTRUCT_STATE,
-      enabled: true,
-      layerExplosion: 0.42,
-      showSightlines: true,
-      showTourPath: true,
-    }),
+  const setBaseGardenId = useCallback(
+    (val: string | null) =>
+      setStudioDraft((prev) => ({ ...prev, baseGardenId: val })),
+    [setStudioDraft],
+  );
+  const setBaseGardenName = useCallback(
+    (val: string | null) =>
+      setStudioDraft((prev) => ({ ...prev, baseGardenName: val })),
+    [setStudioDraft],
+  );
+  const setSavedEntryId = useCallback(
+    (val: string | null) =>
+      setStudioDraft((prev) => ({ ...prev, savedEntryId: val })),
+    [setStudioDraft],
+  );
+  const setStarterMeta = useCallback(
+    (
+      val: { template: StarterTemplateId; gridSize: StarterGridSize } | null,
+    ) => setStudioDraft((prev) => ({ ...prev, starterMeta: val })),
+    [setStudioDraft],
+  );
+  const setStudioMode = useCallback(
+    (val: StudioMode) =>
+      setStudioDraft((prev) => ({ ...prev, studioMode: val })),
+    [setStudioDraft],
+  );
+  const setBuildCameraMode = useCallback(
+    (val: CameraMode) =>
+      setStudioDraft((prev) => ({ ...prev, buildCameraMode: val })),
+    [setStudioDraft],
+  );
+  const setWalkCameraMode = useCallback(
+    (val: CameraMode) =>
+      setStudioDraft((prev) => ({ ...prev, walkCameraMode: val })),
+    [setStudioDraft],
+  );
+  const setWalkViewpointIdx = useCallback(
+    (updater: number | ((prev: number) => number)) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        walkViewpointIdx:
+          typeof updater === 'function'
+            ? updater(prev.walkViewpointIdx)
+            : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setStudioTool = useCallback(
+    (val: StudioTool) =>
+      setStudioDraft((prev) => ({ ...prev, studioTool: val })),
+    [setStudioDraft],
+  );
+  const setTerrainBrush = useCallback(
+    (val: TerrainCellType) =>
+      setStudioDraft((prev) => ({ ...prev, terrainBrush: val })),
+    [setStudioDraft],
+  );
+  const setBrushRadius = useCallback(
+    (val: number) => setStudioDraft((prev) => ({ ...prev, brushRadius: val })),
+    [setStudioDraft],
+  );
+  const setPlaceKind = useCallback(
+    (val: ElementKind) =>
+      setStudioDraft((prev) => ({ ...prev, placeKind: val })),
+    [setStudioDraft],
+  );
+  const setPlaceRotationDeg = useCallback(
+    (updater: number | ((prev: number) => number)) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        placeRotationDeg:
+          typeof updater === 'function'
+            ? updater(prev.placeRotationDeg)
+            : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setGridSnap = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        gridSnap:
+          typeof updater === 'function' ? updater(prev.gridSnap) : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setShowGrid = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        showGrid:
+          typeof updater === 'function' ? updater(prev.showGrid) : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setSelectedElementId = useCallback(
+    (
+      updater: (string | null) | ((prev: string | null) => string | null),
+    ) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        selectedElementId:
+          typeof updater === 'function'
+            ? updater(prev.selectedElementId)
+            : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setInspectorTab = useCallback(
+    (val: InspectorTab) =>
+      setStudioDraft((prev) => ({ ...prev, inspectorTab: val })),
+    [setStudioDraft],
+  );
+  const setShowBuildSightlines = useCallback(
+    (updater: boolean | ((prev: boolean) => boolean)) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        showBuildSightlines:
+          typeof updater === 'function'
+            ? updater(prev.showBuildSightlines)
+            : updater,
+      })),
+    [setStudioDraft],
+  );
+  const setStudioDeconstruct = useCallback(
+    (
+      updater:
+        | DeconstructState
+        | ((prev: DeconstructState) => DeconstructState),
+    ) =>
+      setStudioDraft((prev) => ({
+        ...prev,
+        studioDeconstruct:
+          typeof updater === 'function'
+            ? updater(prev.studioDeconstruct)
+            : updater,
+      })),
+    [setStudioDraft],
   );
 
-  // Template modal & file import & toasts
+  // Template modal & file import & mobile drawer & toasts
   const [templateModalOpen, setTemplateModalOpen] = useState<boolean>(false);
   const [templateModalTab, setTemplateModalTab] =
     useState<TemplateModalTab>('scratch');
+  const [mobileDrawer, setMobileDrawer] = useState<'none' | 'left' | 'right'>(
+    'none',
+  );
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
 
   // Coalescing ref for rapid drag / terrain stroke edits
   const lastCoalesceRef = useRef<{ key: string; at: number } | null>(null);
-  const lastHandledNonceRef = useRef<number>(studioRequestNonce);
 
   const blueprint = history.present;
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
-      const id = Date.now();
+      studioIdSeq += 1;
+      const id = Date.now() * 1000 + (studioIdSeq % 1000);
       setToast({ id, text, tone });
       window.setTimeout(() => {
         setToast((prev) => (prev?.id === id ? null : prev));
@@ -295,25 +478,29 @@ export const GardenStudioView: React.FC = () => {
 
   // Sync external deep-links into Studio (e.g. "以此园为蓝本 DIY 改建" or "从头造园工坊")
   useEffect(() => {
-    if (studioRequestNonce === lastHandledNonceRef.current) return;
-    lastHandledNonceRef.current = studioRequestNonce;
+    if (!studioDraft.initialized) return;
+    if (studioRequestNonce === studioDraft.lastHandledNonce) return;
 
     if (activeSavedGardenId) {
       const found = customGardens.find((g) => g.id === activeSavedGardenId);
       if (found) {
-        setHistory({
-          past: [],
-          present: enrichBlueprintSpatialAnalysis(
-            cloneBlueprint(found.blueprint),
-          ),
-          future: [],
-        });
-        setBaseGardenId(found.baseGardenId ?? null);
-        setBaseGardenName(found.baseGardenName ?? null);
-        setSavedEntryId(found.id);
-        setStarterMeta(null);
-        setSelectedElementId(null);
-        setStudioMode('build');
+        setStudioDraft((prev) => ({
+          ...prev,
+          lastHandledNonce: studioRequestNonce,
+          history: {
+            past: [],
+            present: enrichBlueprintSpatialAnalysis(
+              cloneBlueprint(found.blueprint),
+            ),
+            future: [],
+          },
+          baseGardenId: found.baseGardenId ?? null,
+          baseGardenName: found.baseGardenName ?? null,
+          savedEntryId: found.id,
+          starterMeta: null,
+          selectedElementId: null,
+          studioMode: 'build',
+        }));
         showToast(`已载入作品「${found.name}」`, 'success');
         return;
       }
@@ -323,21 +510,25 @@ export const GardenStudioView: React.FC = () => {
       const garden = resolveGardenById(studioBaseGardenId);
       if (garden) {
         const bp = generateBlueprintForGarden(garden);
-        setHistory({
-          past: [],
-          present: enrichBlueprintSpatialAnalysis({
-            ...bp,
-            id: `diy-${garden.id}-${Date.now()}`,
-            name: `${garden.name} · 改建稿`,
-          }),
-          future: [],
-        });
-        setBaseGardenId(garden.id);
-        setBaseGardenName(garden.name);
-        setSavedEntryId(null);
-        setStarterMeta(null);
-        setSelectedElementId(null);
-        setStudioMode('build');
+        setStudioDraft((prev) => ({
+          ...prev,
+          lastHandledNonce: studioRequestNonce,
+          history: {
+            past: [],
+            present: enrichBlueprintSpatialAnalysis({
+              ...bp,
+              id: nextStudioId(`diy-${garden.id}`),
+              name: `${garden.name} · 改建稿`,
+            }),
+            future: [],
+          },
+          baseGardenId: garden.id,
+          baseGardenName: garden.name,
+          savedEntryId: null,
+          starterMeta: null,
+          selectedElementId: null,
+          studioMode: 'build',
+        }));
         showToast(`已载入「${garden.name}」蓝本，可自由拆除改建`, 'success');
         return;
       }
@@ -345,24 +536,31 @@ export const GardenStudioView: React.FC = () => {
 
     // Explicit "从头造园工坊" request (studioBaseGardenId === null)
     const starter = createStarterBlueprint('water_basin', 28, '云栖小筑');
-    setHistory({
-      past: [],
-      present: enrichBlueprintSpatialAnalysis(starter),
-      future: [],
-    });
-    setBaseGardenId(null);
-    setBaseGardenName(null);
-    setSavedEntryId(null);
-    setStarterMeta({ template: 'water_basin', gridSize: 28 });
-    setSelectedElementId(null);
-    setStudioMode('build');
+    setStudioDraft((prev) => ({
+      ...prev,
+      lastHandledNonce: studioRequestNonce,
+      history: {
+        past: [],
+        present: enrichBlueprintSpatialAnalysis(starter),
+        future: [],
+      },
+      baseGardenId: null,
+      baseGardenName: null,
+      savedEntryId: null,
+      starterMeta: { template: 'water_basin', gridSize: 28 },
+      selectedElementId: null,
+      studioMode: 'build',
+    }));
     setTemplateModalTab('scratch');
     setTemplateModalOpen(true);
   }, [
+    studioDraft.initialized,
+    studioDraft.lastHandledNonce,
     studioRequestNonce,
     activeSavedGardenId,
     studioBaseGardenId,
     customGardens,
+    setStudioDraft,
     showToast,
   ]);
 
@@ -410,7 +608,7 @@ export const GardenStudioView: React.FC = () => {
         };
       });
     },
-    [],
+    [setHistory],
   );
 
   const handleUndo = useCallback(() => {
@@ -427,7 +625,7 @@ export const GardenStudioView: React.FC = () => {
         ),
       };
     });
-  }, []);
+  }, [setHistory]);
 
   const handleRedo = useCallback(() => {
     lastCoalesceRef.current = null;
@@ -440,7 +638,7 @@ export const GardenStudioView: React.FC = () => {
         future: prev.future.slice(1),
       };
     });
-  }, []);
+  }, [setHistory]);
 
   // Selected element lookup
   const selectedElement = useMemo(
@@ -481,7 +679,7 @@ export const GardenStudioView: React.FC = () => {
       const px = snapVal(x);
       const pz = snapVal(z);
 
-      // Automatically elevate slightly if placed on a mound cell
+      // Automatically match terrain elevation if placed on a mound / mound slope
       const half = (blueprint.gridSize * blueprint.cellSize) / 2;
       const col = Math.max(
         0,
@@ -498,11 +696,21 @@ export const GardenStudioView: React.FC = () => {
         ),
       );
       const cell = blueprint.terrain[row]?.[col];
-      const autoY = cell === 'mound' ? 0.92 : 0;
+      const elev = sampleTerrainElevation(
+        blueprint.terrain,
+        blueprint.gridSize,
+        blueprint.cellSize,
+        px,
+        pz,
+      );
+      const isWaterSurfaceElement =
+        placeKind === 'lotus_pond' || cell === 'water';
+      const autoY =
+        !isWaterSurfaceElement && (cell === 'mound' || elev > 0.15)
+          ? Math.max(0, Number(elev.toFixed(2)))
+          : 0;
 
-      const newId = `el-${placeKind}-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 6)}`;
+      const newId = nextStudioId(`el-${placeKind}`);
 
       const newElement: GardenElement = {
         id: newId,
@@ -539,6 +747,7 @@ export const GardenStudioView: React.FC = () => {
       blueprint.terrain,
       placeRotationDeg,
       commitBlueprint,
+      setSelectedElementId,
     ],
   );
 
@@ -550,12 +759,44 @@ export const GardenStudioView: React.FC = () => {
       const nz = snapVal(z);
 
       commitBlueprint(
-        (curr) => ({
-          ...curr,
-          elements: curr.elements.map((el) =>
-            el.id === elementId ? { ...el, x: nx, z: nz } : el,
-          ),
-        }),
+        (curr) => {
+          const half = (curr.gridSize * curr.cellSize) / 2;
+          const col = Math.max(
+            0,
+            Math.min(
+              curr.gridSize - 1,
+              Math.floor((nx + half) / curr.cellSize),
+            ),
+          );
+          const row = Math.max(
+            0,
+            Math.min(
+              curr.gridSize - 1,
+              Math.floor((nz + half) / curr.cellSize),
+            ),
+          );
+          const cell = curr.terrain[row]?.[col];
+          const elev = sampleTerrainElevation(
+            curr.terrain,
+            curr.gridSize,
+            curr.cellSize,
+            nx,
+            nz,
+          );
+          return {
+            ...curr,
+            elements: curr.elements.map((el) => {
+              if (el.id !== elementId) return el;
+              const isWaterSurfaceElement =
+                el.kind === 'lotus_pond' || cell === 'water';
+              const nextY =
+                !isWaterSurfaceElement && (cell === 'mound' || elev > 0.15)
+                  ? Math.max(0, Number(elev.toFixed(2)))
+                  : 0;
+              return { ...el, x: nx, z: nz, yOffset: nextY };
+            }),
+          };
+        },
         `move-${elementId}`,
       );
     },
@@ -570,7 +811,7 @@ export const GardenStudioView: React.FC = () => {
       }));
       setSelectedElementId((prev) => (prev === elementId ? null : prev));
     },
-    [commitBlueprint],
+    [commitBlueprint, setSelectedElementId],
   );
 
   const handlePaintTerrain = useCallback(
@@ -622,9 +863,7 @@ export const GardenStudioView: React.FC = () => {
       const target = blueprint.elements.find((el) => el.id === id);
       if (!target) return;
       const maxC = (blueprint.gridSize * blueprint.cellSize) / 2 - 1;
-      const dupId = `el-${target.kind}-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 5)}`;
+      const dupId = nextStudioId(`el-${target.kind}`);
       const copy: GardenElement = {
         ...target,
         id: dupId,
@@ -666,6 +905,8 @@ export const GardenStudioView: React.FC = () => {
       if (e.key === 'Escape') {
         if (templateModalOpen) {
           setTemplateModalOpen(false);
+        } else if (mobileDrawer !== 'none') {
+          setMobileDrawer('none');
         } else {
           setSelectedElementId(null);
         }
@@ -717,12 +958,16 @@ export const GardenStudioView: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     templateModalOpen,
+    mobileDrawer,
     studioMode,
     selectedElementId,
     handleUndo,
     handleRedo,
     handleRotateAction,
     handleEraseElement,
+    setSelectedElementId,
+    setShowGrid,
+    setStudioTool,
   ]);
 
   // Template / Base Garden / Save / Export / Import handlers
@@ -748,7 +993,7 @@ export const GardenStudioView: React.FC = () => {
     (garden: GardenRecord) => {
       const bp = enrichBlueprintSpatialAnalysis({
         ...generateBlueprintForGarden(garden),
-        id: `diy-${garden.id}-${Date.now()}`,
+        id: nextStudioId(`diy-${garden.id}`),
         name: `${garden.name} · 改建稿`,
       });
       setHistory({ past: [], present: bp, future: [] });
@@ -782,7 +1027,7 @@ export const GardenStudioView: React.FC = () => {
 
   const handleSaveCurrentGarden = useCallback(() => {
     const nowIso = new Date().toISOString();
-    const id = savedEntryId ?? `custom-garden-${Date.now()}`;
+    const id = savedEntryId ?? nextStudioId('custom-garden');
     const existing = customGardens.find((g) => g.id === id);
     const entry: SavedCustomGarden = {
       id,
@@ -797,8 +1042,11 @@ export const GardenStudioView: React.FC = () => {
       blueprint: cloneBlueprint(blueprint),
     };
 
-    saveStoredGarden(entry);
-    saveGardenToStore(entry);
+    const res = saveGardenToStore(entry);
+    if (!res.ok) {
+      showToast(res.error ?? '保存失败：本地存储空间不足', 'error');
+      return;
+    }
     setSavedEntryId(id);
     showToast(`已保存「${entry.name}」至我的造园作品集`, 'success');
   }, [
@@ -809,19 +1057,23 @@ export const GardenStudioView: React.FC = () => {
     baseGardenName,
     metrics.overallScore,
     saveGardenToStore,
+    setSavedEntryId,
     showToast,
   ]);
 
   const handleDeleteSavedGarden = useCallback(
     (id: string) => {
-      deleteStoredGarden(id);
-      deleteGardenFromStore(id);
+      const res = deleteGardenFromStore(id);
+      if (!res.ok) {
+        showToast(res.error ?? '删除失败，请重试', 'error');
+        return;
+      }
       if (savedEntryId === id) {
         setSavedEntryId(null);
       }
       showToast('已从作品集中删除该园林', 'info');
     },
-    [deleteGardenFromStore, savedEntryId, showToast],
+    [deleteGardenFromStore, savedEntryId, setSavedEntryId, showToast],
   );
 
   const handleExportJson = useCallback(() => {
@@ -956,7 +1208,7 @@ export const GardenStudioView: React.FC = () => {
       />
 
       {/* TOP STUDIO COMMAND RIBBON */}
-      <div className="z-20 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[#2E3A42]/16 bg-[#F6F2E9] px-3.5 text-[#181F26] shadow-xs">
+      <div className="z-20 flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#2E3A42]/16 bg-[#F6F2E9] px-3 py-1.5 text-[#181F26] shadow-xs lg:h-13 lg:flex-nowrap lg:gap-3 lg:px-3.5 lg:py-0">
         {/* Left: Editable Garden Title, Origin Badge & Template Switcher */}
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -1049,7 +1301,7 @@ export const GardenStudioView: React.FC = () => {
         </div>
 
         {/* Right: Undo/Redo, Live Score, Save, Export/Import, Reset */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Undo / Redo */}
           <div className="flex items-center rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-0.5">
             <button
@@ -1083,24 +1335,30 @@ export const GardenStudioView: React.FC = () => {
             <span>园冶 {metrics.overallScore}分</span>
           </button>
 
-          {/* Reset & Clear */}
+          {/* Reset & Clear (always reachable across viewports) */}
           <button
             type="button"
             onClick={handleResetToBase}
+            aria-label={
+              baseGardenName
+                ? `还原至「${baseGardenName}」原始状态`
+                : '重置为初始地形'
+            }
             title={
               baseGardenName
                 ? `还原至「${baseGardenName}」原始状态`
                 : '重置为初始地形'
             }
-            className="hidden rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#A9382C]/40 hover:text-[#A9382C] md:inline-flex"
+            className="inline-flex rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#A9382C]/40 hover:text-[#A9382C]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={handleClearElements}
+            aria-label="清空所有已置构件"
             title="清空所有已置构件（保留地形，支持 ⌘Z 撤销）"
-            className="hidden rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#A9382C]/40 hover:text-[#A9382C] md:inline-flex"
+            className="inline-flex rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#A9382C]/40 hover:text-[#A9382C]"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -1109,16 +1367,18 @@ export const GardenStudioView: React.FC = () => {
           <button
             type="button"
             onClick={() => importFileRef.current?.click()}
+            aria-label="导入蓝图 JSON"
             title="导入 .json 蓝图文件"
-            className="hidden rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240] sm:inline-flex"
+            className="inline-flex rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240]"
           >
             <Upload className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={handleExportJson}
+            aria-label="导出蓝图 JSON"
             title="导出 .json 蓝图文件"
-            className="hidden rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240] sm:inline-flex"
+            className="inline-flex rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240]"
           >
             <Download className="h-3.5 w-3.5" />
           </button>
@@ -1139,47 +1399,72 @@ export const GardenStudioView: React.FC = () => {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* LEFT DOCK: Build Mode -> ElementPalette | Dissect Mode -> 6-Layer & Single-Building Dissection Controls */}
         {studioMode === 'build' && (
-          <ElementPalette
-            activeTool={studioTool}
-            onChangeTool={setStudioTool}
-            terrainBrush={terrainBrush}
-            onChangeTerrainBrush={setTerrainBrush}
-            brushRadius={brushRadius}
-            onChangeBrushRadius={setBrushRadius}
-            placeKind={placeKind}
-            onSelectPlaceKind={setPlaceKind}
-            placeRotationDeg={placeRotationDeg}
-            onRotatePlace={handleRotateAction}
-            onResetPlaceRotation={() => setPlaceRotationDeg(0)}
-            gridSnap={gridSnap}
-            onToggleGridSnap={() => setGridSnap((v) => !v)}
-            showGrid={showGrid}
-            onToggleShowGrid={() => setShowGrid((v) => !v)}
-          />
+          <div
+            className={`${
+              mobileDrawer === 'left'
+                ? 'absolute inset-y-0 left-0 z-30 flex shadow-2xl'
+                : 'hidden'
+            } lg:static lg:z-auto lg:flex lg:shadow-none`}
+          >
+            <ElementPalette
+              activeTool={studioTool}
+              onChangeTool={setStudioTool}
+              terrainBrush={terrainBrush}
+              onChangeTerrainBrush={setTerrainBrush}
+              brushRadius={brushRadius}
+              onChangeBrushRadius={setBrushRadius}
+              placeKind={placeKind}
+              onSelectPlaceKind={setPlaceKind}
+              placeRotationDeg={placeRotationDeg}
+              onRotatePlace={handleRotateAction}
+              onResetPlaceRotation={() => setPlaceRotationDeg(0)}
+              gridSnap={gridSnap}
+              onToggleGridSnap={() => setGridSnap((v) => !v)}
+              showGrid={showGrid}
+              onToggleShowGrid={() => setShowGrid((v) => !v)}
+              onClose={() => setMobileDrawer('none')}
+            />
+          </div>
         )}
 
         {studioMode === 'dissect' && (
-          <aside className="museum-scroll flex h-full w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#2E3A42]/14 bg-[#FBF9F4]/96 p-3.5 text-[#181F26] backdrop-blur-md">
+          <aside
+            className={`museum-scroll h-full w-72 max-w-[85vw] shrink-0 flex-col gap-4 overflow-y-auto border-r border-[#2E3A42]/14 bg-[#FBF9F4]/96 p-3.5 text-[#181F26] backdrop-blur-md ${
+              mobileDrawer === 'left'
+                ? 'absolute inset-y-0 left-0 z-30 flex shadow-2xl'
+                : 'hidden'
+            } lg:static lg:z-auto lg:flex lg:shadow-none`}
+          >
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <span className="font-serif-sc text-sm font-bold text-[#181F26]">
                   自造园林 · 拆解检验
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStudioDeconstruct({
-                      ...DEFAULT_DECONSTRUCT_STATE,
-                      enabled: true,
-                      layerExplosion: 0,
-                      showSightlines: true,
-                      showTourPath: true,
-                    })
-                  }
-                  className="text-[10px] text-[#A9382C] hover:underline"
-                >
-                  合拢复位
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudioDeconstruct({
+                        ...DEFAULT_DECONSTRUCT_STATE,
+                        enabled: true,
+                        layerExplosion: 0,
+                        showSightlines: true,
+                        showTourPath: true,
+                      })
+                    }
+                    className="text-[10px] text-[#A9382C] hover:underline"
+                  >
+                    合拢复位
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawer('none')}
+                    className="rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+                    aria-label="关闭拆解图层面板"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <p className="text-[11px] leading-4 text-[#6E787B]">
                 纵向拉开六个营造图层，并可点选任意建筑拆解其屋顶、梁架、漏窗与台基构造。
@@ -1634,6 +1919,41 @@ export const GardenStudioView: React.FC = () => {
             </>
           )}
 
+          {/* MOBILE / TABLET (<1024px) COLLAPSIBLE DRAWER TOGGLES */}
+          {studioMode !== 'walk' && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex items-center justify-between lg:hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileDrawer((d) => (d === 'left' ? 'none' : 'left'))
+                }
+                className="hud-ink-panel pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg"
+              >
+                {studioMode === 'dissect' ? (
+                  <>
+                    <Layers className="h-3.5 w-3.5 text-[#E5B977]" />
+                    <span>拆解图层</span>
+                  </>
+                ) : (
+                  <>
+                    <Hammer className="h-3.5 w-3.5 text-[#E5B977]" />
+                    <span>构件库</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileDrawer((d) => (d === 'right' ? 'none' : 'right'))
+                }
+                className="hud-ink-panel pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium shadow-lg"
+              >
+                <Sliders className="h-3.5 w-3.5 text-[#E5B977]" />
+                <span>属性 / 评析</span>
+              </button>
+            </div>
+          )}
+
           {/* Toast Feedback Banner */}
           {toast && (
             <div
@@ -1652,32 +1972,41 @@ export const GardenStudioView: React.FC = () => {
 
         {/* RIGHT DOCK: PropertyInspector & Live 《园冶》 Metrics (shown in Build & Dissect modes) */}
         {studioMode !== 'walk' && (
-          <PropertyInspector
-            blueprint={blueprint}
-            selectedElement={selectedElement}
-            metrics={metrics}
-            activeTab={inspectorTab}
-            onChangeTab={setInspectorTab}
-            onSelectElement={handleSelectElement}
-            onUpdateElement={handleUpdateElement}
-            onDuplicateElement={handleDuplicateElement}
-            onDeleteElement={handleEraseElement}
-            showSightlinesOverlay={
-              studioMode === 'dissect'
-                ? studioDeconstruct.showSightlines
-                : showBuildSightlines
-            }
-            onToggleSightlinesOverlay={() => {
-              if (studioMode === 'dissect') {
-                setStudioDeconstruct((prev) => ({
-                  ...prev,
-                  showSightlines: !prev.showSightlines,
-                }));
-              } else {
-                setShowBuildSightlines((prev) => !prev);
+          <div
+            className={`${
+              mobileDrawer === 'right'
+                ? 'absolute inset-y-0 right-0 z-30 flex shadow-2xl'
+                : 'hidden'
+            } lg:static lg:z-auto lg:flex lg:shadow-none`}
+          >
+            <PropertyInspector
+              blueprint={blueprint}
+              selectedElement={selectedElement}
+              metrics={metrics}
+              activeTab={inspectorTab}
+              onChangeTab={setInspectorTab}
+              onSelectElement={handleSelectElement}
+              onUpdateElement={handleUpdateElement}
+              onDuplicateElement={handleDuplicateElement}
+              onDeleteElement={handleEraseElement}
+              showSightlinesOverlay={
+                studioMode === 'dissect'
+                  ? studioDeconstruct.showSightlines
+                  : showBuildSightlines
               }
-            }}
-          />
+              onToggleSightlinesOverlay={() => {
+                if (studioMode === 'dissect') {
+                  setStudioDeconstruct((prev) => ({
+                    ...prev,
+                    showSightlines: !prev.showSightlines,
+                  }));
+                } else {
+                  setShowBuildSightlines((prev) => !prev);
+                }
+              }}
+              onClose={() => setMobileDrawer('none')}
+            />
+          </div>
         )}
       </div>
 
