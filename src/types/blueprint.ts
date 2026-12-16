@@ -100,6 +100,9 @@ export interface GardenElement {
   timberFinish?: TimberFinish;
   latticePattern?: LatticePattern;
   plaqueText?: string;
+  coupletUpper?: string;
+  coupletLower?: string;
+  hasDougong?: boolean;
   rockeryType?: RockeryType;
   architecturalNote?: string;
   structuralSpec?: ElementStructuralSpec;

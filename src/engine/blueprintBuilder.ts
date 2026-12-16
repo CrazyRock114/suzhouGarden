@@ -9,7 +9,7 @@ import type {
   TerrainCellType,
   TimberFinish,
 } from '../types/blueprint';
-import type { GardenRecord, RockeryType, ScenicViewpoint } from '../types/garden';
+import type { GardenCouplet, GardenRecord, RockeryType, ScenicViewpoint } from '../types/garden';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
 
 // ============================================================================
@@ -334,6 +334,9 @@ export interface AddElementOptions {
   name?: string;
   label?: string;
   plaqueText?: string;
+  coupletUpper?: string;
+  coupletLower?: string;
+  hasDougong?: boolean;
   rotation?: number;
   scale?: number;
   yOffset?: number;
@@ -484,6 +487,9 @@ export class BlueprintBuilder {
       timberFinish: opts.timberFinish ?? cat.defaultTimberFinish,
       latticePattern: opts.latticePattern ?? cat.defaultLatticePattern,
       plaqueText: opts.plaqueText,
+      ...(opts.coupletUpper !== undefined ? { coupletUpper: opts.coupletUpper } : {}),
+      ...(opts.coupletLower !== undefined ? { coupletLower: opts.coupletLower } : {}),
+      ...(opts.hasDougong !== undefined ? { hasDougong: opts.hasDougong } : {}),
       rockeryType: opts.rockeryType ?? cat.defaultRockeryType,
       architecturalNote: opts.architecturalNote ?? cat.summary,
       structuralSpec: cat.structuralSpec,
@@ -1110,4 +1116,106 @@ export class BlueprintBuilder {
       updatedAt: new Date().toISOString(),
     };
   }
+}
+
+// ============================================================================
+// Automatic Dossier Couplets (楹联) Attachment Helper
+// ============================================================================
+
+const COUPLET_HALL_KINDS = new Set<ElementKind>([
+  'hall_main',
+  'hall_mandarin',
+  'study',
+  'waterside_lounge',
+]);
+
+function stripCoupletPunct(s: string): string {
+  return s.replace(/[\s，,；;。！？!?、·「」『』《》""'']/g, '');
+}
+
+function parseConciseCoupletPair(entry: GardenCouplet | string): [string, string] | null {
+  if (typeof entry === 'string') {
+    const parts = entry
+      .split(/[；;，]/)
+      .map((p) => stripCoupletPunct(p))
+      .filter(Boolean);
+    if (parts.length === 2 && parts[0].length === parts[1].length && parts[0].length >= 4 && parts[0].length <= 11) {
+      return [parts[0], parts[1]];
+    }
+    return null;
+  }
+
+  const rawUpper = (entry.upper ?? '').trim();
+  const rawLower = (entry.lower ?? '').trim();
+
+  if (rawUpper && !rawLower) {
+    const parts = rawUpper
+      .split(/[；;，]/)
+      .map((p) => stripCoupletPunct(p))
+      .filter(Boolean);
+    if (parts.length === 2 && parts[0].length === parts[1].length && parts[0].length >= 4 && parts[0].length <= 11) {
+      return [parts[0], parts[1]];
+    }
+    return null;
+  }
+
+  const cleanU = stripCoupletPunct(rawUpper);
+  const cleanL = stripCoupletPunct(rawLower);
+  if (
+    cleanU.length >= 4 &&
+    cleanU.length <= 11 &&
+    cleanU.length === cleanL.length
+  ) {
+    return [cleanU, cleanL];
+  }
+
+  // Extract balanced 5-11 char clauses when dossier couplets contain comma-separated multi-clauses
+  const uClauses = rawUpper.split(/[，,；;？?！!。]+/).map((p) => stripCoupletPunct(p)).filter(Boolean);
+  const lClauses = rawLower.split(/[，,；;？?！!。]+/).map((p) => stripCoupletPunct(p)).filter(Boolean);
+  if (uClauses.length === lClauses.length && uClauses.length > 1) {
+    for (let i = uClauses.length - 1; i >= 0; i--) {
+      const uc = uClauses[i];
+      const lc = lClauses[i];
+      if (uc.length >= 5 && uc.length <= 11 && uc.length === lc.length) {
+        return [uc, lc];
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Automatically wires `garden.dossier.literature.couplets[0]` (or the first balanced 4–11 char pair)
+ * onto the blueprint's first major hall if it does not already carry explicit couplets.
+ * Contemporary geometric `subo_geometric` halls are intentionally excluded.
+ */
+export function attachDossierCouplets(
+  bp: GardenBlueprint,
+  garden: GardenRecord,
+): GardenBlueprint {
+  if (garden.id === 'suzhou-museum-garden') return bp;
+
+  const firstHall = bp.elements.find(
+    (el) => COUPLET_HALL_KINDS.has(el.kind) && el.visualVariant !== 'subo_geometric',
+  );
+  if (!firstHall || (firstHall.coupletUpper && firstHall.coupletLower)) {
+    return bp;
+  }
+
+  const couplets = garden.dossier?.literature?.couplets;
+  if (!Array.isArray(couplets) || couplets.length === 0) {
+    return bp;
+  }
+
+  for (const c of couplets) {
+    const pair = parseConciseCoupletPair(c as GardenCouplet | string);
+    if (pair) {
+      firstHall.coupletUpper = pair[0];
+      firstHall.coupletLower = pair[1];
+      break;
+    }
+  }
+
+  return bp;
 }

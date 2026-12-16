@@ -5,6 +5,7 @@ export interface PbrTextureSet {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
+  aoMap?: THREE.CanvasTexture;
 }
 
 export type BarkVariant = 'pine' | 'dark' | 'magnolia' | 'bamboo';
@@ -34,7 +35,7 @@ function finalizeTexture(
     tex.repeat.set(opts.repeatX ?? 1, opts.repeatY ?? 1);
   }
   tex.colorSpace = opts?.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -119,25 +120,36 @@ function buildNormalAndRoughnessMaps(
   strength: number,
   repeatX: number,
   repeatY: number,
-): { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  ao?: Float32Array,
+): {
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  aoMap?: THREE.CanvasTexture;
+} {
   const normalKey = `${keyPrefix}_normal`;
   const roughKey = `${keyPrefix}_roughness`;
+  const aoKey = `${keyPrefix}_ao`;
   const existingN = staticTextureCache.get(normalKey);
   const existingR = staticTextureCache.get(roughKey);
-  if (existingN && existingR) {
-    return { normalMap: existingN, roughnessMap: existingR };
+  const existingA = ao ? staticTextureCache.get(aoKey) : undefined;
+  if (existingN && existingR && (!ao || existingA)) {
+    return { normalMap: existingN, roughnessMap: existingR, aoMap: existingA };
   }
 
   const nCanvas = createCanvas(w, h);
   const nCtx = nCanvas.getContext('2d');
   const rCanvas = createCanvas(w, h);
   const rCtx = rCanvas.getContext('2d');
+  const aCanvas = ao ? createCanvas(w, h) : null;
+  const aCtx = aCanvas ? aCanvas.getContext('2d') : null;
 
   if (nCtx && rCtx) {
     const nImg = nCtx.createImageData(w, h);
     const rImg = rCtx.createImageData(w, h);
+    const aImg = aCtx ? aCtx.createImageData(w, h) : null;
     const nData = nImg.data;
     const rData = rImg.data;
+    const aData = aImg?.data;
 
     const sampleH = (x: number, y: number) => {
       const wx = ((x % w) + w) % w;
@@ -177,26 +189,44 @@ function buildNormalAndRoughnessMaps(
         rData[p + 1] = rv;
         rData[p + 2] = rv;
         rData[p + 3] = 255;
+
+        if (aData && ao) {
+          const av = Math.max(0, Math.min(255, Math.round(ao[idx] * 255)));
+          aData[p] = av;
+          aData[p + 1] = av;
+          aData[p + 2] = av;
+          aData[p + 3] = 255;
+        }
       }
     }
 
     nCtx.putImageData(nImg, 0, 0);
     rCtx.putImageData(rImg, 0, 0);
+    if (aCtx && aImg) {
+      aCtx.putImageData(aImg, 0, 0);
+    }
   }
 
   const normalMap = finalizeTexture(nCanvas, { repeatX, repeatY, srgb: false });
   const roughnessMap = finalizeTexture(rCanvas, { repeatX, repeatY, srgb: false });
   staticTextureCache.set(normalKey, normalMap);
   staticTextureCache.set(roughKey, roughnessMap);
-  return { normalMap, roughnessMap };
+
+  let aoMap: THREE.CanvasTexture | undefined;
+  if (aCanvas) {
+    aoMap = finalizeTexture(aCanvas, { repeatX, repeatY, srgb: false });
+    aoMap.channel = 0;
+    staticTextureCache.set(aoKey, aoMap);
+  }
+  return { normalMap, roughnessMap, aoMap };
 }
 
 // ============================================================================
-// 1. Suzhou Clay Roof Tiles (黛瓦) — Diffuse + Normal + Roughness
+// 1. Suzhou Clay Roof Tiles (黛瓦) — Diffuse + Normal + Roughness + AO (v3)
 // ============================================================================
 
 export function getTileTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_tile_v2';
+  const key = 'pbr_suzhou_tile_v3';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -209,6 +239,7 @@ export function getTileTextureSet(): PbrTextureSet {
 
   const heights = new Float32Array(w * h);
   const rough = new Float32Array(w * h);
+  const ao = new Float32Array(w * h);
 
   const map = getOrMakeStaticTexture(
     `${key}_map`,
@@ -220,35 +251,53 @@ export function getTileTextureSet(): PbrTextureSet {
 
       for (let y = 0; y < h; y++) {
         const v = y / h;
+        const rowIdx = Math.floor(v * rows);
         const rowPhase = (v * rows) % 1;
-        // Overlapping tile lip step
-        const rowSlope = rowPhase * 0.72;
-        const seamShadow = rowPhase < 0.08 ? rowPhase / 0.08 : 1.0;
+        // Overlapping 俯瓦/仰瓦 lip step + crisp overlap crease
+        const rowSlope = rowPhase * 0.78;
+        const seamShadow = rowPhase < 0.11 ? rowPhase / 0.11 : 1.0;
 
         for (let x = 0; x < w; x++) {
           const u = x / w;
           const idx = y * w + x;
+          const colIdx = Math.floor(u * cols);
           const colPhase = (u * cols) % 1;
-          // Alternating convex ridge (俯瓦) & concave valley (仰瓦)
-          const cyl = 0.5 + 0.5 * Math.cos(colPhase * Math.PI * 2);
-          const grit = fbmPeriodic(u, v, 16, 3, 11.4);
-          const mossMask = Math.max(0, fbmPeriodic(u, v, 8, 3, 3.7) - 0.63) * 2.7;
 
-          const hVal = cyl * 0.68 + rowSlope * 0.24 + grit * 0.08;
+          // Kiln-fired (窑变) per-tile luminance & subtle warm-ochre firing variance
+          const tileHash = hash2(colIdx, rowIdx, 73.1);
+          const tileWarm = hash2(colIdx, rowIdx, 19.7);
+          const kilnLumOffset = (tileHash - 0.5) * 18;
+          const ochreFleck = tileWarm > 0.74 ? (tileWarm - 0.74) * 3.2 : 0;
+
+          // Alternating convex ridge (俯瓦) & concave valley (仰瓦) with sharper rib edge
+          const cylRaw = 0.5 + 0.5 * Math.cos(colPhase * Math.PI * 2);
+          const cyl = Math.pow(cylRaw, 0.85);
+          const edgeCrease = Math.min(1, Math.abs(colPhase - 0.5) * 7.5);
+          const grit = fbmPeriodic(u, v, 20, 3, 11.4);
+          const mossMask = Math.max(0, fbmPeriodic(u, v, 9, 3, 3.7) - 0.61) * 2.8;
+
+          const hVal = cyl * 0.66 + rowSlope * 0.24 + grit * 0.1;
           heights[idx] = hVal;
-          rough[idx] = Math.min(0.95, 0.66 + (1 - cyl) * 0.22 + (1 - seamShadow) * 0.1 + grit * 0.08);
 
-          // Charcoal-slate base with subtle mineral & moss patina
-          const baseLum = (36 + cyl * 34 + (grit - 0.5) * 14) * (0.68 + 0.32 * seamShadow);
-          let rCol = baseLum * 0.9;
-          let gCol = baseLum * 0.98;
-          let bCol = baseLum * 1.08;
+          const seamAO = (0.45 + 0.55 * seamShadow) * (0.76 + 0.24 * edgeCrease);
+          ao[idx] = Math.max(0.28, Math.min(1, seamAO * (0.72 + 0.28 * cyl)));
+          rough[idx] = Math.min(
+            0.97,
+            0.58 + (1 - cyl) * 0.26 + (1 - seamShadow) * 0.14 + grit * 0.08,
+          );
 
-          if (mossMask > 0.01 && (1 - cyl) > 0.35) {
-            const m = Math.min(0.42, mossMask * (1 - cyl));
-            rCol = rCol * (1 - m) + 64 * m;
-            gCol = gCol * (1 - m) + 84 * m;
-            bCol = bCol * (1 - m) + 56 * m;
+          // Charcoal-blue-grey kiln clay base with subtle kiln-ochre & moss patina
+          const baseLum =
+            (34 + cyl * 38 + kilnLumOffset + (grit - 0.5) * 16) * (0.58 + 0.42 * seamShadow);
+          let rCol = baseLum * (0.89 + ochreFleck * 0.28);
+          let gCol = baseLum * (0.97 + ochreFleck * 0.12);
+          let bCol = baseLum * (1.1 - ochreFleck * 0.16);
+
+          if (mossMask > 0.01 && (1 - cyl > 0.3 || seamShadow < 0.7)) {
+            const m = Math.min(0.48, mossMask * Math.max(1 - cyl, 1 - seamShadow));
+            rCol = rCol * (1 - m) + 60 * m;
+            gCol = gCol * (1 - m) + 86 * m;
+            bCol = bCol * (1 - m) + 52 * m;
           }
 
           const p = idx * 4;
@@ -263,28 +312,28 @@ export function getTileTextureSet(): PbrTextureSet {
     { repeatX, repeatY, srgb: true },
   );
 
-  // Ensure heights/rough are populated even if map was already cached (not possible here since set is cached together)
-  const { normalMap, roughnessMap } = buildNormalAndRoughnessMaps(
+  const { normalMap, roughnessMap, aoMap } = buildNormalAndRoughnessMaps(
     key,
     heights,
     rough,
     w,
     h,
-    3.2,
+    3.8,
     repeatX,
     repeatY,
+    ao,
   );
-  const set = { map, normalMap, roughnessMap };
+  const set = { map, normalMap, roughnessMap, aoMap };
   staticSetCache.set(key, set);
   return set;
 }
 
 // ============================================================================
-// 2. White Lime Plaster (粉墙) — Diffuse + Normal + Roughness
+// 2. White Lime Plaster (粉墙) — Diffuse + Normal + Roughness + AO (v3)
 // ============================================================================
 
 export function getPlasterTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_plaster_v2';
+  const key = 'pbr_suzhou_plaster_v3';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -292,6 +341,7 @@ export function getPlasterTextureSet(): PbrTextureSet {
   const h = 512;
   const heights = new Float32Array(w * h);
   const rough = new Float32Array(w * h);
+  const ao = new Float32Array(w * h);
 
   const map = getOrMakeStaticTexture(
     `${key}_map`,
@@ -303,33 +353,44 @@ export function getPlasterTextureSet(): PbrTextureSet {
 
       for (let y = 0; y < h; y++) {
         const v = y / h;
-        // Subtle dampness at base & under-eave top shadow
-        const edgeWeather =
-          Math.pow(Math.max(0, 1 - v * 5.2), 2) * 0.08 +
-          Math.pow(Math.max(0, (v - 0.84) / 0.16), 2) * 0.11;
+        // Under-eave top shadow (v near 0) + subtle rising capillary dampness at base (v near 1)
+        const topEave = Math.pow(Math.max(0, 1 - v * 6.5), 2) * 0.08;
+        const baseCapillary = Math.pow(Math.max(0, (v - 0.72) / 0.28), 1.75) * 0.14;
 
         for (let x = 0; x < w; x++) {
           const u = x / w;
           const idx = y * w + x;
           const cloud = fbmPeriodic(u, v, 6, 4, 21.7);
-          const trowel = fbmPeriodic(u * 1.5, v * 0.7, 14, 2, 7.1);
+          const trowel = fbmPeriodic(u * 1.6, v * 0.75, 16, 2, 7.1);
           const micro = periodicNoise(u, v, 64, 5.2);
-          const streak = fbmPeriodic(u, v * 0.25, 18, 2, 31.4);
+          // Vertical rainwater wash streaks
+          const streak = fbmPeriodic(u * 2.1, v * 0.18, 20, 2, 31.4);
+          // Hairline plaster crazing cracks in weathered patches
+          const crazePatch = fbmPeriodic(u, v, 5, 2, 61.8);
+          const crazeRidge = Math.abs(fbmPeriodic(u, v, 10, 3, 47.3) - 0.5) * 46;
+          const craze = crazePatch > 0.45 ? Math.exp(-crazeRidge * crazeRidge) * 0.65 : 0;
 
-          const hVal = cloud * 0.45 + trowel * 0.35 + micro * 0.2;
+          const edgeWeather = topEave + baseCapillary * (0.75 + 0.5 * cloud);
+          const hVal = cloud * 0.42 + trowel * 0.34 + micro * 0.18 - craze * 0.22;
           heights[idx] = hVal;
-          rough[idx] = Math.min(0.97, 0.84 + micro * 0.08 + edgeWeather * 0.35);
+          rough[idx] = Math.min(0.98, 0.84 + micro * 0.08 + edgeWeather * 0.36 + craze * 0.08);
+          ao[idx] = Math.max(0.58, Math.min(1.0, 1.0 - craze * 0.32 - edgeWeather * 0.95));
 
-          // Warm rice-paper lime off-white (never plastic #ffffff)
-          const mottling = (cloud - 0.5) * 14 + (trowel - 0.5) * 8 - edgeWeather * 95 - Math.max(0, streak - 0.65) * 18;
-          const rCol = 241 + mottling;
-          const gCol = 236 + mottling * 0.98;
-          const bCol = 224 + mottling * 1.04;
+          // Mottled Jiangnan lime-plaster off-white + vertical wash + crazing
+          const mottling =
+            (cloud - 0.5) * 16 +
+            (trowel - 0.5) * 9 -
+            edgeWeather * 102 -
+            Math.max(0, streak - 0.62) * 22 -
+            craze * 24;
+          const rCol = 240 + mottling;
+          const gCol = 235 + mottling * 0.97;
+          const bCol = 223 + mottling * 1.05;
 
           const p = idx * 4;
-          data[p] = Math.max(150, Math.min(250, Math.round(rCol)));
-          data[p + 1] = Math.max(145, Math.min(246, Math.round(gCol)));
-          data[p + 2] = Math.max(136, Math.min(238, Math.round(bCol)));
+          data[p] = Math.max(140, Math.min(249, Math.round(rCol)));
+          data[p + 1] = Math.max(136, Math.min(245, Math.round(gCol)));
+          data[p + 2] = Math.max(128, Math.min(237, Math.round(bCol)));
           data[p + 3] = 255;
         }
       }
@@ -338,8 +399,18 @@ export function getPlasterTextureSet(): PbrTextureSet {
     { repeatX: 1, repeatY: 1, srgb: true },
   );
 
-  const { normalMap, roughnessMap } = buildNormalAndRoughnessMaps(key, heights, rough, w, h, 1.35, 1, 1);
-  const set = { map, normalMap, roughnessMap };
+  const { normalMap, roughnessMap, aoMap } = buildNormalAndRoughnessMaps(
+    key,
+    heights,
+    rough,
+    w,
+    h,
+    1.75,
+    1,
+    1,
+    ao,
+  );
+  const set = { map, normalMap, roughnessMap, aoMap };
   staticSetCache.set(key, set);
   return set;
 }
@@ -484,11 +555,11 @@ export function getQingStoneTextureSet(): PbrTextureSet {
 }
 
 // ============================================================================
-// 5. Weathered Taihu Karst Limestone (太湖石) — Diffuse + Normal + Roughness
+// 5. Weathered Taihu Karst Limestone (太湖石) — Diffuse + Normal + Roughness + AO (v3)
 // ============================================================================
 
 export function getTaihuStoneTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_taihu_v2';
+  const key = 'pbr_suzhou_taihu_v3';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -498,6 +569,7 @@ export function getTaihuStoneTextureSet(): PbrTextureSet {
   const repeatY = 2;
   const heights = new Float32Array(w * h);
   const rough = new Float32Array(w * h);
+  const ao = new Float32Array(w * h);
 
   const map = getOrMakeStaticTexture(
     `${key}_map`,
@@ -513,21 +585,40 @@ export function getTaihuStoneTextureSet(): PbrTextureSet {
           const u = x / w;
           const idx = y * w + x;
 
-          // Karst pitted dissolution pockets + eroded wrinkle ridges (皱)
+          // Multi-scale karst water-eroded pitting (涡洞) + eroded wrinkle ridges (皱)
           const macro = fbmPeriodic(u, v, 5, 4, 3.1);
-          const pitField = fbmPeriodic(u + macro * 0.12, v - macro * 0.12, 10, 3, 17.5);
-          const pit = Math.pow(Math.max(0, 1 - Math.abs(pitField - 0.5) * 4.2), 1.4);
-          const grain = periodicNoise(u, v, 40, 29.4);
+          const pitField = fbmPeriodic(u + macro * 0.14, v - macro * 0.14, 10, 3, 17.5);
+          const pitMacro = Math.pow(Math.max(0, 1 - Math.abs(pitField - 0.5) * 4.5), 1.5);
+          const pitMicroField = fbmPeriodic(u - macro * 0.08, v + macro * 0.08, 24, 2, 41.9);
+          const pitMicro = Math.pow(Math.max(0, 1 - Math.abs(pitMicroField - 0.5) * 4.8), 1.6);
+          const pit = Math.min(1, pitMacro * 0.72 + pitMicro * 0.42);
+          const grain = periodicNoise(u, v, 48, 29.4);
+          const lichen = fbmPeriodic(u, v, 14, 3, 71.2);
 
-          const hVal = Math.max(0, macro * 0.65 + (1 - pit) * 0.25 + grain * 0.1);
+          const hVal = Math.max(0, macro * 0.58 + (1 - pit) * 0.3 + grain * 0.12);
           heights[idx] = hVal;
-          rough[idx] = Math.min(0.96, 0.76 + pit * 0.16 + grain * 0.08);
+          ao[idx] = Math.max(0.24, Math.min(1.0, 0.96 - pit * 0.58 - (1 - macro) * 0.18));
+          rough[idx] = Math.min(0.98, 0.7 + pit * 0.22 + grain * 0.08);
 
-          const lum = 134 + (macro - 0.5) * 44 - pit * 36 + (grain - 0.5) * 16;
+          const lum =
+            (136 + (macro - 0.5) * 44 - pit * 46 + (grain - 0.5) * 18) *
+            (0.68 + 0.32 * ao[idx]);
+          let rCol = lum * 0.96;
+          let gCol = lum * 1.0;
+          let bCol = lum * 1.02;
+
+          // Mineral lichen flecks on exposed karst shoulders
+          if (lichen > 0.67 && pit < 0.35) {
+            const lf = Math.min(0.45, (lichen - 0.67) * 1.6);
+            rCol = rCol * (1 - lf) + 148 * lf;
+            gCol = gCol * (1 - lf) + 156 * lf;
+            bCol = bCol * (1 - lf) + 124 * lf;
+          }
+
           const p = idx * 4;
-          data[p] = Math.max(65, Math.min(215, Math.round(lum * 0.96)));
-          data[p + 1] = Math.max(68, Math.min(218, Math.round(lum * 1.0)));
-          data[p + 2] = Math.max(70, Math.min(220, Math.round(lum * 1.02)));
+          data[p] = Math.max(48, Math.min(218, Math.round(rCol)));
+          data[p + 1] = Math.max(50, Math.min(220, Math.round(gCol)));
+          data[p + 2] = Math.max(52, Math.min(222, Math.round(bCol)));
           data[p + 3] = 255;
         }
       }
@@ -536,8 +627,18 @@ export function getTaihuStoneTextureSet(): PbrTextureSet {
     { repeatX, repeatY, srgb: true },
   );
 
-  const { normalMap, roughnessMap } = buildNormalAndRoughnessMaps(key, heights, rough, w, h, 3.8, repeatX, repeatY);
-  const set = { map, normalMap, roughnessMap };
+  const { normalMap, roughnessMap, aoMap } = buildNormalAndRoughnessMaps(
+    key,
+    heights,
+    rough,
+    w,
+    h,
+    4.4,
+    repeatX,
+    repeatY,
+    ao,
+  );
+  const set = { map, normalMap, roughnessMap, aoMap };
   staticSetCache.set(key, set);
   return set;
 }
@@ -1225,4 +1326,159 @@ export function releasePlaqueTexture(key: string): void {
 
 export function getPlaqueTexture(text: string): THREE.CanvasTexture {
   return acquirePlaqueTexture(text).texture;
+}
+
+// ============================================================================
+// 11. Dynamic Refcounted LRU Vertical Couplet Texture Cache (楹联, max 64)
+// ============================================================================
+
+const COUPLET_LRU_MAX = 64;
+const coupletLru = new Map<string, PlaqueCacheEntry>();
+const evictedCouplets = new Map<string, PlaqueCacheEntry>();
+
+function renderCoupletTexture(
+  clean: string,
+  side: 'upper' | 'lower',
+): THREE.CanvasTexture {
+  const w = 128;
+  const h = 512;
+  const canvas = createCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Dark lacquered cedar / nanmu wood board base
+    const bg = ctx.createLinearGradient(0, 0, w, 0);
+    bg.addColorStop(0, '#180f0a');
+    bg.addColorStop(0.25, '#2b1b12');
+    bg.addColorStop(0.5, '#352217');
+    bg.addColorStop(0.75, '#291910');
+    bg.addColorStop(1, '#160d08');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle vertical cedar wood grain streaks
+    ctx.strokeStyle = 'rgba(255, 214, 162, 0.045)';
+    ctx.lineWidth = 1.5;
+    for (let x = 10; x < w - 10; x += 7) {
+      ctx.beginPath();
+      ctx.moveTo(x, 8);
+      ctx.quadraticCurveTo(x + ((x % 2 === 0 ? 1 : -1) * 3), h * 0.5, x, h - 8);
+      ctx.stroke();
+    }
+
+    // Carved gold/ochre outer & inner border molding
+    ctx.strokeStyle = '#b98b44';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.strokeStyle = 'rgba(218, 178, 102, 0.52)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(13, 13, w - 26, h - 26);
+
+    // Corner brass/gold studs
+    const corners: [number, number][] = [
+      [14, 14],
+      [w - 14, 14],
+      [14, h - 14],
+      [w - 14, h - 14],
+    ];
+    ctx.fillStyle = '#c89b50';
+    for (const [cx, cy] of corners) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Top-to-bottom carved gold/ochre calligraphy characters
+    const chars = Array.from(clean);
+    const count = Math.max(1, chars.length);
+    const topPad = 36;
+    const botPad = 48;
+    const availH = h - topPad - botPad;
+    const stepY = availH / count;
+    const fontSize = Math.max(24, Math.min(54, Math.floor(stepY * 0.82)));
+
+    ctx.font = `700 ${fontSize}px "Noto Serif SC", "Songti SC", "STSong", "KaiTi", serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i < chars.length; i++) {
+      const cy = topPad + (i + 0.5) * stepY;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillText(chars[i], w / 2 + 1.8, cy + 2.2);
+      ctx.fillStyle = '#e8c982';
+      ctx.fillText(chars[i], w / 2, cy);
+    }
+
+    // Subtle vermilion artist seal on the lower scroll
+    if (side === 'lower') {
+      ctx.fillStyle = '#9e3328';
+      ctx.fillRect(w / 2 - 11, h - 38, 22, 18);
+      ctx.strokeStyle = '#f2e0be';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(w / 2 - 9.5, h - 36.5, 19, 15);
+      ctx.fillStyle = '#f2e0be';
+      ctx.font = '700 10px "Noto Serif SC", serif';
+      ctx.fillText('印', w / 2, h - 28.5);
+    }
+  }
+  return finalizeTexture(canvas, { srgb: true, clamp: true });
+}
+
+export function acquireCoupletTexture(
+  text: string,
+  side: 'upper' | 'lower',
+): { key: string; texture: THREE.CanvasTexture } {
+  const clean = text.replace(/\s+/g, '').slice(0, 12) || (side === 'upper' ? '清风明月' : '流水高山');
+  const key = `couplet_${side}_${clean}`;
+
+  const existing = coupletLru.get(key);
+  if (existing) {
+    coupletLru.delete(key);
+    existing.refCount += 1;
+    coupletLru.set(key, existing);
+    return { key, texture: existing.texture };
+  }
+
+  const evicted = evictedCouplets.get(key);
+  if (evicted) {
+    evictedCouplets.delete(key);
+    evicted.refCount += 1;
+    coupletLru.set(key, evicted);
+    evictCoupletOverflow();
+    return { key, texture: evicted.texture };
+  }
+
+  const texture = renderCoupletTexture(clean, side);
+  coupletLru.set(key, { texture, refCount: 1 });
+  evictCoupletOverflow();
+  return { key, texture };
+}
+
+function evictCoupletOverflow() {
+  while (coupletLru.size > COUPLET_LRU_MAX) {
+    const oldest = coupletLru.entries().next();
+    if (oldest.done) break;
+    const [oldKey, entry] = oldest.value;
+    coupletLru.delete(oldKey);
+    if (entry.refCount <= 0) {
+      entry.texture.dispose();
+    } else {
+      evictedCouplets.set(oldKey, entry);
+    }
+  }
+}
+
+export function releaseCoupletTexture(key: string): void {
+  const active = coupletLru.get(key);
+  if (active) {
+    active.refCount = Math.max(0, active.refCount - 1);
+    return;
+  }
+  const evicted = evictedCouplets.get(key);
+  if (evicted) {
+    evicted.refCount = Math.max(0, evicted.refCount - 1);
+    if (evicted.refCount <= 0) {
+      evicted.texture.dispose();
+      evictedCouplets.delete(key);
+    }
+  }
 }

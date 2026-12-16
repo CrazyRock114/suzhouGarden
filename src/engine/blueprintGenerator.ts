@@ -6,6 +6,7 @@ import type {
 } from '../types/blueprint';
 import type { GardenRecord } from '../types/garden';
 import {
+  attachDossierCouplets,
   BlueprintBuilder,
   DEFAULT_DECONSTRUCT_STATE,
   gridToWorld,
@@ -31,6 +32,7 @@ import {
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
 
 export {
+  attachDossierCouplets,
   BlueprintBuilder,
   DEFAULT_DECONSTRUCT_STATE,
   gridToWorld,
@@ -70,6 +72,8 @@ function buildZhuozhengyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', 0, 12.2, {
     name: '远香堂',
     plaqueText: '远香堂',
+    coupletUpper: '四壁荷花三面柳',
+    coupletLower: '半潭秋水一房山',
     rotation: 180,
     scale: 1.18,
     roofStyle: 'xieshan',
@@ -161,6 +165,8 @@ function buildZhuozhengyuan(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', 14.5, -13.5, {
     name: '芙蓉榭',
     plaqueText: '芙蓉榭',
+    coupletUpper: '爽借清风明借月',
+    coupletLower: '动观流水静观山',
     rotation: -25,
     scale: 1.05,
     architecturalNote: '一半架于东池水面之上，凭栏赏荷听雨之绝佳水榭。',
@@ -281,6 +287,8 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', -3.8, 10.8, {
     name: '涵碧山房',
     plaqueText: '涵碧山房',
+    coupletUpper: '竹色溪声澄怀观道',
+    coupletLower: '松风鹤影静坐参禅',
     rotation: 180,
     scale: 1.15,
     roofStyle: 'xieshan',
@@ -343,6 +351,8 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_mandarin', 12.2, 11.4, {
     name: '五峰仙馆',
     plaqueText: '五峰仙馆',
+    coupletUpper: '奇石尽含千古秀',
+    coupletLower: '桂花香动万山秋',
     rotation: 180,
     scale: 1.06,
     timberFinish: 'nanmu',
@@ -437,6 +447,8 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', 0.8, 10.5, {
     name: '小山丛桂轩',
     plaqueText: '小山丛桂',
+    coupletUpper: '清风明月本无价',
+    coupletLower: '近水遥山皆有情',
     rotation: 180,
     scale: 1.0,
     roofStyle: 'xieshan',
@@ -473,6 +485,8 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', -5.2, -7.8, {
     name: '竹外一枝轩',
     plaqueText: '竹外一枝',
+    coupletUpper: '竹外一枝斜映水',
+    coupletLower: '梅边三弄静临风',
     rotation: 18,
     scale: 0.9,
     roofStyle: 'juanpeng',
@@ -481,6 +495,8 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('study', -11.8, -11.8, {
     name: '殿春簃',
     plaqueText: '殿春簃',
+    coupletUpper: '冷泉清照春深处',
+    coupletLower: '芍药香留小院中',
     rotation: 42,
     scale: 0.94,
     roofStyle: 'yingshan',
@@ -723,6 +739,8 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', 0, 11.2, {
     name: '明道堂',
     plaqueText: '明道堂',
+    coupletUpper: '清风明月本无价',
+    coupletLower: '近水远山皆有情',
     rotation: 180,
     scale: 1.15,
     roofStyle: 'xieshan',
@@ -746,6 +764,8 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', 11.8, -11.6, {
     name: '面水轩',
     plaqueText: '面水轩',
+    coupletUpper: '共知心似水',
+    coupletLower: '安见我非鱼',
     rotation: 180,
     scale: 0.96,
     architecturalNote: '探出复廊之外紧临沧浪河，临水听桨声清流。',
@@ -841,6 +861,8 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
   b.add('hall_mandarin', -1.5, 14.2, {
     name: '燕誉堂',
     plaqueText: '燕誉堂',
+    coupletUpper: '苍松翠竹真佳客',
+    coupletLower: '明月清风是故人',
     rotation: 180,
     scale: 1.08,
     timberFinish: 'nanmu',
@@ -880,6 +902,8 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', 4.5, -14.2, {
     name: '指柏轩',
     plaqueText: '指柏轩',
+    coupletUpper: '人道我居城市里',
+    coupletLower: '我疑身在万山中',
     rotation: 0,
     scale: 1.0,
     roofStyle: 'xieshan',
@@ -944,6 +968,8 @@ function buildYipu(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', -2.5, -7.2, {
     name: '延光阁',
     plaqueText: '延光阁',
+    coupletUpper: '一池清波涵远意',
+    coupletLower: '半窗修竹伴书声',
     rotation: 0,
     scale: 1.28,
     roofStyle: 'juanpeng',
@@ -953,6 +979,8 @@ function buildYipu(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', -1.8, -13.2, {
     name: '博雅堂',
     plaqueText: '博雅堂',
+    coupletUpper: '水木清华明代韵',
+    coupletLower: '琴书雅集高士风',
     rotation: 0,
     scale: 1.05,
     roofStyle: 'yingshan',
@@ -1045,6 +1073,8 @@ function buildOuyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', 0, -2.5, {
     name: '城曲草堂',
     plaqueText: '城曲草堂',
+    coupletUpper: '耦园住佳耦',
+    coupletLower: '城曲筑诗城',
     rotation: 0,
     scale: 1.12,
     roofStyle: 'xieshan',
@@ -1081,6 +1111,8 @@ function buildOuyuan(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', 11.2, 11.5, {
     name: '山水间',
     plaqueText: '山水间',
+    coupletUpper: '卧石听涛满衫松色',
+    coupletLower: '开门看雨一片蕉声',
     rotation: 180,
     scale: 1.02,
     architecturalNote: '东园南水阁，隔受月池直面雄伟黄石假山绝壁，画意天成。',
@@ -1157,6 +1189,8 @@ function buildTuisiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('hall_main', -1.5, -8.5, {
     name: '退思草堂',
     plaqueText: '退思草堂',
+    coupletUpper: '进思尽忠退思补过',
+    coupletLower: '仰观宇宙俯察品类',
     rotation: 0,
     scale: 1.15,
     roofStyle: 'xieshan',
@@ -1180,6 +1214,8 @@ function buildTuisiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('waterside_lounge', 7.8, -7.2, {
     name: '菰雨生凉轩',
     plaqueText: '菰雨生凉',
+    coupletUpper: '一水护田将绿绕',
+    coupletLower: '两山排闼送青来',
     rotation: -12,
     scale: 0.98,
     roofStyle: 'juanpeng',
@@ -1274,9 +1310,9 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.add('gate_moon', -4.2, -3.5, { name: '复廊月门', plaqueText: '寻胜', rotation: 90 });
     b.add('wall_lattice', -4.2, 2.2, { rotation: 90, latticePattern: 'begonia' });
     b.add('corridor_straight', -2.8, -3.2, { name: '集锦复廊', rotation: 90, scale: 1.45 });
-    b.add('hall_main', -11.5, -7.5, { name: '玉延亭·拜石轩', plaqueText: '拜石轩', rotation: 90 });
+    b.add('hall_main', -11.5, -7.5, { name: '玉延亭·拜石轩', plaqueText: '拜石轩', coupletUpper: '静坐参众妙', coupletLower: '法谭适我情', rotation: 90 });
     b.add('hall_mandarin', -11.5, 6.2, { name: '碧梧栖凤馆', plaqueText: '碧梧栖凤', rotation: 90 });
-    b.add('waterside_lounge', 5.2, -10.5, { name: '藕香榭', plaqueText: '藕香榭', rotation: 0, scale: 1.05 });
+    b.add('waterside_lounge', 5.2, -10.5, { name: '藕香榭', plaqueText: '藕香榭', coupletUpper: '尽日凭栏看竹色', coupletLower: '有时开户纳花香', rotation: 0, scale: 1.05 });
     b.add('stone_boat', 11.2, 6.5, { name: '画舫斋', plaqueText: '画舫斋', rotation: -120 });
     b.add('pavilion_hex', 11.8, -4.8, { name: '螺髻亭', plaqueText: '螺髻亭' });
     b.add('bridge_zigzag', 4.2, 0.8, { name: '荷塘曲桥', rotation: 20 });
@@ -1573,7 +1609,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.paintEllipseWorld(-1.2, -0.5, 8.2, 6.2, 'water', 0.13, 1.9); // 挹清池
     b.paintEllipseWorld(-11.2, 9.2, 4.8, 4.4, 'mound', 0.14, 2.6); // 西南土石山 for 浩歌亭
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '可园', latticePattern: 'ice_crack', useCloudWalls: true });
-    b.add('hall_main', 11.2, 0.5, { name: '挹清堂', plaqueText: '挹清堂', rotation: -90, scale: 1.08, architecturalNote: '东岸书院主厅，临水高台开敞，名联「检诗书百卷通今博古，赏池水一泓正本清源」。' });
+    b.add('hall_main', 11.2, 0.5, { name: '挹清堂', plaqueText: '挹清堂', coupletUpper: '检诗书百卷通今博古', coupletLower: '赏池水一泓正本清源', rotation: -90, scale: 1.08, architecturalNote: '东岸书院主厅，临水高台开敞，名联「检诗书百卷通今博古，赏池水一泓正本清源」。' });
     b.add('tower', -1.2, -11.5, { name: '博约楼', plaqueText: '博约楼', rotation: 0, scale: 1.05, architecturalNote: '二层藏书重楼，昔藏古籍八万余卷，登楼可南眺沧浪亭苍翠山林。' });
     b.add('hall_mandarin', 11.5, 11.8, { name: '学古堂', plaqueText: '学古堂', rotation: 180, scale: 0.98, visualVariant: 'courtyard_hall' });
     b.add('stone_boat', -9.8, -6.5, { name: '坐春舻', plaqueText: '坐春舻', rotation: 28, scale: 1.0 });
@@ -1607,8 +1643,8 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.paintEllipseWorld(0, 0.2, 5.2, 6.4, 'water', 0.12, 1.5);
     b.paintEllipseWorld(-9.5, 7.8, 3.8, 3.4, 'mound', 0.14, 3.1); // 西南土石山 for 待月亭
     b.addPerimeterWalls({ moonGateOn: 'east', moonGatePlaque: '畅园', latticePattern: 'begonia', useCloudWalls: true });
-    b.add('hall_main', 0, -10.2, { name: '桐华书屋', plaqueText: '桐华书屋', rotation: 0, scale: 1.0, roofStyle: 'juanpeng', architecturalNote: '北岸核心主厅，南出临水月台，将小池全幅收于眼底。' });
-    b.add('study', -9.8, -1.8, { name: '留云山房', plaqueText: '留云山房', rotation: 85, scale: 0.92, architecturalNote: '西岸倚山书轩，门悬名联「满园春色堪入画，一池秋水总宜诗」。' });
+    b.add('hall_main', 0, -10.2, { name: '桐华书屋', plaqueText: '桐华书屋', coupletUpper: '满园春色堪入画', coupletLower: '一池秋水总宜诗', rotation: 0, scale: 1.0, roofStyle: 'juanpeng', architecturalNote: '北岸核心主厅，南出临水月台，将小池全幅收于眼底。' });
+    b.add('study', -9.8, -1.8, { name: '留云山房', plaqueText: '留云山房', coupletUpper: '春秋多佳日', coupletLower: '山水有清音', rotation: 85, scale: 0.92, architecturalNote: '西岸倚山书轩，门悬名联「满园春色堪入画，一池秋水总宜诗」。' });
     b.add('waterside_lounge', 8.8, 0.8, { name: '涤我尘襟', plaqueText: '涤我尘襟', rotation: -90, scale: 0.92, architecturalNote: '东岸临水小榭，三面环水，微风清波洗却尘嚣。' });
     b.add('study', 8.5, 9.8, { name: '延晖成趣轩', plaqueText: '延晖成趣', rotation: -145, scale: 0.88 });
     b.add('pavilion_hex', -9.5, 7.8, { name: '待月亭', plaqueText: '待月亭', rotation: 40, scale: 0.86, architecturalNote: '踞西南假山之巅，与东北桐华书屋成黄金对角线。' });
@@ -1678,7 +1714,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.add('bridge_arch', -14.8, 0, { name: '解脱桥', rotation: 0, scale: 1.08 });
     b.add('wall_white', -10.8, 0, { name: '寒山寺照壁', plaqueText: '寒山寺', rotation: 90, scale: 1.15, visualVariant: 'cloud_wall' });
     // Central temple axis (facing west toward Grand Canal)
-    b.add('hall_main', -2.5, 0, { name: '大雄宝殿', plaqueText: '妙利宗风', rotation: -90, scale: 1.18, timberFinish: 'vermilion', visualVariant: 'courtyard_hall' });
+    b.add('hall_main', -2.5, 0, { name: '大雄宝殿', plaqueText: '妙利宗风', coupletUpper: '夜半钟声传千载', coupletLower: '枫桥一曲动吴天', rotation: -90, scale: 1.18, timberFinish: 'vermilion', visualVariant: 'courtyard_hall' });
     // South courtyard: 钟楼 + 花篮厅
     b.add('pavilion_hex', -2.5, 11.2, { name: '寒山寺钟楼', plaqueText: '钟楼', scale: 1.15, timberFinish: 'vermilion', architecturalNote: '双层六角钟楼，除夕夜半钟声传遍姑苏。' });
     b.add('hall_mandarin', 7.2, 11.8, { name: '花篮厅·枫江第一楼', plaqueText: '枫江第一楼', rotation: 180, scale: 1.02 });
@@ -1716,7 +1752,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '羡园', latticePattern: 'begonia', useCloudWalls: true });
     // Central-East 5-jin mansion axis
     b.add('hall_main', 8.8, 12.2, { name: '怡宾厅·门厅', plaqueText: '羡园', rotation: 180, scale: 1.0, visualVariant: 'courtyard_hall' });
-    b.add('hall_mandarin', 8.8, 2.2, { name: '尚贤堂（明代全楠木大厅）', plaqueText: '尚贤堂', rotation: 180, scale: 1.12, timberFinish: 'nanmu', visualVariant: 'courtyard_hall' });
+    b.add('hall_mandarin', 8.8, 2.2, { name: '尚贤堂（明代全楠木大厅）', plaqueText: '尚贤堂', coupletUpper: '结德言而为佩', coupletLower: '援雅范以自绥', rotation: 180, scale: 1.12, timberFinish: 'nanmu', visualVariant: 'courtyard_hall' });
     b.add('tower', 8.8, -10.8, { name: '明是楼·眺农楼', plaqueText: '眺农楼', rotation: 0, scale: 1.04, visualVariant: 'courtyard_hall' });
     // Dividing lattice wall + flower gate between mansion & 4-season gardens
     b.add('wall_lattice', 2.2, 6.2, { rotation: 90, latticePattern: 'begonia' });
@@ -1726,7 +1762,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.add('study', -10.8, 11.5, { name: '友于书屋（春景区）', plaqueText: '友于书屋', rotation: 145, scale: 0.94 });
     b.add('waterside_lounge', -14.8, 0.2, { name: '夏园水榭', plaqueText: '洞天碧鲜', rotation: 90, scale: 0.96 });
     b.add('bridge_zigzag', -9.2, 0.5, { name: '夏园曲桥', rotation: 15, scale: 0.9 });
-    b.add('hall_main', -9.5, -10.5, { name: '闻木樨香堂（秋景区）', plaqueText: '闻木樨香', rotation: 0, scale: 0.98 });
+    b.add('hall_main', -9.5, -10.5, { name: '闻木樨香堂（秋景区）', plaqueText: '闻木樨香', coupletUpper: '奇石尽含千古秀', coupletLower: '桂花香动万山秋', rotation: 0, scale: 0.98 });
     b.add('pavilion_square', -1.8, -13.2, { name: '冬梅赏雪亭（冬景区）', plaqueText: '冬梅亭', rotation: 0, scale: 0.88 });
     b.add('rock_yellow_hill', -4.8, -1.8, { name: '夏园洞天假山', scale: 1.15 });
     b.add('rock_taihu_peak', -5.2, -8.8, { name: '秋园奇石', scale: 1.1 });
@@ -2271,37 +2307,37 @@ export function generateBlueprintForGarden(garden: GardenRecord): GardenBlueprin
     ? UNESCO_BUILDERS_BY_ID[garden.id]
     : undefined;
   if (unescoBuilder) {
-    return unescoBuilder(garden);
+    return attachDossierCouplets(unescoBuilder(garden), garden);
   }
 
   // 2. 12 Special Classics — strict ID match
   const special = buildSpecialClassic(garden);
   if (special) {
-    return special;
+    return attachDossierCouplets(special, garden);
   }
 
   // 3. 12 Remaining Flagship Classics
   const flagshipRemaining = buildFlagshipRemainingBlueprint(garden);
   if (flagshipRemaining) {
-    return flagshipRemaining;
+    return attachDossierCouplets(flagshipRemaining, garden);
   }
 
   // 4. 28 Registry Batch 1-2 Gardens
   const batch12 = buildRegistryBatch12Blueprint(garden);
   if (batch12) {
-    return batch12;
+    return attachDossierCouplets(batch12, garden);
   }
 
   // 5. 47 Registry Batch 3-4 Gardens
   const batch34 = buildRegistryBatch34Blueprint(garden);
   if (batch34) {
-    return batch34;
+    return attachDossierCouplets(batch34, garden);
   }
 
   // 6. Safety fallback for unknown/custom records
   const fallback = buildProceduralGardenFromRecord(garden);
   proceduralFallbackBlueprints.add(fallback);
-  return fallback;
+  return attachDossierCouplets(fallback, garden);
 }
 
 export function createStarterBlueprint(

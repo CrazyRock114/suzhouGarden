@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   AtmosphereState,
   GardenElement,
@@ -10,6 +11,7 @@ import type {
 } from '../types/blueprint';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
 import {
+  acquireCoupletTexture,
   acquirePlaqueTexture,
   getBambooLeafSprayTexture,
   getBananaLeafTexture,
@@ -25,6 +27,7 @@ import {
   getTimberTextureSet,
   getWillowFrondTexture,
   getYellowStoneTextureSet,
+  releaseCoupletTexture,
   releasePlaqueTexture,
   type BarkVariant,
 } from './proceduralTextures';
@@ -77,8 +80,9 @@ function createRoofTileMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.95, 0.95),
+    normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: tex.roughnessMap,
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.45 } : {}),
     color: 0xe6edf2,
     roughness: 0.78,
     metalness: 0.08,
@@ -104,8 +108,9 @@ function createPlasterMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
+    normalScale: new THREE.Vector2(0.5, 0.5),
     roughnessMap: tex.roughnessMap,
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.35 } : {}),
     color: 0xfbf8f2,
     roughness: 0.9,
     metalness: 0.0,
@@ -186,12 +191,15 @@ interface StructuralGroups {
   lattice: THREE.Group;
   foundation: THREE.Group;
   plaqueKeys: string[];
+  coupletKeys: string[];
 }
 
 function createStructuralContainer(): StructuralGroups {
   const root = new THREE.Group();
   const plaqueKeys: string[] = [];
+  const coupletKeys: string[] = [];
   root.userData.plaqueKeys = plaqueKeys;
+  root.userData.coupletKeys = coupletKeys;
 
   const makePart = (part: StructuralPartName) => {
     const g = new THREE.Group();
@@ -207,6 +215,7 @@ function createStructuralContainer(): StructuralGroups {
     timber: makePart('timber'),
     roof: makePart('roof'),
     plaqueKeys,
+    coupletKeys,
   };
 }
 
@@ -255,6 +264,57 @@ function addCrescentBeam(
   mesh.position.set(x, y, z);
   mesh.rotation.y = rotY;
   timberGroup.add(mesh);
+}
+
+/** Stepped Suzhou eaves bracket cluster (斗拱: 斗 + 华拱 + 泥道拱 + 升) */
+function addDougongBracket(
+  timberGroup: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  timberMat: THREE.Material,
+  scale = 1.0,
+) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  g.scale.setScalar(scale);
+
+  // Base bearing cap block (大斗 / 栌斗)
+  const ludou = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.085, 0.18), timberMat);
+  ludou.position.y = 0.04;
+  g.add(ludou);
+
+  // Lower transverse bow bracket arm (泥道拱) & projecting arm (华拱)
+  const nidaoArm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.068, 0.095), timberMat);
+  nidaoArm.position.y = 0.115;
+  const huaArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.072, 0.38), timberMat);
+  huaArm.position.set(0, 0.12, 0.06);
+  g.add(nidaoArm, huaArm);
+
+  // Stepped outer bearing blocks (散斗 / 交互斗)
+  const blockGeo = new THREE.BoxGeometry(0.082, 0.052, 0.082);
+  const blockOffsets: [number, number, number][] = [
+    [-0.17, 0.172, 0],
+    [0.17, 0.172, 0],
+    [0, 0.175, 0.19],
+    [0, 0.175, -0.11],
+  ];
+  for (const [bx, by, bz] of blockOffsets) {
+    const b = new THREE.Mesh(blockGeo, timberMat);
+    b.position.set(bx, by, bz);
+    g.add(b);
+  }
+
+  // Upper eave-supporting linggong arm (令拱) + top tie block (撩檐枋)
+  const lingArm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.065, 0.105), timberMat);
+  lingArm.position.set(0, 0.225, 0.14);
+  const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.28), timberMat);
+  topCap.position.set(0, 0.275, 0.08);
+  g.add(lingArm, topCap);
+
+  timberGroup.add(g);
 }
 
 /** Carved corner bracket spandrel (雀替) tucked beneath eave beams */
@@ -497,22 +557,46 @@ function buildCurvedRectRoof(
   snowCap.visible = false;
   roofGroup.add(snowCap);
 
-  // Main ridge (正脊) + decorative hollow filigree ridge (花脊) + sculpted Chiwen (吻兽)
+  // Main ridge (正脊) + carved openwork hollow filigree ridge crest (花脊) + sculpted Chiwen (吻兽)
   if (!isJuanpeng && !isZuanjian) {
     const ridgeLen = ridgeHalfX * 2 + 0.14;
     const mainRidge = new THREE.Mesh(
-      new THREE.BoxGeometry(ridgeLen, 0.16, 0.15),
+      new THREE.BoxGeometry(ridgeLen, 0.15, 0.15),
       ridgeMat,
     );
-    mainRidge.position.set(0, baseY + height + 0.06, 0);
+    mainRidge.position.set(0, baseY + height + 0.055, 0);
     roofGroup.add(mainRidge);
 
-    const ridgeCrest = new THREE.Mesh(
-      new THREE.BoxGeometry(ridgeLen * 0.9, 0.08, 0.065),
+    // Openwork filigree ridge crest (花脊透雕): upper crest rail + perforated vertical/diamond struts
+    const crestSpan = ridgeLen * 0.88;
+    const crestTop = new THREE.Mesh(
+      new THREE.BoxGeometry(crestSpan, 0.036, 0.06),
       ridgeMat,
     );
-    ridgeCrest.position.set(0, baseY + height + 0.18, 0);
-    roofGroup.add(ridgeCrest);
+    crestTop.position.set(0, baseY + height + 0.22, 0);
+    roofGroup.add(crestTop);
+
+    const crestMid = new THREE.Mesh(
+      new THREE.BoxGeometry(crestSpan * 0.96, 0.024, 0.048),
+      ridgeMat,
+    );
+    crestMid.position.set(0, baseY + height + 0.17, 0);
+    roofGroup.add(crestMid);
+
+    const holes = Math.max(4, Math.floor(crestSpan / 0.28));
+    const strutGeo = new THREE.BoxGeometry(0.032, 0.11, 0.052);
+    const ringGeo = new THREE.TorusGeometry(0.034, 0.011, 5, 8);
+    for (let i = 0; i <= holes; i++) {
+      const sx = -crestSpan / 2 + (i / holes) * crestSpan;
+      const strut = new THREE.Mesh(strutGeo, ridgeMat);
+      strut.position.set(sx, baseY + height + 0.17, 0);
+      roofGroup.add(strut);
+      if (i < holes) {
+        const ring = new THREE.Mesh(ringGeo, ridgeMat);
+        ring.position.set(sx + crestSpan / (holes * 2), baseY + height + 0.17, 0);
+        roofGroup.add(ring);
+      }
+    }
 
     for (const dir of [-1, 1]) {
       addChiwenFinial(roofGroup, dir * (ridgeHalfX + 0.04), baseY + height + 0.08, 0, dir, ridgeMat, 1.0);
@@ -800,7 +884,55 @@ function addPlaqueBoard(
   mesh.position.set(x, y, z);
   mesh.rotation.y = rotY;
   mesh.rotation.x = 0.16;
+  mesh.userData.isSignboard = true;
   parts.timber.add(mesh);
+}
+
+/** Vertical Carved Wooden Couplets (楹联) mounted on flanking hall columns (refcounted LRU texture) */
+function addCoupletBoards(
+  parts: StructuralGroups,
+  upper: string | undefined,
+  lower: string | undefined,
+  leftX: number,
+  rightX: number,
+  y: number,
+  z: number,
+  rotY: number,
+  height = 1.42,
+) {
+  if (!upper?.trim() || !lower?.trim()) return;
+  const upperRes = acquireCoupletTexture(upper, 'upper');
+  const lowerRes = acquireCoupletTexture(lower, 'lower');
+  parts.coupletKeys.push(upperRes.key, lowerRes.key);
+
+  const backMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      color: 0x1d120c,
+      roughness: 0.68,
+    }),
+    0.12,
+  );
+  const boardGeo = new THREE.BoxGeometry(0.24, height, 0.045);
+
+  const mountOne = (tex: THREE.CanvasTexture, bx: number) => {
+    const faceMat = markWettable(
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.44,
+        metalness: 0.16,
+      }),
+      0.1,
+    );
+    const mesh = new THREE.Mesh(boardGeo, [backMat, backMat, backMat, backMat, faceMat, backMat]);
+    mesh.position.set(bx, y, z);
+    mesh.rotation.y = rotY;
+    mesh.userData.isSignboard = true;
+    parts.timber.add(mesh);
+  };
+
+  // Traditional Chinese couplet mounting: 上联 on viewer's right (+X), 下联 on viewer's left (-X)
+  mountOne(upperRes.texture, rightX);
+  mountOne(lowerRes.texture, leftX);
 }
 
 /** Hanging red-gold Jiangnan eave lantern (宫灯) */
@@ -957,7 +1089,7 @@ function addLatticePanel(
     new THREE.MeshStandardMaterial({
       map: fretTex,
       transparent: true,
-      alphaTest: 0.32,
+      alphaTest: 0.35,
       side: THREE.DoubleSide,
       color: TIMBER_HEX[timberFinish],
       roughness: 0.65,
@@ -982,17 +1114,46 @@ function addLatticePanel(
   glassMat.userData.alwaysTransparent = true;
   glassMat.userData.windowGlow = true;
 
+  // 3D recessed sill bead along bottom of lattice frame
+  const sillBead = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.045, 0.105), timberMat);
+  sillBead.position.set(0, -height / 2 + skirtH + 0.022, 0);
+  g.add(sillBead);
+
   for (let b = 0; b < bays; b++) {
     const bx = -width / 2 + 0.04 + (b + 0.5) * bayW;
-    const fret = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.03, latH - 0.05), fretMat);
-    fret.position.set(bx, latY, 0.014);
-    const fretBack = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.03, latH - 0.05), fretMat);
-    fretBack.position.set(bx, latY, -0.014);
+    const panelW = bayW - 0.04;
+    const panelH = latH - 0.05;
 
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(bayW - 0.03, latH - 0.05), glassMat);
+    const fret = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH), fretMat);
+    fret.position.set(bx, latY, 0.018);
+    const fretBack = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH), fretMat);
+    fretBack.position.set(bx, latY, -0.018);
+
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(panelW, panelH), glassMat);
     glass.position.set(bx, latY, 0);
 
     g.add(glass, fret, fretBack);
+
+    if (opts?.seeThrough) {
+      // 3D recessed frame stiles & 0.04m depth mullion strips for close-up (<2.5m) architectural relief
+      const leftRecess = new THREE.Mesh(new THREE.BoxGeometry(0.028, panelH, 0.04), timberMat);
+      leftRecess.position.set(bx - panelW / 2 + 0.014, latY, 0);
+      const rightRecess = leftRecess.clone();
+      rightRecess.position.x = bx + panelW / 2 - 0.014;
+
+      const topRecess = new THREE.Mesh(new THREE.BoxGeometry(panelW, 0.028, 0.04), timberMat);
+      topRecess.position.set(bx, latY + panelH / 2 - 0.014, 0);
+      const botRecess = topRecess.clone();
+      botRecess.position.y = latY - panelH / 2 + 0.014;
+
+      const midTransom = new THREE.Mesh(new THREE.BoxGeometry(panelW, 0.024, 0.04), timberMat);
+      midTransom.position.set(bx, latY + panelH * 0.18, 0);
+
+      const midMullion = new THREE.Mesh(new THREE.BoxGeometry(0.022, panelH, 0.04), timberMat);
+      midMullion.position.set(bx, latY, 0);
+
+      g.add(leftRecess, rightRecess, topRecess, botRecess, midTransom, midMullion);
+    }
   }
 
   const topBar = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.095), timberMat);
@@ -1334,6 +1495,8 @@ function buildRectangularHall(
     stonePiers?: boolean;
     doubleStory?: boolean;
     courtyardGrand?: boolean;
+    defaultDougong?: boolean;
+    allowCouplets?: boolean;
   } = {},
 ): THREE.Group {
   if (el.visualVariant === 'subo_geometric') {
@@ -1478,6 +1641,40 @@ function buildRectangularHall(
     }
   }
 
+  // Stepped eaves brackets (斗拱) above perimeter columns beneath the eave beam
+  const shouldMountDougong = opts.defaultDougong
+    ? el.hasDougong !== false
+    : el.hasDougong === true;
+  if (shouldMountDougong) {
+    const dougongScale = isGrand ? 1.12 : 0.96;
+    for (const cx of colsX) {
+      for (const cz of colsZ) {
+        addDougongBracket(
+          parts.timber,
+          cx,
+          beamY + 0.01,
+          cz,
+          cz > 0 ? 0 : Math.PI,
+          timberMat,
+          dougongScale,
+        );
+      }
+    }
+    if (effD >= 3.4) {
+      for (const cx of [-effW / 2, effW / 2]) {
+        addDougongBracket(
+          parts.timber,
+          cx,
+          beamY + 0.01,
+          0,
+          cx > 0 ? Math.PI / 2 : -Math.PI / 2,
+          timberMat,
+          dougongScale,
+        );
+      }
+    }
+  }
+
   // Hanging eave lanterns
   addHangingLantern(parts.timber, -effW * 0.36, beamY - 0.08, effD / 2 + 0.28, 0.9);
   addHangingLantern(parts.timber, effW * 0.36, beamY - 0.08, effD / 2 + 0.28, 0.9);
@@ -1494,6 +1691,25 @@ function buildRectangularHall(
     0.52,
     0,
   );
+
+  // Vertical carved wooden couplets (楹联) flanking the front central bay
+  if (opts.allowCouplets && el.coupletUpper && el.coupletLower) {
+    const cX =
+      colsX.length === 4 || colsX.length === 5
+        ? Math.abs(colsX[1])
+        : effW * 0.28;
+    addCoupletBoards(
+      parts,
+      el.coupletUpper,
+      el.coupletLower,
+      -cX,
+      cX,
+      plinthH + wallH * 0.52,
+      effD / 2 + 0.13,
+      0,
+      Math.min(1.55, wallH * 0.56),
+    );
+  }
 
   // --- SEE-THROUGH LATTICE DOORS (格扇) & WHITEWASHED WALLS ---
   const insetW = effW - 0.28;
@@ -1682,6 +1898,17 @@ function buildRectangularHall(
         );
         col.position.set(cx, f2Y + f2H / 2, cz);
         parts.timber.add(col);
+        if (shouldMountDougong) {
+          addDougongBracket(
+            parts.timber,
+            cx,
+            f2Y + f2H - 0.08,
+            cz,
+            cz > 0 ? 0 : Math.PI,
+            timberMat,
+            0.84,
+          );
+        }
       }
     }
 
@@ -1801,6 +2028,17 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
       timberMat,
       stoneMat,
     );
+    if (el.hasDougong !== false) {
+      addDougongBracket(
+        parts.timber,
+        cx,
+        plinthH + colH - 0.04,
+        cz,
+        Math.atan2(cx, cz),
+        timberMat,
+        0.86,
+      );
+    }
   }
 
   const valanceTex = getLatticeTexture(
@@ -2949,8 +3187,9 @@ function buildRockery(
       new THREE.MeshStandardMaterial({
         map: taihuTex.map,
         normalMap: taihuTex.normalMap,
-        normalScale: new THREE.Vector2(1.15, 1.15),
+        normalScale: new THREE.Vector2(1.2, 1.2),
         roughnessMap: taihuTex.roughnessMap,
+        ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.62 } : {}),
         color: 0xd0d6d8,
         roughness: 0.86,
         metalness: 0.03,
@@ -2961,8 +3200,9 @@ function buildRockery(
       new THREE.MeshStandardMaterial({
         map: taihuTex.map,
         normalMap: taihuTex.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
+        normalScale: new THREE.Vector2(1.3, 1.3),
         roughnessMap: taihuTex.roughnessMap,
+        ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.68 } : {}),
         color: 0x9ca4a7,
         roughness: 0.92,
       }),
@@ -3220,6 +3460,69 @@ function addBranchSegment(
   timberGroup.add(mesh);
 }
 
+const BRANCH_UP_AXIS = new THREE.Vector3(0, 1, 0);
+
+/** Lightweight deterministic recursive L-system forked branch generator (capped <= 16 segments) */
+function buildRecursiveBranches(
+  parent: THREE.Group,
+  origin: THREE.Vector3,
+  dir: THREE.Vector3,
+  length: number,
+  radius: number,
+  depth: number,
+  maxDepth: number,
+  seed: number,
+  barkMat: THREE.Material,
+  budget: { count: number; max: number } = { count: 0, max: 16 },
+): void {
+  if (depth > maxDepth || budget.count >= budget.max || length < 0.14 || radius < 0.008) {
+    return;
+  }
+
+  const normDir = dir.clone().normalize();
+  const end = origin.clone().addScaledVector(normDir, length);
+  const limbGeo = new THREE.CylinderGeometry(radius * 0.68, radius, length, 6);
+  const limb = new THREE.Mesh(limbGeo, barkMat);
+  limb.position.copy(origin).addScaledVector(normDir, length * 0.5);
+  limb.quaternion.setFromUnitVectors(BRANCH_UP_AXIS, normDir);
+  parent.add(limb);
+  budget.count += 1;
+
+  if (depth >= maxDepth || budget.count >= budget.max) return;
+
+  const childCount = depth === 0 ? 3 : 2;
+  const ref = Math.abs(normDir.y) < 0.9 ? BRANCH_UP_AXIS : new THREE.Vector3(1, 0, 0);
+  const tangent = new THREE.Vector3().crossVectors(normDir, ref).normalize();
+  const bitangent = new THREE.Vector3().crossVectors(normDir, tangent).normalize();
+
+  for (let i = 0; i < childCount; i++) {
+    if (budget.count >= budget.max) break;
+    const h1 = seededNoise(depth * 3.7 + i * 5.3, seed, 1.9, seed);
+    const h2 = seededNoise(seed, depth * 4.1 + i * 7.9, 3.1, seed + 2.3);
+    const azimuth = (i / childCount) * Math.PI * 2 + (h1 - 0.5) * 0.9 + seed * 0.37;
+    const spread = 0.44 + h2 * 0.34;
+    const childDir = normDir
+      .clone()
+      .multiplyScalar(Math.cos(spread))
+      .addScaledVector(tangent, Math.cos(azimuth) * Math.sin(spread))
+      .addScaledVector(bitangent, Math.sin(azimuth) * Math.sin(spread))
+      .normalize();
+
+    buildRecursiveBranches(
+      parent,
+      end,
+      childDir,
+      length * (0.64 + h1 * 0.14),
+      radius * 0.66,
+      depth + 1,
+      maxDepth,
+      seed + i * 3.13 + depth * 1.7,
+      barkMat,
+      budget,
+    );
+  }
+}
+
 /** 5-petal plum blossom rosette cluster for twigs */
 function addPlumBlossomSprig(
   roofGroup: THREE.Group,
@@ -3385,6 +3688,18 @@ function buildFlora(el: GardenElement): THREE.Group {
       new THREE.Vector3(0.32, 3.55, 0.15),
     ]);
     parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 14, 0.16, 8, false), barkMat));
+    buildRecursiveBranches(
+      parts.timber,
+      new THREE.Vector3(0.06, 2.25, 0.04),
+      new THREE.Vector3(0.14, 1.0, 0.06),
+      0.92,
+      0.085,
+      0,
+      3,
+      seed + 1.1,
+      barkMat,
+      { count: 0, max: 16 },
+    );
 
     const pads: [number, number, number, number, number][] = [
       [0.45, 3.7, 0.2, 1.42, 0.46],
@@ -3430,6 +3745,18 @@ function buildFlora(el: GardenElement): THREE.Group {
 
     // Arched primary limbs & bare winter twigs (visible in winter!)
     const crownCenter = new THREE.Vector3(0.55, 2.75, 0.5);
+    buildRecursiveBranches(
+      parts.timber,
+      crownCenter,
+      new THREE.Vector3(0.08, 0.98, 0.06),
+      0.86,
+      0.088,
+      0,
+      3,
+      seed + 2.2,
+      barkMat,
+      { count: 0, max: 16 },
+    );
     const limbTargets: [number, number, number][] = [
       [1.45, 3.65, 0.95],
       [-0.35, 3.55, 0.85],
@@ -3509,6 +3836,18 @@ function buildFlora(el: GardenElement): THREE.Group {
       [-0.45, 3.38, -0.45, 0.85],
     ];
     const forkBase = new THREE.Vector3(0.06, 1.68, -0.04);
+    buildRecursiveBranches(
+      parts.timber,
+      forkBase,
+      new THREE.Vector3(0, 1, 0),
+      0.84,
+      0.082,
+      0,
+      3,
+      seed + 3.3,
+      barkMat,
+      { count: 0, max: 16 },
+    );
     tiers.forEach(([x, y, z, r], idx) => {
       const tip = new THREE.Vector3(x, y - 0.05, z);
       addBranchSegment(parts.timber, forkBase, tip, 0.065, 0.02, barkMat, 0.12);
@@ -3596,6 +3935,18 @@ function buildFlora(el: GardenElement): THREE.Group {
     ]);
     parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(branch2, 10, 0.075, 6, false), barkMat));
     addBranchSegment(parts.timber, new THREE.Vector3(0.28, 1.92, -0.1), new THREE.Vector3(0.15, 2.9, 0.18), 0.05, 0.018, barkMat, 0.1);
+    buildRecursiveBranches(
+      parts.timber,
+      new THREE.Vector3(0.08, 1.45, -0.02),
+      new THREE.Vector3(0.18, 0.94, 0.1),
+      0.78,
+      0.075,
+      0,
+      3,
+      seed + 4.4,
+      barkMat,
+      { count: 0, max: 16 },
+    );
 
     const blosMat = new THREE.MeshStandardMaterial({ color: 0xd95674, roughness: 0.65, side: THREE.DoubleSide });
     const stamenMat = new THREE.MeshStandardMaterial({ color: 0xf4d36c, roughness: 0.5 });
@@ -3631,6 +3982,18 @@ function buildFlora(el: GardenElement): THREE.Group {
       [0.15, 2.45, 0.75, 0.8],
     ];
     const forkBase = new THREE.Vector3(0, 1.95, 0);
+    buildRecursiveBranches(
+      parts.timber,
+      forkBase,
+      new THREE.Vector3(0, 1, 0),
+      0.82,
+      0.08,
+      0,
+      3,
+      seed + 5.5,
+      barkMat,
+      { count: 0, max: 16 },
+    );
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f7a4b, roughness: 0.82 });
     const blosMat = new THREE.MeshStandardMaterial({ color: 0xfbf6ec, roughness: 0.52, side: THREE.DoubleSide });
 
@@ -3661,6 +4024,18 @@ function buildFlora(el: GardenElement): THREE.Group {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.65, 9), barkMat);
     trunk.position.y = 0.82;
     parts.timber.add(trunk);
+    buildRecursiveBranches(
+      parts.timber,
+      new THREE.Vector3(0, 1.42, 0),
+      new THREE.Vector3(0, 1, 0),
+      0.74,
+      0.078,
+      0,
+      3,
+      seed + 6.6,
+      barkMat,
+      { count: 0, max: 16 },
+    );
 
     const spots: [number, number, number, number][] = [
       [0, 2.65, 0, 1.15],
@@ -3849,6 +4224,277 @@ function buildOrnament(el: GardenElement): THREE.Group {
 }
 
 // ============================================================================
+// Static Submesh Batching (Per-Part Merging to Minimize Draw Calls)
+// ============================================================================
+
+function shouldSkipSubtreeForMerge(obj: THREE.Object3D): boolean {
+  const ud = obj.userData;
+  if (
+    ud.windSway ||
+    ud.koiSwim ||
+    ud.koiTail ||
+    ud.winterSnow ||
+    ud.deconstructDatum ||
+    ud.noMerge ||
+    ud.isSignboard
+  ) {
+    return true;
+  }
+  if (obj.name.startsWith('datum_') || obj.name === 'part_plaque') {
+    return true;
+  }
+  // Keep Group-level foliage containers intact (their internals are merged separately)
+  if (!(obj as THREE.Mesh).isMesh && ud.foliageRole) {
+    return true;
+  }
+  return false;
+}
+
+function flipGeometryWinding(geom: THREE.BufferGeometry): void {
+  if (geom.index) {
+    const idx = geom.index;
+    for (let i = 0; i + 2 < idx.count; i += 3) {
+      const b = idx.getX(i + 1);
+      idx.setX(i + 1, idx.getX(i + 2));
+      idx.setX(i + 2, b);
+    }
+    idx.needsUpdate = true;
+    return;
+  }
+  for (const attrName of Object.keys(geom.attributes)) {
+    const attr = geom.getAttribute(attrName);
+    if (!(attr instanceof THREE.BufferAttribute)) continue;
+    const itemSize = attr.itemSize;
+    const arr = attr.array as Float32Array;
+    for (let i = 0; i + 2 < attr.count; i += 3) {
+      const o1 = (i + 1) * itemSize;
+      const o2 = (i + 2) * itemSize;
+      for (let k = 0; k < itemSize; k++) {
+        const tmp = arr[o1 + k];
+        arr[o1 + k] = arr[o2 + k];
+        arr[o2 + k] = tmp;
+      }
+    }
+    attr.needsUpdate = true;
+  }
+}
+
+function mergeContainerStaticMeshes(container: THREE.Object3D, skipStructuralChildren: boolean): void {
+  container.updateMatrixWorld(true);
+  const invParent = container.matrixWorld.clone().invert();
+
+  interface MergeBucket {
+    material: THREE.Material;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    foliageRole?: string;
+    meshes: THREE.Mesh[];
+  }
+
+  const buckets = new Map<string, MergeBucket>();
+
+  const collect = (obj: THREE.Object3D) => {
+    if (obj !== container) {
+      if (skipStructuralChildren && obj.userData.structuralPart) return;
+      if (shouldSkipSubtreeForMerge(obj)) return;
+    }
+
+    if ((obj as THREE.InstancedMesh).isInstancedMesh) return;
+
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      if (Array.isArray(mesh.material) || !mesh.material || !mesh.geometry) return;
+      if (mesh.material.userData?.isSignboard) return;
+
+      const mat = mesh.material;
+      const role = mesh.userData.foliageRole as string | undefined;
+      const key = `${mat.uuid}_${mesh.castShadow ? 1 : 0}_${mesh.receiveShadow ? 1 : 0}_${role ?? ''}`;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = {
+          material: mat,
+          castShadow: mesh.castShadow,
+          receiveShadow: mesh.receiveShadow,
+          foliageRole: role,
+          meshes: [],
+        };
+        buckets.set(key, bucket);
+      }
+      bucket.meshes.push(mesh);
+      return;
+    }
+
+    for (const child of obj.children) {
+      collect(child);
+    }
+  };
+
+  collect(container);
+
+  const oldGeometries = new Set<THREE.BufferGeometry>();
+  const relMat = new THREE.Matrix4();
+  let mergedAny = false;
+
+  for (const bucket of buckets.values()) {
+    if (bucket.meshes.length < 2) continue;
+
+    let hasIndexed = false;
+    let hasNonIndexed = false;
+    for (const m of bucket.meshes) {
+      if (m.geometry.index !== null) hasIndexed = true;
+      else hasNonIndexed = true;
+    }
+    const forceNonIndexed = hasIndexed && hasNonIndexed;
+
+    const prepared: THREE.BufferGeometry[] = [];
+    let abortBucket = false;
+
+    for (const m of bucket.meshes) {
+      if (Object.keys(m.geometry.morphAttributes).length > 0) {
+        abortBucket = true;
+        break;
+      }
+
+      relMat.multiplyMatrices(invParent, m.matrixWorld);
+      let g = m.geometry.clone();
+      if (forceNonIndexed && g.index !== null) {
+        const ni = g.toNonIndexed();
+        g.dispose();
+        g = ni;
+      }
+      if (!g.hasAttribute('normal')) {
+        g.computeVertexNormals();
+      }
+      g.applyMatrix4(relMat);
+      if (relMat.determinant() < 0) {
+        flipGeometryWinding(g);
+      }
+      prepared.push(g);
+    }
+
+    if (abortBucket || prepared.length < 2) {
+      for (const g of prepared) g.dispose();
+      continue;
+    }
+
+    // Intersect attribute names with matching itemSize/array constructor across bucket
+    const first = prepared[0];
+    const commonAttrs = Object.keys(first.attributes).filter((attrName) => {
+      const refAttr = first.getAttribute(attrName);
+      if (!(refAttr instanceof THREE.BufferAttribute)) return false;
+      for (let i = 1; i < prepared.length; i++) {
+        const other = prepared[i].getAttribute(attrName);
+        if (
+          !(other instanceof THREE.BufferAttribute) ||
+          other.itemSize !== refAttr.itemSize ||
+          other.array.constructor !== refAttr.array.constructor
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+    const commonSet = new Set(commonAttrs);
+
+    if (!commonSet.has('position')) {
+      for (const g of prepared) g.dispose();
+      continue;
+    }
+
+    for (const g of prepared) {
+      for (const attrName of Object.keys(g.attributes)) {
+        if (!commonSet.has(attrName)) {
+          g.deleteAttribute(attrName);
+        }
+      }
+    }
+
+    const mergedGeom = mergeGeometries(prepared, false);
+    for (const g of prepared) g.dispose();
+
+    if (!mergedGeom) continue;
+
+    for (const m of bucket.meshes) {
+      oldGeometries.add(m.geometry);
+      m.parent?.remove(m);
+    }
+
+    const mergedMesh = new THREE.Mesh(mergedGeom, bucket.material);
+    mergedMesh.castShadow = bucket.castShadow;
+    mergedMesh.receiveShadow = bucket.receiveShadow;
+    if (bucket.foliageRole) {
+      mergedMesh.userData.foliageRole = bucket.foliageRole;
+    }
+    const partName = container.userData.structuralPart as string | undefined;
+    if (partName) {
+      mergedMesh.name = `merged_${partName}`;
+    }
+    container.add(mergedMesh);
+    mergedAny = true;
+  }
+
+  if (!mergedAny) return;
+
+  // Prune empty intermediate wrapper groups created during assembly (e.g., corridor/finial/flower wrappers)
+  const pruneEmptyGroups = (obj: THREE.Object3D) => {
+    for (let i = obj.children.length - 1; i >= 0; i--) {
+      pruneEmptyGroups(obj.children[i]);
+    }
+    if (
+      obj !== container &&
+      obj.children.length === 0 &&
+      !(obj as THREE.Mesh).isMesh &&
+      !obj.userData.structuralPart &&
+      !shouldSkipSubtreeForMerge(obj)
+    ) {
+      obj.parent?.remove(obj);
+    }
+  };
+  pruneEmptyGroups(container);
+
+  // Dispose only old geometries no longer referenced by any surviving mesh in container
+  const survivingGeoms = new Set<THREE.BufferGeometry>();
+  container.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      if (m.geometry) survivingGeoms.add(m.geometry);
+    }
+  });
+  for (const oldG of oldGeometries) {
+    if (!survivingGeoms.has(oldG)) {
+      oldG.dispose();
+    }
+  }
+}
+
+function mergeStaticSubmeshes(root: THREE.Group): void {
+  // First merge static meshes inside animated/seasonal sub-groups (e.g., blossom sprigs, leaf spray cards, koi fins)
+  const subContainers: THREE.Object3D[] = [];
+  root.traverse((obj) => {
+    if (obj === root || (obj as THREE.Mesh).isMesh || obj.userData.structuralPart) return;
+    if (obj.userData.windSway || obj.userData.foliageRole || obj.userData.koiSwim) {
+      subContainers.push(obj);
+    }
+  });
+  for (let i = subContainers.length - 1; i >= 0; i--) {
+    mergeContainerStaticMeshes(subContainers[i], false);
+  }
+
+  let hasStructuralParts = false;
+  for (const child of root.children) {
+    if (child.userData.structuralPart) {
+      hasStructuralParts = true;
+      mergeContainerStaticMeshes(child, false);
+    }
+  }
+  if (!hasStructuralParts) {
+    mergeContainerStaticMeshes(root, false);
+  } else {
+    mergeContainerStaticMeshes(root, true);
+  }
+}
+
+// ============================================================================
 // Master Element Builder Dispatcher (All 35 Kinds!)
 // ============================================================================
 
@@ -3863,18 +4509,23 @@ export function buildGardenElementMesh(
       group = buildRectangularHall(el, 6.4, 4.0, 3.05, 1.95, {
         openFourSides: true,
         courtyardGrand: el.visualVariant === 'courtyard_hall',
+        defaultDougong: true,
+        allowCouplets: true,
       });
       break;
     case 'hall_mandarin':
       group = buildRectangularHall(el, 7.2, 4.6, 3.15, 2.1, {
         isMandarin: true,
         courtyardGrand: el.visualVariant === 'courtyard_hall',
+        defaultDougong: true,
+        allowCouplets: true,
       });
       break;
     case 'study':
       group = buildRectangularHall(el, 4.6, 3.2, 2.65, 1.38, {
         isStudy: true,
         courtyardGrand: el.visualVariant === 'courtyard_hall',
+        allowCouplets: true,
       });
       break;
     case 'pavilion_hex':
@@ -3893,12 +4544,15 @@ export function buildGardenElementMesh(
       group = buildRectangularHall(el, 5.4, 3.8, 2.7, 1.75, {
         doubleStory: true,
         courtyardGrand: el.visualVariant === 'courtyard_hall',
+        defaultDougong: true,
       });
       break;
     case 'waterside_lounge':
       group = buildRectangularHall(el, 4.8, 3.3, 2.65, 1.55, {
         openFront: true,
         stonePiers: true,
+        defaultDougong: true,
+        allowCouplets: true,
       });
       break;
     case 'stone_boat':
@@ -3974,6 +4628,8 @@ export function buildGardenElementMesh(
   group.userData.layer = el.layer;
   group.userData.baseY = el.yOffset ?? 0;
 
+  mergeStaticSubmeshes(group);
+
   group.position.set(el.x, el.yOffset ?? 0, el.z);
   group.rotation.y = (el.rotation * Math.PI) / 180;
   group.scale.setScalar(el.scale || 1);
@@ -4025,7 +4681,7 @@ const SEASON_COLORS: Record<
     maple: 0xc83724,
     bamboo: 0x4c6e45,
     banana: 0x7a8543,
-    lotusPad: 0x756c47,
+    lotusPad: 0x6b5d3c,
     plumBlossom: 0xd95674,
     deciduousLeaf: 0xa6833c,
   },
@@ -4035,7 +4691,7 @@ const SEASON_COLORS: Record<
     maple: 0x6d584b,
     bamboo: 0x3c5b40,
     banana: 0x6d6e52,
-    lotusPad: 0x5d5748,
+    lotusPad: 0x594a34,
     plumBlossom: 0xcf2f4c,
     deciduousLeaf: 0x6e604b,
   },
@@ -4140,7 +4796,8 @@ export function applyAtmosphereToElementGroup(
       } else if (role === 'lotus_flower') {
         obj.visible = season === 'summer';
       } else if (role === 'lotus_pad') {
-        obj.visible = season !== 'winter';
+        // Withered lotus pads (残荷) remain visible year-round and shift to bronze/olive in autumn/winter
+        obj.visible = true;
       } else if (role === 'willow' || role === 'maple' || role === 'banana') {
         // Deciduous trees reveal bare sculpted branch/twig silhouettes in winter!
         obj.visible = season !== 'winter';
@@ -4191,10 +4848,21 @@ export function disposeElementGroup(group: THREE.Object3D): void {
     plaqueKeys.length = 0;
   }
 
+  const coupletKeys = group.userData.coupletKeys as string[] | undefined;
+  if (Array.isArray(coupletKeys)) {
+    for (const key of coupletKeys) {
+      releaseCoupletTexture(key);
+    }
+    coupletKeys.length = 0;
+  }
+
   const geos = new Set<THREE.BufferGeometry>();
   const mats = new Set<THREE.Material>();
 
   group.traverse((obj) => {
+    if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+      (obj as THREE.InstancedMesh).dispose();
+    }
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) geos.add(mesh.geometry);

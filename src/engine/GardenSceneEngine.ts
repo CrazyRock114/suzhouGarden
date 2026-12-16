@@ -365,7 +365,7 @@ export class GardenSceneEngine {
   private controls: OrbitControls;
 
   // Sky Dome & Procedural IBL
-  private pmremGenerator: THREE.PMREMGenerator;
+  private pmremGenerator: THREE.PMREMGenerator | null = null;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private skyDome: THREE.Mesh;
   private skyUniforms: {
@@ -447,10 +447,16 @@ export class GardenSceneEngine {
   private ghostKind: ElementKind | null = null;
   private brushRing: THREE.Mesh;
 
-  // Weather particle & mist systems
+  // Weather & seasonal particle / mist systems
   private rainLines: THREE.LineSegments | null = null;
   private snowPoints: THREE.Points | null = null;
   private snowTex: THREE.CanvasTexture;
+  private seasonalParticles: THREE.Points | null = null;
+  private seasonalTex: THREE.CanvasTexture | null = null;
+  private seasonalPhases = new Float32Array(180);
+  private seasonalSpeeds = new Float32Array(180);
+  private seasonalMode: 'none' | 'spring' | 'autumn' | 'firefly' = 'none';
+  private seasonalColorScratch = new THREE.Color();
   private mistGroup: THREE.Group;
   private mistTex: THREE.CanvasTexture;
   private mistWisps: MistWisp[] = [];
@@ -658,17 +664,7 @@ export class GardenSceneEngine {
     const rtW = Math.min(1024, Math.max(128, Math.floor(initW * 0.5)));
     const rtH = Math.min(1024, Math.max(128, Math.floor(initH * 0.5)));
     this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
-    this.reflector = new Reflector(this.reflectorGeo, {
-      clipBias: 0.003,
-      textureWidth: rtW,
-      textureHeight: rtH,
-      color: 0x8eaeb0,
-      multisample: 0,
-    });
-    this.reflector.position.set(0, -0.09, 0);
-    this.reflector.rotation.x = -Math.PI / 2;
-    this.reflector.updateMatrixWorld(true);
-    this.reflectorInvWorld.copy(this.reflector.matrixWorld).invert();
+    this.reflector = this.createReflector(this.reflectorGeo, rtW, rtH);
 
     this.waterUniforms = {
       uTime: { value: 0 },
@@ -722,12 +718,14 @@ export class GardenSceneEngine {
     this.scene.add(this.brushRing);
 
     this.snowTex = this.createSnowflakeTexture();
+    this.seasonalTex = this.createSeasonalParticleTexture();
     this.mistTex = this.createMistTexture();
     this.mistGroup = new THREE.Group();
     this.mistGroup.name = 'jiangnan_mist_wisps';
     this.mistGroup.visible = false;
     this.scene.add(this.mistGroup);
     this.initWeatherParticles();
+    this.initSeasonalParticles();
     this.initMistWisps();
 
     // 9. Events & Resize
@@ -802,6 +800,7 @@ export class GardenSceneEngine {
 
     // 6. Re-apply current atmosphere & deconstruction visibility
     this.applyDeconstructImmediate();
+    this.syncSeasonalParticles(prevId !== next.id || prevGridSize !== next.gridSize);
     this.updateSelectionBracket();
 
     // 7. Frame camera smoothly when switching to a new garden
@@ -961,6 +960,12 @@ export class GardenSceneEngine {
       (this.snowPoints.material as THREE.Material).dispose();
       this.snowPoints = null;
     }
+    if (this.seasonalParticles) {
+      this.scene.remove(this.seasonalParticles);
+      this.seasonalParticles.geometry.dispose();
+      (this.seasonalParticles.material as THREE.Material).dispose();
+      this.seasonalParticles = null;
+    }
     if (this.ghostGroup) {
       this.scene.remove(this.ghostGroup);
       disposeElementGroup(this.ghostGroup);
@@ -973,17 +978,30 @@ export class GardenSceneEngine {
     this.disposeLayerDatums();
     this.cornerRailMat.dispose();
     this.snowTex.dispose();
+    if (this.seasonalTex) {
+      this.seasonalTex.dispose();
+      this.seasonalTex = null;
+    }
 
     this.waterUniforms.tReflect.value = null;
-    this.reflectorGeo.dispose();
-    this.reflector.dispose();
+    if (!this.contextLost) {
+      this.reflectorGeo.dispose();
+      this.reflector.dispose();
+    }
 
     this.scene.environment = null;
     if (this.envTarget) {
-      this.envTarget.dispose();
+      if (!this.contextLost) {
+        this.envTarget.dispose();
+      }
       this.envTarget = null;
     }
-    this.pmremGenerator.dispose();
+    if (this.pmremGenerator) {
+      if (!this.contextLost) {
+        this.pmremGenerator.dispose();
+      }
+      this.pmremGenerator = null;
+    }
 
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
@@ -1005,6 +1023,9 @@ export class GardenSceneEngine {
       el.plaqueText ?? '',
       el.label ?? '',
       el.rockeryType ?? '',
+      el.coupletUpper ?? '',
+      el.coupletLower ?? '',
+      String(el.hasDougong ?? ''),
     ].join('|');
   }
 
@@ -1123,12 +1144,34 @@ export class GardenSceneEngine {
     return h;
   }
 
+  private createReflector(
+    geo: THREE.PlaneGeometry,
+    rtW: number,
+    rtH: number,
+  ): Reflector {
+    const reflector = new Reflector(geo, {
+      clipBias: 0.003,
+      textureWidth: rtW,
+      textureHeight: rtH,
+      color: 0x8eaeb0,
+      multisample: 0,
+    });
+    reflector.position.set(0, -0.09, 0);
+    reflector.rotation.x = -Math.PI / 2;
+    reflector.updateMatrixWorld(true);
+    this.reflectorInvWorld.copy(reflector.matrixWorld).invert();
+    return reflector;
+  }
+
   private disposeMeshTree(root: THREE.Object3D) {
     const disposedGeos = new Set<THREE.BufferGeometry>();
     const disposedMats = new Set<THREE.Material>();
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+        (obj as THREE.InstancedMesh).dispose();
+      }
       if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
         disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
@@ -1145,6 +1188,24 @@ export class GardenSceneEngine {
 
   private disposeTerrainResources() {
     const terrainLayer = this.layerGroups.terrain;
+    if (this.contextLost) {
+      if (this.terrainMesh) {
+        terrainLayer.remove(this.terrainMesh);
+        this.terrainMesh = null;
+      }
+      this.shorelineGroup.clear();
+      this.terrainTexture = null;
+      this.terrainBumpTex = null;
+      this.terrainRoughnessTex = null;
+      this.shoreDepthTex = null;
+      this.waterUniforms.tShoreDepth.value = null;
+      if (this.waterMesh) {
+        terrainLayer.remove(this.waterMesh);
+        this.waterMesh = null;
+      }
+      return;
+    }
+
     if (this.terrainMesh) {
       terrainLayer.remove(this.terrainMesh);
       this.disposeMeshTree(this.terrainMesh);
@@ -1173,6 +1234,10 @@ export class GardenSceneEngine {
   private rebuildTerrain(bp: GardenBlueprint) {
     const terrainLayer = this.layerGroups.terrain;
     this.disposeTerrainResources();
+    if (this.contextLost) {
+      this.terrainSignature = '';
+      return;
+    }
 
     const totalSpan = bp.gridSize * bp.cellSize;
     const half = totalSpan / 2;
@@ -1821,7 +1886,7 @@ export class GardenSceneEngine {
   // ==========================================================================
 
   private updateEnvironmentIBL(envIntensity: number) {
-    if (this.contextLost) return;
+    if (this.contextLost || !this.pmremGenerator) return;
     const envScene = new THREE.Scene();
     const envGeo = new THREE.SphereGeometry(12, 20, 14);
     const envMat = new THREE.ShaderMaterial({
@@ -2010,6 +2075,7 @@ export class GardenSceneEngine {
     for (const w of this.mistWisps) {
       w.sprite.material.color.setHex(timeOfDay === 'night' ? 0x627488 : 0xeef4f5);
     }
+    this.syncSeasonalParticles(false);
   }
 
   private getEffectiveFogDensity(): number {
@@ -2034,6 +2100,156 @@ export class GardenSceneEngine {
     const t = new THREE.CanvasTexture(c);
     t.needsUpdate = true;
     return t;
+  }
+
+  private createSeasonalParticleTexture(): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 48;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.translate(24, 24);
+      ctx.rotate(-0.35);
+      const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 19);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+      grad.addColorStop(0.55, 'rgba(255, 255, 255, 0.78)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  private initSeasonalParticles() {
+    const count = 180;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const rx = hash2(i, 13.7) - 0.5;
+      const ry = hash2(i, 29.1);
+      const rz = hash2(i, 47.3) - 0.5;
+      positions[i * 3] = rx * 42;
+      positions[i * 3 + 1] = 0.4 + ry * 11.5;
+      positions[i * 3 + 2] = rz * 42;
+
+      colors[i * 3] = 1;
+      colors[i * 3 + 1] = 1;
+      colors[i * 3 + 2] = 1;
+
+      this.seasonalPhases[i] = hash2(i, 71.9) * Math.PI * 2;
+      this.seasonalSpeeds[i] = 0.72 + hash2(i, 93.3) * 0.68;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 75);
+
+    const mat = new THREE.PointsMaterial({
+      map: this.seasonalTex,
+      size: 0.3,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: false,
+    });
+    this.seasonalParticles = new THREE.Points(geo, mat);
+    this.seasonalParticles.name = 'seasonal_floating_particles';
+    this.seasonalParticles.visible = false;
+    this.seasonalParticles.frustumCulled = false;
+    this.scene.add(this.seasonalParticles);
+  }
+
+  private syncSeasonalParticles(reseedPositions: boolean) {
+    if (!this.seasonalParticles) return;
+
+    const dec = this.deconstruct;
+    const deconstructHidden =
+      dec.enabled && (dec.layerExplosion > 0.05 || !dec.visibleLayers.flora);
+
+    const { season, timeOfDay, weather } = this.atmosphere;
+    let nextMode: 'none' | 'spring' | 'autumn' | 'firefly' = 'none';
+    if (!deconstructHidden) {
+      if (season === 'spring' && weather !== 'snow') {
+        nextMode = 'spring';
+      } else if (season === 'autumn' && weather !== 'snow') {
+        nextMode = 'autumn';
+      } else if (season === 'summer' && timeOfDay === 'night' && weather === 'clear') {
+        nextMode = 'firefly';
+      }
+    }
+
+    if (nextMode === 'none') {
+      this.seasonalParticles.visible = false;
+      this.seasonalMode = 'none';
+      return;
+    }
+
+    const modeChanged = this.seasonalMode !== nextMode;
+    this.seasonalMode = nextMode;
+    this.seasonalParticles.visible = true;
+
+    const geo = this.seasonalParticles.geometry;
+    const mat = this.seasonalParticles.material as THREE.PointsMaterial;
+
+    if (modeChanged || reseedPositions) {
+      const half = this.blueprint
+        ? Math.max(10, (this.blueprint.gridSize * this.blueprint.cellSize) * 0.48)
+        : 21;
+      const posAttr = geo.attributes.position as THREE.BufferAttribute;
+      const posArr = posAttr.array as Float32Array;
+      const count = this.seasonalPhases.length;
+
+      for (let i = 0; i < count; i++) {
+        const idx3 = i * 3;
+        if (reseedPositions || Math.abs(posArr[idx3]) > half || Math.abs(posArr[idx3 + 2]) > half) {
+          posArr[idx3] = (hash2(i, 13.7) - 0.5) * 2 * half;
+          posArr[idx3 + 2] = (hash2(i, 47.3) - 0.5) * 2 * half;
+        }
+        if (modeChanged || reseedPositions) {
+          const ry = hash2(i, 29.1);
+          posArr[idx3 + 1] =
+            nextMode === 'firefly' ? 0.35 + ry * 2.55 : 0.4 + ry * 11.6;
+        }
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    if (modeChanged) {
+      const colAttr = geo.attributes.color as THREE.BufferAttribute;
+      const colArr = colAttr.array as Float32Array;
+      const palette =
+        nextMode === 'spring'
+          ? [0xf6c5cf, 0xfae6eb, 0xf2aebc]
+          : nextMode === 'autumn'
+            ? [0xb83828, 0xd67c2e, 0xe3b838]
+            : [0xf7da72, 0xfae48e, 0xf2c94c];
+
+      for (let i = 0; i < this.seasonalPhases.length; i++) {
+        this.seasonalColorScratch.setHex(palette[i % palette.length]);
+        const idx3 = i * 3;
+        colArr[idx3] = this.seasonalColorScratch.r;
+        colArr[idx3 + 1] = this.seasonalColorScratch.g;
+        colArr[idx3 + 2] = this.seasonalColorScratch.b;
+      }
+      colAttr.needsUpdate = true;
+
+      if (nextMode === 'spring') {
+        mat.size = 0.28;
+        mat.opacity = 0.84;
+      } else if (nextMode === 'autumn') {
+        mat.size = 0.36;
+        mat.opacity = 0.9;
+      } else {
+        mat.size = 0.26;
+        mat.opacity = 0.88;
+      }
+    }
   }
 
   private createMistTexture(): THREE.CanvasTexture {
@@ -2182,6 +2398,78 @@ export class GardenSceneEngine {
         w.sprite.position.z = w.baseZ + Math.cos(this.elapsedTotal * 0.32 + w.phase) * 1.4;
       }
     }
+
+    if (this.seasonalParticles?.visible && this.seasonalMode !== 'none') {
+      const attr = this.seasonalParticles.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      const half = this.blueprint
+        ? Math.max(10, (this.blueprint.gridSize * this.blueprint.cellSize) * 0.48)
+        : 21;
+      const t = this.elapsedTotal;
+      const count = this.seasonalPhases.length;
+
+      if (this.seasonalMode === 'spring') {
+        for (let i = 0; i < count; i++) {
+          const idx = i * 3;
+          const phase = this.seasonalPhases[i];
+          const spd = this.seasonalSpeeds[i];
+          arr[idx] += (0.42 + Math.sin(t * 1.1 + phase) * 0.36) * dt;
+          arr[idx + 1] -= 0.72 * spd * dt;
+          arr[idx + 2] += Math.cos(t * 0.85 + phase) * 0.28 * dt;
+
+          if (arr[idx + 1] < 0.08) {
+            arr[idx + 1] = 10.5 + (phase % 2.5);
+            arr[idx] = (hash2(i + Math.floor(t), 3.1) - 0.5) * 2 * half;
+            arr[idx + 2] = (hash2(i + Math.floor(t), 7.7) - 0.5) * 2 * half;
+          } else {
+            if (arr[idx] > half) arr[idx] -= half * 2;
+            else if (arr[idx] < -half) arr[idx] += half * 2;
+            if (arr[idx + 2] > half) arr[idx + 2] -= half * 2;
+            else if (arr[idx + 2] < -half) arr[idx + 2] += half * 2;
+          }
+        }
+      } else if (this.seasonalMode === 'autumn') {
+        for (let i = 0; i < count; i++) {
+          const idx = i * 3;
+          const phase = this.seasonalPhases[i];
+          const spd = this.seasonalSpeeds[i];
+          arr[idx] += Math.sin(t * 1.65 + phase) * 0.88 * dt;
+          arr[idx + 1] -= 1.05 * spd * dt;
+          arr[idx + 2] += Math.cos(t * 1.35 + phase * 1.3) * 0.62 * dt;
+
+          if (arr[idx + 1] < 0.08) {
+            arr[idx + 1] = 10.8 + (phase % 2.4);
+            arr[idx] = (hash2(i + Math.floor(t), 5.3) - 0.5) * 2 * half;
+            arr[idx + 2] = (hash2(i + Math.floor(t), 9.1) - 0.5) * 2 * half;
+          } else {
+            if (arr[idx] > half) arr[idx] -= half * 2;
+            else if (arr[idx] < -half) arr[idx] += half * 2;
+            if (arr[idx + 2] > half) arr[idx + 2] -= half * 2;
+            else if (arr[idx + 2] < -half) arr[idx + 2] += half * 2;
+          }
+        }
+      } else if (this.seasonalMode === 'firefly') {
+        for (let i = 0; i < count; i++) {
+          const idx = i * 3;
+          const phase = this.seasonalPhases[i];
+          const spd = this.seasonalSpeeds[i];
+          arr[idx] += Math.sin(t * 0.85 * spd + phase) * 0.42 * dt;
+          arr[idx + 1] += Math.sin(t * 1.45 * spd + phase * 1.7) * 0.24 * dt;
+          arr[idx + 2] += Math.cos(t * 0.78 * spd + phase * 0.9) * 0.42 * dt;
+
+          if (arr[idx + 1] < 0.3) arr[idx + 1] = 0.3;
+          else if (arr[idx + 1] > 3.1) arr[idx + 1] = 3.1;
+          if (arr[idx] > half) arr[idx] -= half * 2;
+          else if (arr[idx] < -half) arr[idx] += half * 2;
+          if (arr[idx + 2] > half) arr[idx + 2] -= half * 2;
+          else if (arr[idx + 2] < -half) arr[idx + 2] += half * 2;
+        }
+        const mat = this.seasonalParticles.material as THREE.PointsMaterial;
+        mat.opacity = 0.65 + Math.sin(t * 2.6) * 0.23;
+      }
+
+      attr.needsUpdate = true;
+    }
   }
 
   // ==========================================================================
@@ -2245,6 +2533,7 @@ export class GardenSceneEngine {
 
     this.sightlinesGroup.visible = dec.showSightlines;
     this.tourPathGroup.visible = dec.showTourPath;
+    this.syncSeasonalParticles(false);
   }
 
   private animateDeconstructLerp(dt: number) {
@@ -2459,6 +2748,9 @@ export class GardenSceneEngine {
           });
         } else if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
+          if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+            (obj as THREE.InstancedMesh).dispose();
+          }
           if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
             disposedGeos.add(mesh.geometry);
             mesh.geometry.dispose();
@@ -3533,15 +3825,36 @@ export class GardenSceneEngine {
     e.preventDefault();
     this.contextLost = true;
     this.cancelActiveInteractions();
+
+    // Clear GPU-only handles from the lost context without invoking .dispose() on dead GL handles
+    this.scene.environment = null;
+    this.envTarget = null;
+    this.pmremGenerator = null;
+    this.seasonalTex = null;
+    if (this.seasonalParticles) {
+      this.scene.remove(this.seasonalParticles);
+      this.seasonalParticles = null;
+    }
+    this.waterUniforms.tReflect.value = null;
+    this.waterUniforms.uHasReflection.value = 0.0;
+
     this.callbacks.onContextLost?.();
   };
 
   private onContextRestored = () => {
     if (this.disposed) return;
     this.contextLost = false;
-    this.pmremGenerator.dispose();
+
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
+
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const rtW = Math.min(1024, Math.max(128, Math.floor(w * 0.5)));
+    const rtH = Math.min(1024, Math.max(128, Math.floor(h * 0.5)));
+    this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
+    this.reflector = this.createReflector(this.reflectorGeo, rtW, rtH);
+    this.waterUniforms.tReflect.value = this.reflector.getRenderTarget().texture;
 
     if (this.terrainTexture) this.terrainTexture.needsUpdate = true;
     if (this.terrainBumpTex) this.terrainBumpTex.needsUpdate = true;
@@ -3550,7 +3863,17 @@ export class GardenSceneEngine {
     this.snowTex.needsUpdate = true;
     this.mistTex.needsUpdate = true;
 
+    this.seasonalTex = this.createSeasonalParticleTexture();
+    this.seasonalMode = 'none';
+    this.initSeasonalParticles();
+
+    if (this.blueprint && !this.terrainMesh) {
+      this.terrainSignature = `${this.blueprint.gridSize}_${this.blueprint.cellSize}_${this.blueprint.terrain.map((r) => r.join('')).join('|')}`;
+      this.rebuildTerrain(this.blueprint);
+    }
+
     this.applyAtmosphereVisuals();
+    this.syncSeasonalParticles(true);
     this.callbacks.onContextRestored?.();
   };
 
@@ -3579,7 +3902,7 @@ export class GardenSceneEngine {
   }
 
   private handleResize() {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
