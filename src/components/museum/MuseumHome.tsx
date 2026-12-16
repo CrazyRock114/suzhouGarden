@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -10,17 +10,46 @@ import {
   Layers,
   Map as MapIcon,
   Moon,
+  RotateCcw,
   Sparkles,
   Star,
   Sun,
 } from 'lucide-react';
-import { ALL_GARDENS, HERITAGE_NINE } from '../../data';
-import { GardenViewport } from '../../engine/GardenViewport';
+import {
+  HERITAGE_NINE,
+  OFFICIAL_BATCH_COUNTS,
+  TOTAL_OFFICIAL_GARDENS,
+} from '../../data';
 import { generateBlueprintForGarden } from '../../engine/blueprintGenerator';
 import { useMuseumStore } from '../../store/museumStore';
 import type { AtmosphereState, Season, TimeOfDay } from '../../types/blueprint';
 import type { GardenBatch, GardenEra } from '../../types/garden';
 import { DossierSlideOver } from '../dossier/EncyclopediaDossier';
+
+const loadGardenViewport = () =>
+  import('../../engine/GardenViewport').then((m) => ({
+    default: m.GardenViewport,
+  }));
+
+const BATCH_FALLBACK_SAMPLES: Record<GardenBatch, string[]> = {
+  1: ['拙政园', '留园', '网师园', '沧浪亭'],
+  2: ['退思园', '曾园', '赵园', '燕园'],
+  3: ['静思园', '寒山别业', '师俭堂锄经园', '明轩实样'],
+  4: ['苏州博物馆花园', '东山雕花楼', '全晋会馆', '忠王府'],
+};
+
+const HeroViewportPlaceholder: React.FC<{ gardenName?: string }> = ({
+  gardenName,
+}) => (
+  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#181F26] via-[#212D35] to-[#12181E]">
+    <div className="flex flex-col items-center gap-3 text-center text-[#F6F2E9]/70">
+      <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#E5B977]/20 border-t-[#E5B977]" />
+      <span className="font-serif-sc text-xs tracking-[0.2em]">
+        {gardenName ? `正在点亮「${gardenName}」实时三维实景…` : '三维实景载入中…'}
+      </span>
+    </div>
+  </div>
+);
 
 const formatEra = (era: GardenEra) =>
   ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
@@ -39,26 +68,44 @@ const HERO_TIMES: Array<{ id: TimeOfDay; label: string }> = [
 ];
 
 class ViewportErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallbackTitle: string },
+  { children: React.ReactNode; fallbackTitle: string; onRetry?: () => void },
   { hasError: boolean }
 > {
-  constructor(props: { children: React.ReactNode; fallbackTitle: string }) {
+  constructor(props: {
+    children: React.ReactNode;
+    fallbackTitle: string;
+    onRetry?: () => void;
+  }) {
     super(props);
     this.state = { hasError: false };
   }
   static getDerivedStateFromError() {
     return { hasError: true };
   }
+  handleRetry = () => {
+    this.props.onRetry?.();
+    this.setState({ hasError: false });
+  };
   render() {
     if (this.state.hasError) {
       return (
         <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1C262E] via-[#27353D] to-[#161E24] p-8 text-center text-[#F6F2E9]">
-          <div className="max-w-md space-y-2">
+          <div className="max-w-md space-y-3">
             <span className="seal-stamp px-2.5 py-1 text-xs">三维展厅</span>
             <p className="font-serif-sc text-xl font-bold">{this.props.fallbackTitle}</p>
             <p className="text-xs text-[#F6F2E9]/70">
-              当前浏览器环境未启用 WebGL 硬件渲染，可继续浏览百园百科、地理舆图与营造图谱。
+              当前三维实景加载受阻或浏览器环境未启用 WebGL 硬件渲染，可重试载入或继续浏览百园百科与营造图谱。
             </p>
+            {this.props.onRetry && (
+              <button
+                type="button"
+                onClick={this.handleRetry}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-[#F6F2E9]/25 bg-[#F6F2E9]/10 px-3.5 py-1.5 text-xs font-medium text-[#F6F2E9] transition-colors hover:bg-[#F6F2E9]/20"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>重新载入三维实景</span>
+              </button>
+            )}
           </div>
         </div>
       );
@@ -69,6 +116,7 @@ class ViewportErrorBoundary extends React.Component<
 
 export const MuseumHome: React.FC = () => {
   const {
+    allGardens,
     setActiveTab,
     openGardenInImmerse,
     openDossier,
@@ -79,7 +127,13 @@ export const MuseumHome: React.FC = () => {
   } = useMuseumStore();
 
   const [heroGardenId, setHeroGardenId] = useState<string>(
-    () => HERITAGE_NINE[0]?.id ?? ALL_GARDENS[0]?.id ?? 'zhuozhengyuan',
+    () => HERITAGE_NINE[0]?.id ?? allGardens[0]?.id ?? 'zhuozhengyuan',
+  );
+  const [viewportRetryKey, setViewportRetryKey] = useState(0);
+  const GardenViewport = useMemo(
+    () => React.lazy(loadGardenViewport),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewportRetryKey],
   );
   const [heroAtmosphere, setHeroAtmosphere] = useState<AtmosphereState>({
     season: 'spring',
@@ -92,10 +146,10 @@ export const MuseumHome: React.FC = () => {
   const heroGarden = useMemo(
     () =>
       HERITAGE_NINE.find((g) => g.id === heroGardenId) ??
-      ALL_GARDENS.find((g) => g.id === heroGardenId) ??
+      allGardens.find((g) => g.id === heroGardenId) ??
       HERITAGE_NINE[0] ??
-      ALL_GARDENS[0],
-    [heroGardenId],
+      allGardens[0],
+    [heroGardenId, allGardens],
   );
 
   const heroBlueprint = useMemo(
@@ -127,14 +181,18 @@ export const MuseumHome: React.FC = () => {
       },
     ];
     return defs.map((d) => {
-      const list = ALL_GARDENS.filter((g) => g.batch === d.batch);
+      const list = allGardens.filter((g) => g.batch === d.batch);
+      const samples =
+        list.length >= 4
+          ? list.slice(0, 4).map((g) => g.name)
+          : BATCH_FALLBACK_SAMPLES[d.batch];
       return {
         ...d,
-        count: list.length,
-        samples: list.slice(0, 4).map((g) => g.name),
+        count: OFFICIAL_BATCH_COUNTS[d.batch],
+        samples,
       };
     });
-  }, []);
+  }, [allGardens]);
 
   const handleJumpBatch = (batch: GardenBatch) => {
     resetFilterCriteria();
@@ -154,15 +212,22 @@ export const MuseumHome: React.FC = () => {
         {/* Live Auto-Orbiting 3D Suzhou Garden Canvas */}
         <div className="absolute inset-0">
           {heroBlueprint && (
-            <ViewportErrorBoundary fallbackTitle={heroGarden?.name ?? '苏州古典园林'}>
-              <GardenViewport
-                blueprint={heroBlueprint}
-                cameraMode="orbit"
-                atmosphere={heroAtmosphere}
-                interactiveMode="tour"
-                autoRotateDemo={true}
-                className="h-full w-full"
-              />
+            <ViewportErrorBoundary
+              fallbackTitle={heroGarden?.name ?? '苏州古典园林'}
+              onRetry={() => setViewportRetryKey((k) => k + 1)}
+            >
+              <Suspense
+                fallback={<HeroViewportPlaceholder gardenName={heroGarden?.name} />}
+              >
+                <GardenViewport
+                  blueprint={heroBlueprint}
+                  cameraMode="orbit"
+                  atmosphere={heroAtmosphere}
+                  interactiveMode="tour"
+                  autoRotateDemo={true}
+                  className="h-full w-full"
+                />
+              </Suspense>
             </ViewportErrorBoundary>
           )}
         </div>
@@ -249,7 +314,7 @@ export const MuseumHome: React.FC = () => {
                 </h1>
                 <p className="max-w-xl text-sm leading-7 text-[#F6F2E9]/88 sm:text-base">
                   收录四批《苏州园林名录》全部{' '}
-                  <strong className="text-[#F1D59B]">{ALL_GARDENS.length} 座园林</strong>
+                  <strong className="text-[#F1D59B]">{TOTAL_OFFICIAL_GARDENS} 座园林</strong>
                   与九大世界文化遗产——可第一人称穿廊步游、六层立体拆解苏作营造、以任意名园为蓝本 DIY 改建，亦可从零营建您的江南私园。
                 </p>
               </div>
@@ -259,7 +324,7 @@ export const MuseumHome: React.FC = () => {
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-[#F6F2E9]/18 py-2.5 text-xs text-[#F6F2E9]/90">
               <span>
                 <strong className="font-serif-sc text-base text-[#F1D59B]">
-                  {ALL_GARDENS.length}
+                  {TOTAL_OFFICIAL_GARDENS}
                 </strong>{' '}
                 座名录园林
               </span>
@@ -602,7 +667,7 @@ export const MuseumHome: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#181F26] px-4 py-2 text-xs font-medium text-[#F6F2E9] hover:bg-[#A9382C]"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#E5B977]" />
-              浏览全部 {ALL_GARDENS.length} 座名录园林
+              浏览全部 {TOTAL_OFFICIAL_GARDENS} 座名录园林
             </button>
           </div>
 

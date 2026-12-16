@@ -31,7 +31,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { ALL_GARDENS, GARDEN_BY_ID, HERITAGE_NINE } from '../../data';
+import { HERITAGE_NINE } from '../../data';
 import { GardenViewport } from '../../engine/GardenViewport';
 import { generateBlueprintForGarden } from '../../engine/blueprintGenerator';
 import { ELEMENT_CATALOG_BY_KIND } from '../../engine/elementCatalog';
@@ -147,6 +147,11 @@ class ExperienceViewportGuard extends React.Component<
 
 export const GardenExperienceView: React.FC = () => {
   const {
+    allGardens,
+    gardenById,
+    catalogLoaded,
+    catalogError,
+    ensureCatalogLoaded,
     selectedGardenId,
     setSelectedGardenId,
     experienceMode,
@@ -197,6 +202,13 @@ export const GardenExperienceView: React.FC = () => {
   const activeViewpointIdxRef = useRef<number>(activeViewpointIndex);
   activeViewpointIdxRef.current = activeViewpointIndex;
 
+  // Ensure full 108-garden catalog is hydrated on mount or when deep-linking
+  useEffect(() => {
+    if (!catalogLoaded || (selectedGardenId && !gardenById[selectedGardenId])) {
+      void ensureCatalogLoaded().catch(() => {});
+    }
+  }, [catalogLoaded, selectedGardenId, gardenById, ensureCatalogLoaded]);
+
   // Automatically frame the 6-layer exploded stack in isometric view only when transitioning into deconstruct mode
   useEffect(() => {
     if (
@@ -212,13 +224,19 @@ export const GardenExperienceView: React.FC = () => {
     prevExperienceModeRef.current = experienceMode;
   }, [experienceMode, cameraMode, setCameraMode]);
 
-  const garden = useMemo(
-    () =>
-      GARDEN_BY_ID[selectedGardenId] ??
-      HERITAGE_NINE[0] ??
-      ALL_GARDENS[0],
-    [selectedGardenId],
+  const waitingForTargetHydration = Boolean(
+    selectedGardenId && !gardenById[selectedGardenId] && !catalogLoaded,
   );
+
+  const garden = useMemo(() => {
+    if (waitingForTargetHydration) return null;
+    return (
+      gardenById[selectedGardenId] ??
+      HERITAGE_NINE[0] ??
+      allGardens[0] ??
+      null
+    );
+  }, [waitingForTargetHydration, gardenById, selectedGardenId, allGardens]);
 
   const blueprint = useMemo(
     () => (garden ? generateBlueprintForGarden(garden) : null),
@@ -325,21 +343,21 @@ export const GardenExperienceView: React.FC = () => {
   const filteredSwitcherGardens = useMemo(() => {
     const q = switcherQuery.trim().toLowerCase();
     const list = q
-      ? ALL_GARDENS.filter(
+      ? allGardens.filter(
           (g) =>
             g.name.toLowerCase().includes(q) ||
             g.pinyin.toLowerCase().includes(q) ||
             g.district.includes(q) ||
             (g.alias && g.alias.toLowerCase().includes(q)),
         )
-      : ALL_GARDENS;
+      : allGardens;
     return [...list].sort(
       (a, b) =>
         Number(b.isWorldHeritage) - Number(a.isWorldHeritage) ||
         Number(b.isFlagship) - Number(a.isFlagship) ||
         a.batch - b.batch,
     );
-  }, [switcherQuery]);
+  }, [allGardens, switcherQuery]);
 
   const handleSelectGarden = (gardenId: string) => {
     setSelectedGardenId(gardenId);
@@ -413,10 +431,52 @@ export const GardenExperienceView: React.FC = () => {
     }
   };
 
-  if (!garden || !blueprint) {
+  if (waitingForTargetHydration || !garden || !blueprint) {
+    const failed = waitingForTargetHydration && Boolean(catalogError);
     return (
-      <div className="flex h-full items-center justify-center p-8 text-sm text-[#6E787B]">
-        正在加载园林三维数据……
+      <div className="flex h-full w-full items-center justify-center bg-[#F6F2E9] p-8">
+        <div className="xuan-card lattice-frame flex max-w-md flex-col items-center gap-3 rounded-2xl p-8 text-center animate-ink-in">
+          {failed ? (
+            <>
+              <p className="font-serif-sc text-lg font-bold text-[#A9382C]">
+                名录档案加载受阻
+              </p>
+              <p className="text-xs leading-6 text-[#6E787B]">
+                {catalogError}
+              </p>
+              <div className="mt-1 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void ensureCatalogLoaded().catch(() => {});
+                  }}
+                  className="rounded-lg bg-[#181F26] px-4 py-2 text-xs font-medium text-[#F6F2E9] transition-colors hover:bg-[#A9382C]"
+                >
+                  重新加载
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGardenId('zhuozhengyuan')}
+                  className="rounded-lg border border-[#2E3A42]/20 bg-[#FBF9F4] px-4 py-2 text-xs font-medium text-[#2E3A42] transition-colors hover:border-[#A9382C]"
+                >
+                  先览拙政园
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#A9382C]/20 border-t-[#A9382C]" />
+              <p className="font-serif-sc text-lg font-bold text-[#181F26]">
+                {waitingForTargetHydration
+                  ? '名录 108 园同步中…'
+                  : '正在加载园林三维数据……'}
+              </p>
+              <p className="text-xs leading-6 text-[#6E787B]">
+                正在调取《苏州园林名录》测绘档案与三维空间蓝本，请稍候片刻。
+              </p>
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -476,6 +536,26 @@ export const GardenExperienceView: React.FC = () => {
                       className="w-full rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] py-1.5 pl-8 pr-3 text-xs text-[#181F26] outline-none focus:border-[#A9382C]"
                     />
                   </div>
+                  {!catalogLoaded && !catalogError && (
+                    <div className="mt-1.5 flex items-center gap-1.5 px-1 text-[10px] text-[#7D5925]">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#A9382C]" />
+                      名录 108 园同步中…（当前已载入 {allGardens.length} 园）
+                    </div>
+                  )}
+                  {!catalogLoaded && catalogError && (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded-md bg-[#A9382C]/10 px-2 py-1 text-[10px] text-[#A9382C]">
+                      <span className="truncate">{catalogError}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void ensureCatalogLoaded().catch(() => {});
+                        }}
+                        className="shrink-0 rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
+                      >
+                        重新加载
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="museum-scroll max-h-80 overflow-y-auto p-1.5">
                   {filteredSwitcherGardens.map((g) => {

@@ -21,7 +21,15 @@ import type {
   TimeOfDay,
   Weather,
 } from '../types/blueprint';
-import type { GardenDossier, GardenFilterCriteria } from '../types/garden';
+import type { GardenDossier, GardenFilterCriteria, GardenRecord } from '../types/garden';
+import {
+  HERITAGE_NINE_RECORDS,
+  getAllGardensSync,
+  isCatalogHydrated,
+  isCatalogLoading,
+  loadFullGardensCatalog,
+  subscribeCatalogHydration,
+} from '../data';
 import {
   loadSavedGardens,
   tryDeleteCustomGarden,
@@ -215,6 +223,14 @@ export interface MuseumStoreValue {
   activeTab: MuseumTab;
   setActiveTab: (tab: MuseumTab) => void;
 
+  // 108-garden catalog hydration state
+  allGardens: GardenRecord[];
+  gardenById: Record<string, GardenRecord>;
+  catalogLoaded: boolean;
+  catalogLoading: boolean;
+  catalogError: string | null;
+  ensureCatalogLoaded: () => Promise<GardenRecord[]>;
+
   // Active garden & 8-dimension dossier drawer
   selectedGardenId: string;
   setSelectedGardenId: (gardenId: string) => void;
@@ -352,6 +368,97 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [compendiumSection, setCompendiumSection] =
     useState<CompendiumSection>('architecture');
 
+  const [allGardens, setAllGardens] = useState<GardenRecord[]>(() => {
+    const initial = getAllGardensSync();
+    return initial.length > 0 ? [...initial] : [...HERITAGE_NINE_RECORDS];
+  });
+  const [catalogLoaded, setCatalogLoaded] = useState<boolean>(() =>
+    isCatalogHydrated(),
+  );
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(() =>
+    isCatalogLoading(),
+  );
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  const gardenById = useMemo<Record<string, GardenRecord>>(() => {
+    const map: Record<string, GardenRecord> = {};
+    for (const garden of allGardens) {
+      map[garden.id] = garden;
+    }
+    return map;
+  }, [allGardens]);
+
+  const ensureCatalogLoaded = useCallback(async () => {
+    setCatalogError(null);
+    try {
+      const records = await loadFullGardensCatalog();
+      setCatalogError(null);
+      return records;
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : '名录数据加载失败，请重试';
+      setCatalogError(message);
+      throw err;
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncSnapshot = () => {
+      const hydrated = isCatalogHydrated();
+      setAllGardens([...getAllGardensSync()]);
+      setCatalogLoaded(hydrated);
+      setCatalogLoading(isCatalogLoading());
+      if (hydrated) {
+        setCatalogError(null);
+      }
+    };
+    syncSnapshot();
+    return subscribeCatalogHydration(syncSnapshot);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isCatalogHydrated()) return;
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(
+        () => {
+          void ensureCatalogLoaded().catch(() => {});
+        },
+        { timeout: 1200 },
+      );
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timerId = window.setTimeout(() => {
+      void ensureCatalogLoaded().catch(() => {});
+    }, 150);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [ensureCatalogLoaded]);
+
+  useEffect(() => {
+    if (
+      activeTab === 'atlas' ||
+      activeTab === 'immerse' ||
+      activeTab === 'studio' ||
+      activeTab === 'compendium'
+    ) {
+      if (!isCatalogHydrated()) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
+    }
+  }, [activeTab, ensureCatalogLoaded]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -365,12 +472,15 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const openDossier = useCallback(
     (gardenId: string, section: keyof GardenDossier = 'history') => {
+      if (gardenId && !gardenById[gardenId] && !isCatalogHydrated()) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
       setSelectedGardenId(gardenId);
       setDossierGardenId(gardenId);
       setDossierSection(section);
       setDossierOpen(true);
     },
-    [],
+    [gardenById, ensureCatalogLoaded],
   );
 
   const closeDossier = useCallback(() => {
@@ -383,6 +493,9 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const openGardenInImmerse = useCallback(
     (gardenId: string, enableDeconstruct = false, structureName?: string) => {
+      if (gardenId && !gardenById[gardenId] && !isCatalogHydrated()) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
       setSelectedGardenId(gardenId);
       setActiveViewpointIndex(0);
       setCameraMode(enableDeconstruct ? 'isometric' : 'orbit');
@@ -401,11 +514,14 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       }));
       setActiveTab('immerse');
     },
-    [],
+    [gardenById, ensureCatalogLoaded],
   );
 
   const openGardenMonograph = useCallback(
     (gardenId: string, section: keyof GardenDossier = 'history') => {
+      if (gardenId && !gardenById[gardenId] && !isCatalogHydrated()) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
       setSelectedGardenId(gardenId);
       setDossierGardenId(gardenId);
       setDossierSection(section);
@@ -413,16 +529,22 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setExperienceMode('dossier');
       setActiveTab('immerse');
     },
-    [],
+    [gardenById, ensureCatalogLoaded],
   );
 
-  const openGardenInStudio = useCallback((baseGardenId?: string | null) => {
-    setActiveSavedGardenId(null);
-    setStudioBaseGardenId(baseGardenId ?? null);
-    setStudioRequestNonce((n) => n + 1);
-    setDossierOpen(false);
-    setActiveTab('studio');
-  }, []);
+  const openGardenInStudio = useCallback(
+    (baseGardenId?: string | null) => {
+      if (baseGardenId && !gardenById[baseGardenId] && !isCatalogHydrated()) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
+      setActiveSavedGardenId(null);
+      setStudioBaseGardenId(baseGardenId ?? null);
+      setStudioRequestNonce((n) => n + 1);
+      setDossierOpen(false);
+      setActiveTab('studio');
+    },
+    [gardenById, ensureCatalogLoaded],
+  );
 
   const openSavedGardenInStudio = useCallback((savedId: string) => {
     setActiveSavedGardenId(savedId);
@@ -614,6 +736,12 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     () => ({
       activeTab,
       setActiveTab,
+      allGardens,
+      gardenById,
+      catalogLoaded,
+      catalogLoading,
+      catalogError,
+      ensureCatalogLoaded,
       selectedGardenId,
       setSelectedGardenId,
       dossierOpen,
@@ -677,6 +805,12 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       activeTab,
+      allGardens,
+      gardenById,
+      catalogLoaded,
+      catalogLoading,
+      catalogError,
+      ensureCatalogLoaded,
       selectedGardenId,
       dossierOpen,
       dossierGardenId,

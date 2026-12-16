@@ -15,7 +15,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { GARDEN_BY_ID } from '../../data';
 import { useMuseumStore } from '../../store/museumStore';
 import type { GardenBlueprint } from '../../types/blueprint';
 import type { GardenDossier, GardenEra, GardenRecord } from '../../types/garden';
@@ -978,6 +977,10 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
  */
 export const DossierSlideOver: React.FC = () => {
   const {
+    gardenById,
+    catalogLoaded,
+    catalogError,
+    ensureCatalogLoaded,
     dossierOpen,
     dossierGardenId,
     dossierSection,
@@ -987,6 +990,12 @@ export const DossierSlideOver: React.FC = () => {
     isFavoriteGarden,
     toggleFavoriteGarden,
   } = useMuseumStore();
+
+  useEffect(() => {
+    if (dossierOpen && dossierGardenId && !gardenById[dossierGardenId] && !catalogLoaded) {
+      void ensureCatalogLoaded().catch(() => {});
+    }
+  }, [dossierOpen, dossierGardenId, gardenById, catalogLoaded, ensureCatalogLoaded]);
 
   useEffect(() => {
     if (!dossierOpen) return;
@@ -1000,8 +1009,76 @@ export const DossierSlideOver: React.FC = () => {
   }, [dossierOpen, closeDossier]);
 
   if (!dossierOpen || !dossierGardenId) return null;
-  const garden = GARDEN_BY_ID[dossierGardenId];
-  if (!garden) return null;
+  const garden = gardenById[dossierGardenId];
+  if (!garden) {
+    if (!catalogLoaded) {
+      return (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#181F26]/55 backdrop-blur-xs"
+          onClick={closeDossier}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="加载八维图志"
+            className="relative flex h-full w-full max-w-4xl flex-col bg-[#F6F2E9] shadow-2xl animate-ink-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#2E3A42]/14 bg-[#F6F2E9]/95 px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="seal-stamp px-2 py-0.5 text-xs">八维图志</span>
+                <span className="font-serif-sc text-base font-bold text-[#181F26]">
+                  {catalogError ? '名录数据加载受阻' : '名录 108 园同步中…'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={closeDossier}
+                className="rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:bg-[#181F26] hover:text-white"
+                aria-label="关闭图志抽屉"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-1 items-center justify-center p-8">
+              <div className="xuan-card lattice-frame flex max-w-sm flex-col items-center gap-3 rounded-2xl p-8 text-center">
+                {catalogError ? (
+                  <>
+                    <p className="font-serif-sc text-base font-bold text-[#A9382C]">
+                      无法调阅名录园林八维图志
+                    </p>
+                    <p className="text-xs leading-5 text-[#6E787B]">
+                      {catalogError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void ensureCatalogLoaded().catch(() => {});
+                      }}
+                      className="mt-1 rounded-lg bg-[#181F26] px-4 py-2 text-xs font-medium text-[#F6F2E9] transition-colors hover:bg-[#A9382C]"
+                    >
+                      重新加载
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#A9382C]/20 border-t-[#A9382C]" />
+                    <p className="font-serif-sc text-base font-bold text-[#181F26]">
+                      正在调阅名录园林八维图志…
+                    </p>
+                    <p className="text-xs text-[#6E787B]">
+                      正在从《苏州园林名录》档案库同步史料、匾额与空间营造数据。
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+      );
+    }
+    return null;
+  }
 
   const favorited = isFavoriteGarden(garden.id);
 

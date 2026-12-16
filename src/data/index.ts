@@ -7,16 +7,10 @@ import type {
   HeritageLevel,
   SpatialArchetype,
 } from '../types/garden';
-import {
-  FLAGSHIP_GARDEN_RECORDS,
-  HERITAGE_NINE_RECORDS,
-  CLASSIC_FLAGSHIP_RECORDS,
-} from './gardensHeritage';
-import { REGISTRY_GARDEN_RECORDS } from './gardensRegistry';
-import { COMPENDIUM_DATA } from './compendium';
+import { HERITAGE_NINE_RECORDS, loadClassicFlagshipRecords } from './gardensHeritage';
+import { loadRegistryGardens } from './gardensRegistry';
 
-export { COMPENDIUM_DATA };
-export { HERITAGE_NINE_RECORDS, CLASSIC_FLAGSHIP_RECORDS, FLAGSHIP_GARDEN_RECORDS, REGISTRY_GARDEN_RECORDS };
+export { HERITAGE_NINE_RECORDS, loadClassicFlagshipRecords, loadRegistryGardens };
 
 const ERA_ORDER: Record<GardenEra, number> = {
   宋: 1,
@@ -28,48 +22,158 @@ const ERA_ORDER: Record<GardenEra, number> = {
 };
 
 /**
- * 全部108座《苏州园林名录》（第一至四批）官方正式园林完整数据集
- * 排序规则：世界文化遗产优先，其次旗舰名园，再次按批次与面积递减
+ * 《苏州园林名录》（第一至四批）官方园林总计108座与各批次法定数量
  */
-export const ALL_GARDENS: GardenRecord[] = [
-  ...FLAGSHIP_GARDEN_RECORDS,
-  ...REGISTRY_GARDEN_RECORDS,
-];
+export const TOTAL_OFFICIAL_GARDENS = 108;
+export const OFFICIAL_BATCH_COUNTS: Record<GardenBatch, number> = {
+  1: 33,
+  2: 26,
+  3: 31,
+  4: 18,
+};
 
 /**
- * 按唯一 ID 索引全部108座苏州园林
+ * 全部108座《苏州园林名录》（第一至四批）官方正式园林实时数据集
+ * 首屏同步初始化为9座世界文化遗产名园，完整名录按需异步注入（UNESCO 9 + Classic Flagship 24 + Batch 1-2 28 + Batch 3-4 47 = 108）
  */
-export const GARDEN_BY_ID: Record<string, GardenRecord> = Object.fromEntries(
-  ALL_GARDENS.map((garden) => [garden.id, garden]),
-);
+export const ALL_GARDENS: GardenRecord[] = [...HERITAGE_NINE_RECORDS];
 
 /**
- * 按官方中文园名（及别名简写）快速检索园林
+ * 按唯一 ID 索引已加载的苏州园林（随全量名录水合动态充实）
  */
-export const GARDEN_BY_NAME: Record<string, GardenRecord> = ALL_GARDENS.reduce<
-  Record<string, GardenRecord>
->((acc, garden) => {
-  acc[garden.name] = garden;
+export const GARDEN_BY_ID: Record<string, GardenRecord> = {};
+
+/**
+ * 按官方中文园名（及别名简写）快速检索园林（随全量名录水合动态充实）
+ */
+export const GARDEN_BY_NAME: Record<string, GardenRecord> = {};
+
+function indexGardenRecord(garden: GardenRecord): void {
+  GARDEN_BY_ID[garden.id] = garden;
+  GARDEN_BY_NAME[garden.name] = garden;
   if (garden.alias) {
     for (const part of garden.alias.split(/[·、/]/)) {
       const cleaned = part.trim();
-      if (cleaned && !acc[cleaned]) {
-        acc[cleaned] = garden;
+      if (cleaned && !GARDEN_BY_NAME[cleaned]) {
+        GARDEN_BY_NAME[cleaned] = garden;
       }
     }
   }
-  return acc;
-}, {});
+}
+
+for (const garden of ALL_GARDENS) {
+  indexGardenRecord(garden);
+}
 
 /**
- * 联合国教科文组织世界文化遗产九大名园
+ * 联合国教科文组织世界文化遗产九大名园（首屏同步可用）
  */
 export const HERITAGE_NINE: GardenRecord[] = HERITAGE_NINE_RECORDS;
 
 /**
- * 33座深度图志旗舰名园（含世遗九园 + 24座历代经典名园）
+ * 33座深度图志旗舰名园（初始包含世遗9园，水合完成后原地扩充至全部33座）
  */
-export const FLAGSHIP_GARDENS: GardenRecord[] = FLAGSHIP_GARDEN_RECORDS;
+export const FLAGSHIP_GARDENS: GardenRecord[] = [...HERITAGE_NINE_RECORDS];
+
+let catalogHydrated = false;
+let catalogLoading = false;
+let catalogHydrationPromise: Promise<GardenRecord[]> | null = null;
+const hydrationListeners = new Set<() => void>();
+
+function notifyCatalogHydration(): void {
+  for (const listener of Array.from(hydrationListeners)) {
+    try {
+      listener();
+    } catch {
+      // Keep notifying remaining listeners if one subscriber fails
+    }
+  }
+}
+
+export function isCatalogHydrated(): boolean {
+  return catalogHydrated;
+}
+
+export function isCatalogLoading(): boolean {
+  return catalogLoading;
+}
+
+export function subscribeCatalogHydration(listener: () => void): () => void {
+  hydrationListeners.add(listener);
+  return () => {
+    hydrationListeners.delete(listener);
+  };
+}
+
+export function getAllGardensSync(): GardenRecord[] {
+  return ALL_GARDENS;
+}
+
+export function getGardenByIdSync(id: string): GardenRecord | undefined {
+  return GARDEN_BY_ID[id];
+}
+
+/**
+ * 异步加载完整108座《苏州园林名录》（24座历代经典名园 + 75座名录园林）
+ * 单例幂等；加载完成后按规范顺序（世遗9 + 经典旗舰24 + 批次1-2 28 + 批次3-4 47）原地更新缓存并通知订阅者。
+ */
+export function loadFullGardensCatalog(): Promise<GardenRecord[]> {
+  if (catalogHydrated) {
+    return Promise.resolve(ALL_GARDENS);
+  }
+  if (!catalogHydrationPromise) {
+    catalogLoading = true;
+    notifyCatalogHydration();
+    catalogHydrationPromise = Promise.all([
+      loadClassicFlagshipRecords(),
+      loadRegistryGardens(),
+    ])
+      .then(([classicFlagships, registryGardens]) => {
+        const seen = new Set<string>();
+        const canonical: GardenRecord[] = [];
+        const flagshipCanonical: GardenRecord[] = [];
+
+        for (const garden of [...HERITAGE_NINE_RECORDS, ...classicFlagships]) {
+          if (!seen.has(garden.id)) {
+            seen.add(garden.id);
+            canonical.push(garden);
+            flagshipCanonical.push(garden);
+          }
+        }
+        for (const garden of registryGardens) {
+          if (!seen.has(garden.id)) {
+            seen.add(garden.id);
+            canonical.push(garden);
+          }
+        }
+
+        ALL_GARDENS.splice(0, ALL_GARDENS.length, ...canonical);
+        FLAGSHIP_GARDENS.splice(0, FLAGSHIP_GARDENS.length, ...flagshipCanonical);
+
+        for (const key of Object.keys(GARDEN_BY_ID)) {
+          delete GARDEN_BY_ID[key];
+        }
+        for (const key of Object.keys(GARDEN_BY_NAME)) {
+          delete GARDEN_BY_NAME[key];
+        }
+        for (const garden of ALL_GARDENS) {
+          indexGardenRecord(garden);
+        }
+
+        catalogHydrated = true;
+        catalogLoading = false;
+        notifyCatalogHydration();
+        return ALL_GARDENS;
+      })
+      .catch((err) => {
+        catalogLoading = false;
+        catalogHydrationPromise = null;
+        notifyCatalogHydration();
+        throw err;
+      });
+  }
+  return catalogHydrationPromise;
+}
 
 /**
  * 默认百园检索条件
@@ -101,6 +205,18 @@ export function getGardenByName(name: string): GardenRecord | undefined {
       trimmed.includes(g.name) ||
       (g.alias && g.alias.includes(trimmed)),
   );
+}
+
+/**
+ * 异步按园名或别名查找园林记录（若尚未水合则自动拉取完整108园名录后再检索）
+ */
+export async function getGardenByNameAsync(name: string): Promise<GardenRecord | undefined> {
+  const immediate = getGardenByName(name);
+  if (immediate || catalogHydrated) {
+    return immediate;
+  }
+  await loadFullGardensCatalog();
+  return getGardenByName(name);
 }
 
 /**

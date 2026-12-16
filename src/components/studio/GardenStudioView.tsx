@@ -27,7 +27,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ALL_GARDENS, GARDEN_BY_ID, HERITAGE_NINE } from '../../data/index';
+import { HERITAGE_NINE } from '../../data/index';
 import {
   DEFAULT_DECONSTRUCT_STATE,
   createStarterBlueprint,
@@ -93,22 +93,29 @@ function nextStudioId(prefix: string): string {
 }
 
 /** Resolves a garden ID resiliently (handles both hyphenated and plain IDs). */
-function resolveGardenById(id: string | null | undefined): GardenRecord | undefined {
+function resolveGardenById(
+  id: string | null | undefined,
+  allGardens: GardenRecord[],
+  gardenById: Record<string, GardenRecord>,
+): GardenRecord | undefined {
   if (!id) return undefined;
-  if (GARDEN_BY_ID[id]) return GARDEN_BY_ID[id];
+  if (gardenById[id]) return gardenById[id];
   const normalized = id.replace(/[-_\s]/g, '').toLowerCase();
-  return ALL_GARDENS.find(
+  return allGardens.find(
     (g) =>
       g.id.replace(/[-_\s]/g, '').toLowerCase() === normalized ||
       g.name === id,
   );
 }
 
-function getDefaultBaseGarden(): GardenRecord | undefined {
+function getDefaultBaseGarden(
+  allGardens: GardenRecord[],
+  gardenById: Record<string, GardenRecord>,
+): GardenRecord | undefined {
   return (
-    resolveGardenById('zhuozhengyuan') ??
+    resolveGardenById('zhuozhengyuan', allGardens, gardenById) ??
     HERITAGE_NINE[0] ??
-    ALL_GARDENS[0]
+    allGardens[0]
   );
 }
 
@@ -116,6 +123,8 @@ function createInitialBlueprint(
   activeSavedGardenId: string | null,
   studioBaseGardenId: string | null,
   customGardens: SavedCustomGarden[],
+  allGardens: GardenRecord[],
+  gardenById: Record<string, GardenRecord>,
 ): {
   blueprint: GardenBlueprint;
   baseGardenId: string | null;
@@ -140,7 +149,8 @@ function createInitialBlueprint(
 
   if (studioBaseGardenId) {
     const targetGarden =
-      resolveGardenById(studioBaseGardenId) ?? getDefaultBaseGarden();
+      resolveGardenById(studioBaseGardenId, allGardens, gardenById) ??
+      getDefaultBaseGarden(allGardens, gardenById);
     if (targetGarden) {
       const generated = generateBlueprintForGarden(targetGarden);
       return {
@@ -198,6 +208,11 @@ const WEATHER_OPTIONS: Array<{
 
 export const GardenStudioView: React.FC = () => {
   const {
+    allGardens,
+    gardenById,
+    catalogLoaded,
+    catalogError,
+    ensureCatalogLoaded,
     studioBaseGardenId,
     activeSavedGardenId,
     studioRequestNonce,
@@ -212,18 +227,52 @@ export const GardenStudioView: React.FC = () => {
     setStudioDraft,
   } = useMuseumStore();
 
-  // Initial session fallback (computed lazily only when studioDraft is not yet initialized)
+  const targetGardenMatch = useMemo(
+    () =>
+      studioBaseGardenId
+        ? resolveGardenById(studioBaseGardenId, allGardens, gardenById)
+        : undefined,
+    [studioBaseGardenId, allGardens, gardenById],
+  );
+
+  const waitingForBaseGardenHydration = Boolean(
+    !activeSavedGardenId &&
+      studioBaseGardenId &&
+      !targetGardenMatch &&
+      !catalogLoaded,
+  );
+
+  useEffect(() => {
+    if (!catalogLoaded || (studioBaseGardenId && !targetGardenMatch)) {
+      void ensureCatalogLoaded().catch(() => {});
+    }
+  }, [catalogLoaded, studioBaseGardenId, targetGardenMatch, ensureCatalogLoaded]);
+
+  // Initial session fallback (computed lazily only when studioDraft is not yet initialized and target garden is ready)
   const initialBoot = useMemo(() => {
     if (studioDraft.initialized && studioDraft.history) {
+      return null;
+    }
+    if (waitingForBaseGardenHydration) {
       return null;
     }
     return createInitialBlueprint(
       activeSavedGardenId,
       studioBaseGardenId,
       customGardens,
+      allGardens,
+      gardenById,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [
+    studioDraft.initialized,
+    studioDraft.history,
+    waitingForBaseGardenHydration,
+    activeSavedGardenId,
+    studioBaseGardenId,
+    customGardens,
+    allGardens,
+    gardenById,
+  ]);
 
   // Seed hoisted Studio draft in museumStore once on first entry
   useEffect(() => {
@@ -248,11 +297,15 @@ export const GardenStudioView: React.FC = () => {
     );
   }, [studioDraft.initialized, initialBoot, studioRequestNonce, setStudioDraft]);
 
-  const history: StudioHistoryState = studioDraft.history ?? {
-    past: [],
-    present: initialBoot!.blueprint,
-    future: [],
-  };
+  const history: StudioHistoryState | null =
+    studioDraft.history ??
+    (initialBoot
+      ? {
+          past: [],
+          present: initialBoot.blueprint,
+          future: [],
+        }
+      : null);
   const baseGardenId = studioDraft.initialized
     ? studioDraft.baseGardenId
     : (initialBoot?.baseGardenId ?? null);
@@ -462,7 +515,7 @@ export const GardenStudioView: React.FC = () => {
   // Coalescing ref for rapid drag / terrain stroke edits
   const lastCoalesceRef = useRef<{ key: string; at: number } | null>(null);
 
-  const blueprint = history.present;
+  const blueprint = history?.present ?? null;
 
   const showToast = useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -507,9 +560,15 @@ export const GardenStudioView: React.FC = () => {
     }
 
     if (studioBaseGardenId) {
-      const garden = resolveGardenById(studioBaseGardenId);
-      if (garden) {
-        const bp = generateBlueprintForGarden(garden);
+      const garden = resolveGardenById(studioBaseGardenId, allGardens, gardenById);
+      if (!garden && !catalogLoaded) {
+        // Wait for full 108-garden catalog hydration before resolving deep-linked garden
+        return;
+      }
+      const resolvedGarden =
+        garden ?? getDefaultBaseGarden(allGardens, gardenById);
+      if (resolvedGarden) {
+        const bp = generateBlueprintForGarden(resolvedGarden);
         setStudioDraft((prev) => ({
           ...prev,
           lastHandledNonce: studioRequestNonce,
@@ -517,19 +576,19 @@ export const GardenStudioView: React.FC = () => {
             past: [],
             present: enrichBlueprintSpatialAnalysis({
               ...bp,
-              id: nextStudioId(`diy-${garden.id}`),
-              name: `${garden.name} · 改建稿`,
+              id: nextStudioId(`diy-${resolvedGarden.id}`),
+              name: `${resolvedGarden.name} · 改建稿`,
             }),
             future: [],
           },
-          baseGardenId: garden.id,
-          baseGardenName: garden.name,
+          baseGardenId: resolvedGarden.id,
+          baseGardenName: resolvedGarden.name,
           savedEntryId: null,
           starterMeta: null,
           selectedElementId: null,
           studioMode: 'build',
         }));
-        showToast(`已载入「${garden.name}」蓝本，可自由拆除改建`, 'success');
+        showToast(`已载入「${resolvedGarden.name}」蓝本，可自由拆除改建`, 'success');
         return;
       }
     }
@@ -560,6 +619,9 @@ export const GardenStudioView: React.FC = () => {
     activeSavedGardenId,
     studioBaseGardenId,
     customGardens,
+    allGardens,
+    gardenById,
+    catalogLoaded,
     setStudioDraft,
     showToast,
   ]);
@@ -642,12 +704,18 @@ export const GardenStudioView: React.FC = () => {
 
   // Selected element lookup
   const selectedElement = useMemo(
-    () => blueprint.elements.find((el) => el.id === selectedElementId) ?? null,
-    [blueprint.elements, selectedElementId],
+    () =>
+      blueprint
+        ? (blueprint.elements.find((el) => el.id === selectedElementId) ?? null)
+        : null,
+    [blueprint, selectedElementId],
   );
 
   // Live 《园冶》 design metrics
-  const metrics = useMemo(() => evaluateGardenDesign(blueprint), [blueprint]);
+  const metrics = useMemo(
+    () => (blueprint ? evaluateGardenDesign(blueprint) : null),
+    [blueprint],
+  );
 
   // Element interaction handlers
   const handleSelectElement = useCallback(
@@ -671,6 +739,7 @@ export const GardenStudioView: React.FC = () => {
 
   const handlePlaceElement = useCallback(
     (x: number, z: number) => {
+      if (!blueprint) return;
       const meta = ELEMENT_CATALOG_BY_KIND[placeKind];
       if (!meta) return;
 
@@ -742,9 +811,7 @@ export const GardenStudioView: React.FC = () => {
     [
       placeKind,
       gridSnap,
-      blueprint.gridSize,
-      blueprint.cellSize,
-      blueprint.terrain,
+      blueprint,
       placeRotationDeg,
       commitBlueprint,
       setSelectedElementId,
@@ -860,6 +927,7 @@ export const GardenStudioView: React.FC = () => {
 
   const handleDuplicateElement = useCallback(
     (id: string) => {
+      if (!blueprint) return;
       const target = blueprint.elements.find((el) => el.id === id);
       if (!target) return;
       const maxC = (blueprint.gridSize * blueprint.cellSize) / 2 - 1;
@@ -1026,6 +1094,7 @@ export const GardenStudioView: React.FC = () => {
   );
 
   const handleSaveCurrentGarden = useCallback(() => {
+    if (!blueprint || !metrics) return;
     const nowIso = new Date().toISOString();
     const id = savedEntryId ?? nextStudioId('custom-garden');
     const existing = customGardens.find((g) => g.id === id);
@@ -1055,7 +1124,7 @@ export const GardenStudioView: React.FC = () => {
     blueprint,
     baseGardenId,
     baseGardenName,
-    metrics.overallScore,
+    metrics,
     saveGardenToStore,
     setSavedEntryId,
     showToast,
@@ -1077,6 +1146,7 @@ export const GardenStudioView: React.FC = () => {
   );
 
   const handleExportJson = useCallback(() => {
+    if (!blueprint) return;
     downloadBlueprintJson(blueprint, {
       description: baseGardenName
         ? `基于${baseGardenName}改建`
@@ -1119,18 +1189,19 @@ export const GardenStudioView: React.FC = () => {
   );
 
   const handleClearElements = useCallback(() => {
-    if (blueprint.elements.length === 0) return;
+    if (!blueprint || blueprint.elements.length === 0) return;
     commitBlueprint((curr) => ({
       ...curr,
       elements: [],
     }));
     setSelectedElementId(null);
     showToast('已清空园内构件（可按 ⌘Z 随时撤销）', 'info');
-  }, [blueprint.elements.length, commitBlueprint, showToast]);
+  }, [blueprint, commitBlueprint, showToast]);
 
   const handleResetToBase = useCallback(() => {
+    if (!blueprint) return;
     if (baseGardenId) {
-      const garden = resolveGardenById(baseGardenId);
+      const garden = resolveGardenById(baseGardenId, allGardens, gardenById);
       if (garden) {
         const fresh = generateBlueprintForGarden(garden);
         commitBlueprint(() => ({
@@ -1149,7 +1220,7 @@ export const GardenStudioView: React.FC = () => {
     commitBlueprint(() => freshStarter);
     setSelectedElementId(null);
     showToast('已重置为初始基址地形（可按 ⌘Z 撤销）', 'info');
-  }, [baseGardenId, blueprint.id, blueprint.name, blueprint.gridSize, starterMeta, commitBlueprint, showToast]);
+  }, [baseGardenId, allGardens, gardenById, blueprint, starterMeta, commitBlueprint, showToast]);
 
   // Derived viewport props for the 3 seamless studio modes
   const activeCameraMode: CameraMode =
@@ -1184,13 +1255,67 @@ export const GardenStudioView: React.FC = () => {
   }, [studioMode, studioDeconstruct, selectedElementId, showBuildSightlines]);
 
   const activeWalkViewpoint =
-    studioMode === 'walk' && blueprint.viewpoints.length > 0
+    studioMode === 'walk' && blueprint && blueprint.viewpoints.length > 0
       ? blueprint.viewpoints[walkViewpointIdx % blueprint.viewpoints.length]
       : null;
 
   const activeBrushMeta =
     TERRAIN_BRUSHES.find((b) => b.type === terrainBrush) ?? TERRAIN_BRUSHES[0];
   const activePlaceMeta = ELEMENT_CATALOG_BY_KIND[placeKind];
+
+  const isWaitingForExternalHydration = Boolean(
+    studioDraft.initialized &&
+      studioRequestNonce !== studioDraft.lastHandledNonce &&
+      !activeSavedGardenId &&
+      studioBaseGardenId &&
+      !targetGardenMatch &&
+      !catalogLoaded,
+  );
+
+  if (
+    waitingForBaseGardenHydration ||
+    isWaitingForExternalHydration ||
+    !history ||
+    !blueprint ||
+    !metrics
+  ) {
+    const failed = !catalogLoaded && Boolean(catalogError);
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[#181F26] p-8 text-[#F6F2E9]">
+        <div className="flex max-w-md flex-col items-center gap-3.5 rounded-2xl border border-[#F6F2E9]/14 bg-[#212B33]/90 p-8 text-center shadow-2xl backdrop-blur-md animate-ink-in">
+          {failed ? (
+            <>
+              <p className="font-serif-sc text-lg font-bold tracking-wider text-[#F5B0A8]">
+                名录园林蓝本加载受阻
+              </p>
+              <p className="text-xs leading-6 text-[#F6F2E9]/75">
+                {catalogError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void ensureCatalogLoaded().catch(() => {});
+                }}
+                className="mt-1 rounded-lg bg-[#A9382C] px-4 py-2 text-xs font-semibold text-[#F6F2E9] transition-colors hover:bg-[#8A2A20]"
+              >
+                重新加载
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#E5B977]/25 border-t-[#E5B977]" />
+              <p className="font-serif-sc text-lg font-bold tracking-wider text-[#F1D59B]">
+                名录 108 园同步中…
+              </p>
+              <p className="text-xs leading-6 text-[#F6F2E9]/75">
+                正在载入指定名录园林的测绘蓝本与空间构件至造园工坊，请稍候。
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#181F26]">

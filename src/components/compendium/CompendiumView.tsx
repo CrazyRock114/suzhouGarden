@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Compass,
@@ -13,7 +13,8 @@ import {
   Sparkles,
   Trees,
 } from 'lucide-react';
-import { ALL_GARDENS, COMPENDIUM_DATA } from '../../data';
+import { getGardenByNameAsync } from '../../data';
+import { COMPENDIUM_DATA } from '../../data/compendium';
 import {
   useMuseumStore,
   type CompendiumSection,
@@ -458,38 +459,71 @@ const SceneryDiagramSvg: React.FC<{ diagramKey: string; name: string }> = ({
 
 export const CompendiumView: React.FC = () => {
   const {
+    allGardens,
+    catalogLoaded,
+    catalogError,
+    ensureCatalogLoaded,
     compendiumSection,
     setCompendiumSection,
     openGardenInImmerse,
     openGardenMonograph,
   } = useMuseumStore();
 
+  useEffect(() => {
+    void ensureCatalogLoaded().catch(() => {});
+  }, [ensureCatalogLoaded]);
+
   const [rockeryCat, setRockeryCat] = useState<RockeryPrincipleCategory | '全部'>('全部');
   const [botanySeason, setBotanySeason] = useState<BotanySeasonLabel | '全部'>('全部');
   const [craftCat, setCraftCat] = useState<CraftCategory | '全部'>('全部');
+  const [jumpError, setJumpError] = useState<string | null>(null);
 
   const findGardenByName = useMemo(() => {
     return (gardenName: string) => {
       const clean = gardenName.trim();
       return (
-        ALL_GARDENS.find((g) => g.name === clean) ??
-        ALL_GARDENS.find((g) => g.alias && g.alias.includes(clean)) ??
-        ALL_GARDENS.find((g) => clean.includes(g.name) || g.name.includes(clean))
+        allGardens.find((g) => g.name === clean) ??
+        allGardens.find((g) => g.alias && g.alias.includes(clean)) ??
+        allGardens.find((g) => clean.includes(g.name) || g.name.includes(clean))
       );
     };
-  }, []);
+  }, [allGardens]);
 
-  const handleJumpGarden = (gardenName: string, enableDeconstruct = false) => {
-    const match = findGardenByName(gardenName);
-    if (match) {
-      openGardenInImmerse(match.id, enableDeconstruct);
+  const handleJumpGarden = async (gardenName: string, enableDeconstruct = false) => {
+    setJumpError(null);
+    try {
+      const match =
+        findGardenByName(gardenName) ?? (await getGardenByNameAsync(gardenName));
+      if (match) {
+        openGardenInImmerse(match.id, enableDeconstruct);
+      } else {
+        setJumpError(`暂未在名录中检索到「${gardenName}」的三维档案`);
+      }
+    } catch (err) {
+      setJumpError(
+        err instanceof Error && err.message
+          ? `跳转「${gardenName}」失败：${err.message}`
+          : `加载「${gardenName}」档案失败，请重试`,
+      );
     }
   };
 
-  const handleOpenGardenDossier = (gardenName: string) => {
-    const match = findGardenByName(gardenName);
-    if (match) {
-      openGardenMonograph(match.id, 'architecture');
+  const handleOpenGardenDossier = async (gardenName: string) => {
+    setJumpError(null);
+    try {
+      const match =
+        findGardenByName(gardenName) ?? (await getGardenByNameAsync(gardenName));
+      if (match) {
+        openGardenMonograph(match.id, 'architecture');
+      } else {
+        setJumpError(`暂未在名录中检索到「${gardenName}」的图志档案`);
+      }
+    } catch (err) {
+      setJumpError(
+        err instanceof Error && err.message
+          ? `调阅「${gardenName}」图志失败：${err.message}`
+          : `加载「${gardenName}」图志失败，请重试`,
+      );
     }
   };
 
@@ -555,6 +589,36 @@ export const CompendiumView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Non-blocking Catalog / Jump Error Banner */}
+      {(jumpError || (!catalogLoaded && catalogError)) && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A9382C]/35 bg-[#A9382C]/8 px-4 py-2.5 text-xs text-[#A9382C]">
+          <span>
+            {jumpError ?? `完整名录同步受阻：${catalogError}`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setJumpError(null);
+                void ensureCatalogLoaded().catch(() => {});
+              }}
+              className="rounded-lg bg-[#A9382C] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#8A2A20]"
+            >
+              重新加载
+            </button>
+            {jumpError && (
+              <button
+                type="button"
+                onClick={() => setJumpError(null)}
+                className="rounded-lg border border-[#A9382C]/30 px-2.5 py-1 text-[11px] text-[#A9382C] hover:bg-[#A9382C]/10"
+              >
+                关闭
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Section Navigation Tabs */}
       <nav
@@ -687,18 +751,18 @@ export const CompendiumView: React.FC = () => {
                                 {ex.note}
                               </span>
                             </div>
-                            {matched && (
+                            {(matched || !catalogLoaded) && (
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => handleJumpGarden(ex.gardenName, false)}
+                                  onClick={() => void handleJumpGarden(ex.gardenName, false)}
                                   className="rounded border border-[#4D6E59]/35 bg-[#4D6E59]/10 px-2 py-0.5 text-[11px] font-medium text-[#345441] hover:bg-[#4D6E59] hover:text-white"
                                 >
                                   3D实景
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleJumpGarden(ex.gardenName, true)}
+                                  onClick={() => void handleJumpGarden(ex.gardenName, true)}
                                   className="rounded border border-[#A9382C]/35 bg-[#A9382C]/10 px-2 py-0.5 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
                                 >
                                   拆解
@@ -1083,18 +1147,18 @@ export const CompendiumView: React.FC = () => {
                               {ex.analysis}
                             </p>
                           </div>
-                          {matched && (
+                          {(matched || !catalogLoaded) && (
                             <div className="flex shrink-0 items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => handleJumpGarden(ex.gardenName, false)}
+                                onClick={() => void handleJumpGarden(ex.gardenName, false)}
                                 className="rounded-lg bg-[#181F26] px-2.5 py-1.5 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#A9382C]"
                               >
                                 进入3D赏景
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleOpenGardenDossier(ex.gardenName)}
+                                onClick={() => void handleOpenGardenDossier(ex.gardenName)}
                                 className="rounded-lg border border-[#2E3A42]/20 px-2.5 py-1.5 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
                               >
                                 图志
@@ -1200,11 +1264,11 @@ export const CompendiumView: React.FC = () => {
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {craft.representativeWorks.map((w) => {
                         const matched = findGardenByName(w);
-                        return matched ? (
+                        return matched || !catalogLoaded ? (
                           <button
                             key={w}
                             type="button"
-                            onClick={() => handleJumpGarden(w, true)}
+                            onClick={() => void handleJumpGarden(w, true)}
                             className="inline-flex items-center gap-1 rounded-md border border-[#4D6E59]/30 bg-[#4D6E59]/8 px-2.5 py-1 text-[11px] font-medium text-[#355542] hover:bg-[#4D6E59] hover:text-white"
                           >
                             <MapPin className="h-3 w-3" />

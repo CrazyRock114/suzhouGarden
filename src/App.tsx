@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -10,12 +10,80 @@ import {
   Map as MapIcon,
   RotateCcw,
 } from 'lucide-react';
-import { CompendiumView } from './components/compendium/CompendiumView';
-import { GardenExperienceView } from './components/dossier/GardenExperienceView';
-import { GardenCatalog } from './components/museum/GardenCatalog';
 import { MuseumHome } from './components/museum/MuseumHome';
-import { GardenStudioView } from './components/studio/GardenStudioView';
 import { useMuseumStore, type MuseumTab } from './store/museumStore';
+
+const loadGardenCatalog = () =>
+  import('./components/museum/GardenCatalog').then((m) => ({
+    default: m.GardenCatalog,
+  }));
+const loadGardenExperienceView = () =>
+  import('./components/dossier/GardenExperienceView').then((m) => ({
+    default: m.GardenExperienceView,
+  }));
+const loadGardenStudioView = () =>
+  import('./components/studio/GardenStudioView').then((m) => ({
+    default: m.GardenStudioView,
+  }));
+const loadCompendiumView = () =>
+  import('./components/compendium/CompendiumView').then((m) => ({
+    default: m.CompendiumView,
+  }));
+
+const MuseumRouteSkeleton: React.FC<{
+  routeLabel: string;
+  subtitle: string;
+  fullscreen?: boolean;
+}> = ({ routeLabel, subtitle, fullscreen = false }) => {
+  if (fullscreen) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#181F26] via-[#212D35] to-[#12181E] p-8 text-[#F6F2E9]">
+        <div className="flex max-w-md flex-col items-center gap-4 text-center animate-ink-in">
+          <div className="relative flex h-16 w-16 items-center justify-center">
+            <span className="absolute inset-0 animate-spin rounded-full border-2 border-[#E5B977]/20 border-t-[#E5B977]" />
+            <span className="seal-stamp px-2 py-1 text-xs">苏园</span>
+          </div>
+          <div className="space-y-1.5">
+            <p className="font-serif-sc text-lg font-bold tracking-[0.14em] text-[#F1D59B]">
+              正在启幕「{routeLabel}」
+            </p>
+            <p className="text-xs tracking-wider text-[#F6F2E9]/70">
+              {subtitle} · 正在按需装配三维空间引擎与园林蓝本……
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-[1520px] space-y-6 px-4 py-8 sm:px-6 lg:px-8 animate-ink-in">
+      <div className="xuan-card lattice-frame rounded-2xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="seal-stamp px-2.5 py-0.5 text-xs">{routeLabel}</span>
+          <span className="text-xs tracking-[0.18em] text-[#6E787B]">
+            {subtitle} · 展卷加载中……
+          </span>
+        </div>
+        <div className="mt-4 h-7 w-64 animate-pulse rounded-lg bg-[#2E3A42]/10" />
+        <div className="mt-2.5 h-4 w-full max-w-2xl animate-pulse rounded bg-[#2E3A42]/8" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="xuan-card h-56 animate-pulse rounded-2xl border border-[#2E3A42]/10 p-5"
+          >
+            <div className="h-4 w-20 rounded bg-[#A9382C]/15" />
+            <div className="mt-3 h-6 w-32 rounded bg-[#2E3A42]/12" />
+            <div className="mt-2 h-3 w-full rounded bg-[#2E3A42]/8" />
+            <div className="mt-2 h-3 w-4/5 rounded bg-[#2E3A42]/8" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 interface NavTabConfig {
   id: MuseumTab;
@@ -60,6 +128,7 @@ const NAV_TABS: NavTabConfig[] = [
 interface RouteErrorBoundaryProps {
   children: React.ReactNode;
   routeLabel: string;
+  onRetry: () => void;
   onReturnHome: () => void;
 }
 
@@ -84,6 +153,7 @@ class RouteErrorBoundary extends React.Component<
   }
 
   handleRetry = () => {
+    this.props.onRetry();
     this.setState({ hasError: false, message: '' });
   };
 
@@ -140,6 +210,20 @@ const App: React.FC = () => {
     customGardens,
     openGardenInImmerse,
   } = useMuseumStore();
+
+  const [routeRetryKey, setRouteRetryKey] = useState(0);
+
+  const lazyRoutes = useMemo(
+    () => ({
+      atlas: React.lazy(loadGardenCatalog),
+      immerse: React.lazy(loadGardenExperienceView),
+      studio: React.lazy(loadGardenStudioView),
+      compendium: React.lazy(loadCompendiumView),
+    }),
+    // Recreate React.lazy wrappers only when routeRetryKey increments on retry
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routeRetryKey],
+  );
 
   const isViewportFullscreen =
     activeTab === 'immerse' || activeTab === 'studio';
@@ -260,13 +344,27 @@ const App: React.FC = () => {
         <RouteErrorBoundary
           key={activeTab}
           routeLabel={currentTabConfig.label}
+          onRetry={() => setRouteRetryKey((k) => k + 1)}
           onReturnHome={() => setActiveTab('overview')}
         >
-          {activeTab === 'overview' && <MuseumHome />}
-          {activeTab === 'atlas' && <GardenCatalog />}
-          {activeTab === 'immerse' && <GardenExperienceView />}
-          {activeTab === 'studio' && <GardenStudioView />}
-          {activeTab === 'compendium' && <CompendiumView />}
+          {activeTab === 'overview' ? (
+            <MuseumHome />
+          ) : (
+            <Suspense
+              fallback={
+                <MuseumRouteSkeleton
+                  routeLabel={currentTabConfig.label}
+                  subtitle={currentTabConfig.subtitle}
+                  fullscreen={isViewportFullscreen}
+                />
+              }
+            >
+              {activeTab === 'atlas' && <lazyRoutes.atlas />}
+              {activeTab === 'immerse' && <lazyRoutes.immerse />}
+              {activeTab === 'studio' && <lazyRoutes.studio />}
+              {activeTab === 'compendium' && <lazyRoutes.compendium />}
+            </Suspense>
+          )}
         </RouteErrorBoundary>
       </main>
 

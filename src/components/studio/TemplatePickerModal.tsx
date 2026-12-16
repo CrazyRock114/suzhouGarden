@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Compass,
   Download,
@@ -11,7 +11,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ALL_GARDENS, HERITAGE_NINE } from '../../data/index';
+import { HERITAGE_NINE } from '../../data/index';
+import { useMuseumStore } from '../../store/museumStore';
 import type { SavedCustomGarden } from '../../types/blueprint';
 import type { GardenBatch, GardenRecord } from '../../types/garden';
 import { downloadBlueprintJson } from '../../utils/studioStorage';
@@ -242,6 +243,9 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
   onDeleteSavedGarden,
   onImportJsonFile,
 }) => {
+  const { allGardens, catalogLoaded, catalogError, ensureCatalogLoaded } =
+    useMuseumStore();
+
   const [activeTab, setActiveTab] = useState<TemplateModalTab>(initialTab);
   const [selectedSize, setSelectedSize] = useState<StarterGridSize>(28);
   const [selectedTemplate, setSelectedTemplate] =
@@ -254,11 +258,14 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      if (!catalogLoaded) {
+        void ensureCatalogLoaded().catch(() => {});
+      }
     }
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, catalogLoaded, ensureCatalogLoaded]);
 
   const filteredGardens = useMemo(() => {
     const q = gardenQuery.trim().toLowerCase();
@@ -266,8 +273,8 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
       batchFilter === 'heritage'
         ? HERITAGE_NINE
         : batchFilter === 'all'
-          ? ALL_GARDENS
-          : ALL_GARDENS.filter((g) => g.batch === batchFilter);
+          ? allGardens
+          : allGardens.filter((g) => g.batch === batchFilter);
 
     if (!q) return baseList;
     return baseList.filter(
@@ -278,7 +285,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
         g.district.toLowerCase().includes(q) ||
         g.spatialArchetype.toLowerCase().includes(q),
     );
-  }, [gardenQuery, batchFilter]);
+  }, [allGardens, gardenQuery, batchFilter]);
 
   if (!isOpen) return null;
 
@@ -332,7 +339,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
             {
               id: 'renovate' as const,
               label: '基于名园改建',
-              sub: `全录 ${ALL_GARDENS.length} 园`,
+              sub: `全录 ${allGardens.length} 园`,
               icon: Landmark,
             },
             {
@@ -534,7 +541,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
 
                 <div className="flex flex-wrap gap-1">
                   {[
-                    { id: 'all' as const, label: `全部 ${ALL_GARDENS.length}` },
+                    { id: 'all' as const, label: `全部 ${allGardens.length}` },
                     { id: 'heritage' as const, label: '世遗九园' },
                     { id: 1 as const, label: '第一批' },
                     { id: 2 as const, label: '第二批' },
@@ -557,8 +564,30 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 </div>
               </div>
 
-              <div className="text-[11px] text-[#6E787B]">
-                共匹配 <strong className="text-[#181F26]">{filteredGardens.length}</strong> 座名录园林，点击任意一座即刻载入三维蓝本开始 DIY 改建：
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6E787B]">
+                <span>
+                  共匹配 <strong className="text-[#181F26]">{filteredGardens.length}</strong> 座名录园林，点击任意一座即刻载入三维蓝本开始 DIY 改建：
+                </span>
+                {!catalogLoaded && !catalogError && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-2 py-0.5 text-[10px] font-medium text-[#7D5925]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#A9382C]" />
+                    名录 108 园同步中…
+                  </span>
+                )}
+                {!catalogLoaded && catalogError && (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#A9382C]/35 bg-[#A9382C]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#A9382C]">
+                    <span>{catalogError}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void ensureCatalogLoaded().catch(() => {});
+                      }}
+                      className="rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
+                    >
+                      重新加载
+                    </button>
+                  </span>
+                )}
               </div>
 
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">

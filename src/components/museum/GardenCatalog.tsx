@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   BookOpen,
@@ -16,7 +16,7 @@ import {
   Star,
   Table as TableIcon,
 } from 'lucide-react';
-import { ALL_GARDENS, filterGardens } from '../../data';
+import { TOTAL_OFFICIAL_GARDENS, filterGardens } from '../../data';
 import { useMuseumStore, type AtlasViewMode } from '../../store/museumStore';
 import type {
   GardenBatch,
@@ -106,6 +106,10 @@ const VIEW_MODES: Array<{
 
 export const GardenCatalog: React.FC = () => {
   const {
+    allGardens,
+    catalogLoaded,
+    catalogError,
+    ensureCatalogLoaded,
     filterCriteria,
     updateFilterCriteria,
     resetFilterCriteria,
@@ -119,6 +123,10 @@ export const GardenCatalog: React.FC = () => {
     favoriteGardenIds,
   } = useMuseumStore();
 
+  useEffect(() => {
+    void ensureCatalogLoaded().catch(() => {});
+  }, [ensureCatalogLoaded]);
+
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [matrixSortKey, setMatrixSortKey] = useState<MatrixSortKey>('areaSqm');
@@ -126,17 +134,17 @@ export const GardenCatalog: React.FC = () => {
 
   const batchCounts = useMemo(() => {
     const counts: Record<GardenBatch, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
-    for (const g of ALL_GARDENS) {
+    for (const g of allGardens) {
       counts[g.batch] = (counts[g.batch] ?? 0) + 1;
     }
     return counts;
-  }, []);
+  }, [allGardens]);
 
   const filteredGardens = useMemo(() => {
-    const matched = filterGardens(ALL_GARDENS, filterCriteria);
+    const matched = filterGardens(allGardens, filterCriteria);
     if (!onlyFavorites) return matched;
     return matched.filter((g) => favoriteGardenIds.includes(g.id));
-  }, [filterCriteria, onlyFavorites, favoriteGardenIds]);
+  }, [allGardens, filterCriteria, onlyFavorites, favoriteGardenIds]);
 
   const matrixSortedGardens = useMemo(() => {
     const arr = [...filteredGardens];
@@ -358,12 +366,32 @@ export const GardenCatalog: React.FC = () => {
               <span className="text-xs tracking-[0.2em] text-[#6E787B]">
                 苏州市园林和绿化管理局 · 第1至第4批《苏州园林名录》全编
               </span>
+              {!catalogLoaded && !catalogError && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B88B4A]/40 bg-[#B88B4A]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#7D5925]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#A9382C]" />
+                  名录 108 园同步中…
+                </span>
+              )}
+              {!catalogLoaded && catalogError && (
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#A9382C]/35 bg-[#A9382C]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#A9382C]">
+                  <span>完整名录加载受阻：{catalogError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void ensureCatalogLoaded().catch(() => {});
+                    }}
+                    className="rounded bg-[#A9382C] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#8A2A20]"
+                  >
+                    重新加载
+                  </button>
+                </span>
+              )}
             </div>
             <h2 className="font-serif-sc text-2xl font-bold text-[#181F26] sm:text-3xl">
               苏州园林百八全景名录与地理舆图
             </h2>
             <p className="max-w-2xl text-xs leading-6 text-[#2E3A42]/82 sm:text-sm">
-              完整收录苏州十区县全部 <strong className="text-[#A9382C]">{ALL_GARDENS.length}</strong> 座官方保护名录园林（含9座世界文化遗产），支持按园名、拼音、匾额、厅堂、花木全域检索，并可在图卡、舆图、时空长卷与参数矩阵间一键切换。
+              完整收录苏州十区县全部 <strong className="text-[#A9382C]">{TOTAL_OFFICIAL_GARDENS}</strong> 座官方保护名录园林（含9座世界文化遗产），支持按园名、拼音、匾额、厅堂、花木全域检索，并可在图卡、舆图、时空长卷与参数矩阵间一键切换。
             </p>
           </div>
 
@@ -414,7 +442,7 @@ export const GardenCatalog: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: 'all', label: `全部 ${ALL_GARDENS.length}` },
+                  { id: 'all', label: `全部 ${allGardens.length}` },
                   { id: 1, label: `第一批 ${batchCounts[1]}` },
                   { id: 2, label: `第二批 ${batchCounts[2]}` },
                   { id: 3, label: `第三批 ${batchCounts[3]}` },
@@ -501,7 +529,7 @@ export const GardenCatalog: React.FC = () => {
                 <strong className="font-serif-sc text-sm text-[#181F26]">
                   {filteredGardens.length}
                 </strong>{' '}
-                / {ALL_GARDENS.length} 座
+                / {allGardens.length} 座
               </span>
 
               <select
@@ -646,7 +674,7 @@ export const GardenCatalog: React.FC = () => {
               onClick={handleResetAll}
               className="mt-4 rounded-xl bg-[#181F26] px-4 py-2 text-xs font-medium text-[#F6F2E9] hover:bg-[#A9382C]"
             >
-              恢复展示全部 {ALL_GARDENS.length} 座园林
+              恢复展示全部 {allGardens.length} 座园林
             </button>
           </div>
         ) : atlasViewMode === 'grid' ? (
@@ -658,7 +686,7 @@ export const GardenCatalog: React.FC = () => {
           /* 2. Interactive SVG Geo-Atlas View */
           <SuzhouGeoAtlas
             gardens={filteredGardens}
-            allGardens={ALL_GARDENS}
+            allGardens={allGardens}
             selectedDistrict={filterCriteria.district}
             onSelectDistrict={(d) => updateFilterCriteria({ district: d })}
             onOpenTour={(id) => openGardenInImmerse(id, false)}
