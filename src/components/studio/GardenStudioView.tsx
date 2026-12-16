@@ -223,6 +223,8 @@ export const GardenStudioView: React.FC = () => {
     setSeason,
     setTimeOfDay,
     setWeather,
+    highQuality,
+    setHighQuality,
     studioDraft,
     setStudioDraft,
   } = useMuseumStore();
@@ -1460,6 +1462,26 @@ export const GardenStudioView: React.FC = () => {
             <span>园冶 {metrics.overallScore}分</span>
           </button>
 
+          {/* High-Quality Post-Processing Toggle */}
+          <button
+            type="button"
+            onClick={() => setHighQuality(!highQuality)}
+            aria-pressed={highQuality}
+            title="高画质后处理（SSAO 接触阴影 + 夜景辉光）"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              highQuality
+                ? 'border-[#B88B4A] bg-[#181F26] text-[#F1D59B] shadow-xs'
+                : 'border-[#2E3A42]/15 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#B88B4A] hover:text-[#7A5620]'
+            }`}
+          >
+            <Sparkles
+              className={`h-3.5 w-3.5 ${
+                highQuality ? 'text-[#E5B977]' : 'text-[#B88B4A]'
+              }`}
+            />
+            <span>高画质</span>
+          </button>
+
           {/* Reset & Clear (always reachable across viewports) */}
           <button
             type="button"
@@ -1846,6 +1868,7 @@ export const GardenStudioView: React.FC = () => {
             onMoveElement={handleMoveElement}
             onEraseElement={handleEraseElement}
             onPaintTerrain={handlePaintTerrain}
+            highQuality={highQuality}
             className="h-full w-full"
           />
 

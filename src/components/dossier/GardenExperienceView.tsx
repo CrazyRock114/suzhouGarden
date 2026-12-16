@@ -167,6 +167,8 @@ export const GardenExperienceView: React.FC = () => {
     setSeason,
     setTimeOfDay,
     setWeather,
+    highQuality,
+    setHighQuality,
     deconstruct,
     setDeconstructEnabled,
     setLayerExplosion,
@@ -736,6 +738,7 @@ export const GardenExperienceView: React.FC = () => {
                 }
                 selectedElementId={deconstruct.selectedElementId}
                 onSelectElement={(id) => setSelectedElementId(id)}
+                highQuality={highQuality}
                 className="h-full w-full"
               />
             </ExperienceViewportGuard>
@@ -866,6 +869,24 @@ export const GardenExperienceView: React.FC = () => {
                       <VolumeX className="h-3.5 w-3.5" />
                     )}
                     <span className="hidden xl:inline">古琴水声</span>
+                  </button>
+
+                  <span className="h-4 w-px bg-[#F6F2E9]/20" />
+
+                  {/* High-Quality Post-Processing Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setHighQuality(!highQuality)}
+                    aria-pressed={highQuality}
+                    title="高画质后处理（SSAO 接触阴影 + 夜景辉光）"
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      highQuality
+                        ? 'bg-[#E5B977] font-semibold text-[#181F26]'
+                        : 'text-[#F6F2E9]/80 hover:bg-[#F6F2E9]/12'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>高画质</span>
                   </button>
                 </div>
               </div>

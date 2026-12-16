@@ -2302,42 +2302,49 @@ export function isProceduralFallbackBlueprint(bp: GardenBlueprint): boolean {
 }
 
 export function generateBlueprintForGarden(garden: GardenRecord): GardenBlueprint {
+  let bp: GardenBlueprint | null = null;
+
   // 1. 9 UNESCO World Heritage Suzhou Gardens — strict ID match first
   const unescoBuilder = Object.prototype.hasOwnProperty.call(UNESCO_BUILDERS_BY_ID, garden.id)
     ? UNESCO_BUILDERS_BY_ID[garden.id]
     : undefined;
   if (unescoBuilder) {
-    return attachDossierCouplets(unescoBuilder(garden), garden);
+    bp = unescoBuilder(garden);
   }
 
   // 2. 12 Special Classics — strict ID match
-  const special = buildSpecialClassic(garden);
-  if (special) {
-    return attachDossierCouplets(special, garden);
+  if (!bp) {
+    bp = buildSpecialClassic(garden);
   }
 
   // 3. 12 Remaining Flagship Classics
-  const flagshipRemaining = buildFlagshipRemainingBlueprint(garden);
-  if (flagshipRemaining) {
-    return attachDossierCouplets(flagshipRemaining, garden);
+  if (!bp) {
+    bp = buildFlagshipRemainingBlueprint(garden);
   }
 
   // 4. 28 Registry Batch 1-2 Gardens
-  const batch12 = buildRegistryBatch12Blueprint(garden);
-  if (batch12) {
-    return attachDossierCouplets(batch12, garden);
+  if (!bp) {
+    bp = buildRegistryBatch12Blueprint(garden);
   }
 
   // 5. 47 Registry Batch 3-4 Gardens
-  const batch34 = buildRegistryBatch34Blueprint(garden);
-  if (batch34) {
-    return attachDossierCouplets(batch34, garden);
+  if (!bp) {
+    bp = buildRegistryBatch34Blueprint(garden);
   }
 
   // 6. Safety fallback for unknown/custom records
-  const fallback = buildProceduralGardenFromRecord(garden);
-  proceduralFallbackBlueprints.add(fallback);
-  return attachDossierCouplets(fallback, garden);
+  if (!bp) {
+    bp = buildProceduralGardenFromRecord(garden);
+    proceduralFallbackBlueprints.add(bp);
+  }
+
+  bp.geoContext = {
+    lat: garden.coordinates.lat,
+    lng: garden.coordinates.lng,
+    district: garden.district,
+  };
+
+  return attachDossierCouplets(bp, garden);
 }
 
 export function createStarterBlueprint(

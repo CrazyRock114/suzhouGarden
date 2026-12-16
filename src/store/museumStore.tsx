@@ -169,6 +169,7 @@ export const DEFAULT_DECONSTRUCT_STATE: DeconstructState = {
 };
 
 const FAVORITES_STORAGE_KEY = 'suzhou_gardens_favorites_v1';
+const HIGH_QUALITY_STORAGE_KEY = 'suzhou_gardens_hq_v1';
 
 export const DEFAULT_STUDIO_DRAFT: StudioDraftState = {
   initialized: false,
@@ -215,6 +216,15 @@ function readFavoriteGardenIds(fallback: string[]): string[] {
     return fallback;
   } catch {
     return fallback;
+  }
+}
+
+function readHighQualityPreference(): boolean {
+  try {
+    const raw = window.localStorage.getItem(HIGH_QUALITY_STORAGE_KEY);
+    return raw === 'true' || raw === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -284,6 +294,8 @@ export interface MuseumStoreValue {
   setTimeOfDay: (timeOfDay: TimeOfDay) => void;
   setWeather: (weather: Weather) => void;
   setAtmosphere: (patch: Partial<AtmosphereState>) => void;
+  highQuality: boolean;
+  setHighQuality: (enabled: boolean) => void;
 
   // 6-layer & building-level architectural deconstruction
   deconstruct: DeconstructState;
@@ -357,6 +369,9 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activeViewpointIndex, setActiveViewpointIndex] = useState<number>(0);
   const [atmosphere, setAtmosphereState] =
     useState<AtmosphereState>(DEFAULT_ATMOSPHERE);
+  const [highQuality, setHighQualityState] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? readHighQualityPreference() : false,
+  );
   const [deconstruct, setDeconstruct] = useState<DeconstructState>(
     DEFAULT_DECONSTRUCT_STATE,
   );
@@ -469,6 +484,17 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       // Ignore quota errors
     }
   }, [favoriteGardenIds]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        HIGH_QUALITY_STORAGE_KEY,
+        highQuality ? 'true' : 'false',
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [highQuality]);
 
   const openDossier = useCallback(
     (gardenId: string, section: keyof GardenDossier = 'history') => {
@@ -598,6 +624,10 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setAtmosphere = useCallback((patch: Partial<AtmosphereState>) => {
     setAtmosphereState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const setHighQuality = useCallback((enabled: boolean) => {
+    setHighQualityState(enabled);
   }, []);
 
   const setDeconstructEnabled = useCallback((enabled: boolean) => {
@@ -782,6 +812,8 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setTimeOfDay,
       setWeather,
       setAtmosphere,
+      highQuality,
+      setHighQuality,
       deconstruct,
       setDeconstructEnabled,
       setLayerExplosion,
@@ -842,6 +874,8 @@ export const MuseumStoreProvider: React.FC<{ children: React.ReactNode }> = ({
       setTimeOfDay,
       setWeather,
       setAtmosphere,
+      highQuality,
+      setHighQuality,
       deconstruct,
       setDeconstructEnabled,
       setLayerExplosion,

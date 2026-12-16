@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type {
   ArchitecturalLayer,
   AtmosphereState,
@@ -553,6 +558,20 @@ export class GardenSceneEngine {
   private distantHillsGroup: THREE.Group;
   private distantHillMats: THREE.MeshStandardMaterial[] = [];
   private outerGroundMat: THREE.MeshStandardMaterial | null = null;
+  private borrowedSceneryGroup: THREE.Group;
+  private borrowedSceneryMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    role: 'pagoda' | 'wall' | 'roof' | 'hill' | 'modern' | 'water';
+  }> = [];
+
+  // Optional High-Quality Post-Processing (Half-Res SSAO + Selective Bloom + OutputPass)
+  private highQuality = false;
+  private composer: EffectComposer | null = null;
+  private renderPass: RenderPass | null = null;
+  private ssaoPass: SSAOPass | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private outputPass: OutputPass | null = null;
+  private ssaoHiddenStates = new Map<THREE.Object3D, boolean>();
 
   // Architectural Layer Root Groups (6-layer vertical explosion)
   private layerGroups: Record<ArchitecturalLayer, THREE.Group>;
@@ -806,10 +825,14 @@ export class GardenSceneEngine {
       this.nightLights.push(pl);
     }
 
-    // 5. Distant Jiangnan Ink-Wash Hills (远山借景)
+    // 5. Distant Jiangnan Ink-Wash Hills & Real-World Geographic Borrowed Scenery (远山借景 / 远借)
     this.distantHillsGroup = this.buildDistantJiangnanHills();
     this.scene.add(this.distantHillsGroup);
     this.setupMaterialForCsm(this.distantHillsGroup);
+
+    this.borrowedSceneryGroup = new THREE.Group();
+    this.borrowedSceneryGroup.name = 'distant_borrowed_scenery';
+    this.scene.add(this.borrowedSceneryGroup);
 
     // 6. Architectural Layer Groups
     this.layerGroups = {
@@ -961,10 +984,11 @@ export class GardenSceneEngine {
       }
     }
 
-    // 4. Rebuild Sightlines, Tour Path & Rain Eaves Dripping Curtains
+    // 4. Rebuild Sightlines, Tour Path, Rain Eaves & Geographic Borrowed Scenery (远借)
     this.rebuildSightlines(next);
     this.rebuildTourPath(next);
     this.rebuildRainEaves(next);
+    this.rebuildBorrowedScenery(next);
 
     // 5. Rebuild Grid helper & Exploded Layer Datum Frames if grid size changed
     if (prevGridSize !== next.gridSize || !this.gridHelper) {
@@ -1018,6 +1042,18 @@ export class GardenSceneEngine {
     this.deconstruct = next ? { ...next } : { ...DEFAULT_DECONSTRUCT_STATE };
     this.applyDeconstructImmediate();
     this.updateSelectionBracket();
+  }
+
+  setHighQuality(enabled: boolean) {
+    if (this.highQuality === enabled) return;
+    this.highQuality = enabled;
+    if (this.disposed || this.contextLost) return;
+    if (enabled) {
+      this.initComposer();
+      this.syncComposerAtmosphere();
+    } else {
+      this.disposeComposer(false);
+    }
   }
 
   setCameraMode(mode: CameraMode, activeViewpoint?: ScenicViewpoint | null) {
@@ -1114,6 +1150,9 @@ export class GardenSceneEngine {
     this.distantHillMats = [];
     this.outerGroundMat = null;
 
+    this.scene.remove(this.borrowedSceneryGroup);
+    this.disposeBorrowedScenery();
+
     this.scene.remove(this.skyDome);
     this.skyDome.geometry.dispose();
     (this.skyDome.material as THREE.Material).dispose();
@@ -1180,6 +1219,7 @@ export class GardenSceneEngine {
       this.pmremGenerator = null;
     }
     this.disposeCsm(this.contextLost);
+    this.disposeComposer(this.contextLost);
 
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
@@ -2132,6 +2172,402 @@ export class GardenSceneEngine {
     this.distantHillMats.forEach((mat, idx) => {
       mat.color.setHex(ringHexes[idx] ?? ringHexes[0]);
     });
+
+    const isNight = timeOfDay === 'night';
+    const isSunset = timeOfDay === 'sunset';
+    const isRain = weather === 'rain';
+    for (const entry of this.borrowedSceneryMats) {
+      if (entry.role === 'pagoda') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xcad4dc : isNight ? 0x243448 : isSunset ? 0x8e726e : isRain ? 0x627077 : 0x5d6a70,
+        );
+        entry.mat.emissive.setHex(isNight ? 0x5c3e1e : isSunset ? 0x261409 : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.52 : isSunset ? 0.18 : 0;
+      } else if (entry.role === 'wall') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xdfe7ee : isNight ? 0x2c3c4e : isSunset ? 0xc8aea0 : isRain ? 0x9aa6ab : 0xcbd2d0,
+        );
+        entry.mat.emissive.setHex(isNight ? 0x3b2c1a : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.25 : 0;
+      } else if (entry.role === 'roof') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xd2dde6 : isNight ? 0x182330 : isSunset ? 0x584c50 : 0x455159,
+        );
+        entry.mat.emissive.setHex(0x000000);
+        entry.mat.emissiveIntensity = 0;
+      } else if (entry.role === 'water') {
+        entry.mat.color.setHex(isNight ? 0x10202e : isSunset ? 0x586670 : 0x3c676b);
+      } else if (entry.role === 'modern') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xc4d3df : isNight ? 0x263952 : isSunset ? 0x9c929c : 0x8fa7b6,
+        );
+        entry.mat.emissive.setHex(isNight ? 0x4b74a8 : isSunset ? 0x362a33 : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.68 : isSunset ? 0.16 : 0;
+      } else {
+        entry.mat.color.setHex(ringHexes[1] ?? ringHexes[0]);
+      }
+    }
+  }
+
+  // ==========================================================================
+  // Real-World Geographic Bearing Distant Borrowed Scenery (远借)
+  // ==========================================================================
+
+  private disposeBorrowedScenery() {
+    if (!this.contextLost) {
+      this.releaseMaterialFromCsm(this.borrowedSceneryGroup);
+    }
+    this.clearOverlayGroup(this.borrowedSceneryGroup);
+    this.borrowedSceneryMats = [];
+  }
+
+  private addBorrowedMat(
+    color: number,
+    role: 'pagoda' | 'wall' | 'roof' | 'hill' | 'modern' | 'water',
+    opacity = 0.94,
+  ): THREE.MeshStandardMaterial {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      roughness: role === 'water' ? 0.22 : role === 'modern' ? 0.42 : 0.92,
+      metalness: role === 'modern' ? 0.25 : 0.0,
+      transparent: opacity < 0.999,
+      opacity,
+    });
+    this.borrowedSceneryMats.push({ mat, role });
+    return mat;
+  }
+
+  private buildPagodaSilhouette(
+    stories: number,
+    totalHeight: number,
+    baseRadius: number,
+    bodyMat: THREE.MeshStandardMaterial,
+    eaveMat: THREE.MeshStandardMaterial,
+    leanRad = 0,
+  ): THREE.Group {
+    const root = new THREE.Group();
+    const tower = new THREE.Group();
+    tower.rotation.z = leanRad;
+    root.add(tower);
+
+    // Octagonal stone podium
+    const podiumH = Math.max(1.2, totalHeight * 0.08);
+    const podium = new THREE.Mesh(
+      new THREE.CylinderGeometry(baseRadius * 1.18, baseRadius * 1.32, podiumH, 8),
+      bodyMat,
+    );
+    podium.position.y = podiumH * 0.5;
+    tower.add(podium);
+
+    let y = podiumH;
+    const shaftTotal = totalHeight * 0.78;
+    const storyH = shaftTotal / stories;
+    for (let i = 0; i < stories; i++) {
+      const taper = 1 - (i / Math.max(1, stories)) * 0.44;
+      const rBot = baseRadius * taper;
+      const rTop = baseRadius * (taper - 0.035);
+      const h = storyH * (1 - i * 0.025);
+
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), bodyMat);
+      core.position.y = y + h * 0.5;
+      tower.add(core);
+
+      const eave = new THREE.Mesh(
+        new THREE.ConeGeometry(rBot * 1.42, Math.max(0.42, h * 0.42), 8),
+        eaveMat,
+      );
+      eave.position.y = y + h * 0.96;
+      tower.add(eave);
+
+      y += h * 0.92;
+    }
+
+    // Finial / Spire (塔刹)
+    const spireH = Math.max(2.2, totalHeight * 0.16);
+    const spire = new THREE.Mesh(
+      new THREE.ConeGeometry(baseRadius * 0.22, spireH, 8),
+      eaveMat,
+    );
+    spire.position.y = y + spireH * 0.5;
+    tower.add(spire);
+
+    return root;
+  }
+
+  private rebuildBorrowedScenery(bp: GardenBlueprint) {
+    this.disposeBorrowedScenery();
+    if (this.contextLost || !bp.geoContext) return;
+
+    const { lat, lng, district } = bp.geoContext;
+    const cosLat = Math.cos((lat * Math.PI) / 180);
+    const gardenRadius = (bp.gridSize * bp.cellSize) * 0.5;
+
+    const computeBearing = (targetLat: number, targetLng: number) => {
+      const dNorth = 111320 * (targetLat - lat);
+      const dEast = 111320 * cosLat * (targetLng - lng);
+      const distM = Math.hypot(dEast, dNorth);
+      const dirX = distM > 1e-4 ? dEast / distM : 1;
+      const dirZ = distM > 1e-4 ? -dNorth / distM : 0;
+      return { distM, dirX, dirZ };
+    };
+
+    const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+    const pagodaMat = this.addBorrowedMat(0x5d6a70, 'pagoda', 0.95);
+    const pagodaEaveMat = this.addBorrowedMat(0x455159, 'roof', 0.95);
+    const wallMat = this.addBorrowedMat(0xcbd2d0, 'wall', 0.94);
+    const roofMat = this.addBorrowedMat(0x455159, 'roof', 0.95);
+    const hillMat = this.addBorrowedMat(0x8fa4a8, 'hill', 0.92);
+    const canalMat = this.addBorrowedMat(0x3c676b, 'water', 0.88);
+    const cbdMat = this.addBorrowedMat(0x8fa7b6, 'modern', 0.72);
+
+    // 1. 北寺塔 (Bao'en Temple 9-Story Pagoda, 31.3242, 120.6206) — clear in front of 74m ridge ring
+    if (bp.gardenId !== 'beisi-ta') {
+      const { distM, dirX, dirZ } = computeBearing(31.3242, 120.6206);
+      if (distM >= 150 && distM <= 4000) {
+        const placeR = clamp(56 + distM * 0.0038, 56, 67);
+        const h = distM < 950 ? 22.5 : 19.0;
+        const pagoda = this.buildPagodaSilhouette(9, h, 2.0, pagodaMat, pagodaEaveMat);
+        pagoda.name = 'borrowed_beisi_pagoda';
+        pagoda.position.set(dirX * placeR, -0.78, dirZ * placeR);
+        this.borrowedSceneryGroup.add(pagoda);
+      }
+    }
+
+    // 2. 虎丘云岩寺塔 (Tiger Hill Leaning Pagoda on mound, 31.3396, 120.5762)
+    if (bp.gardenId !== 'yongcui-shanzhuang') {
+      const { distM, dirX, dirZ } = computeBearing(31.3396, 120.5762);
+      if (distM >= 150 && distM <= 5800) {
+        const placeR = clamp(58 + distM * 0.0045, 58, 86);
+        const moundH = placeR > 70 ? 11.5 : 5.2;
+        const pagodaH = placeR > 70 ? 22.0 : 18.5;
+        const hillGroup = new THREE.Group();
+        hillGroup.name = 'borrowed_tiger_hill_pagoda';
+        hillGroup.position.set(dirX * placeR, -0.82, dirZ * placeR);
+
+        const mound = new THREE.Mesh(
+          new THREE.ConeGeometry(placeR > 70 ? 18 : 13, moundH, 12),
+          hillMat,
+        );
+        mound.scale.set(1.3, 1, 0.9);
+        mound.position.y = moundH * 0.45;
+        hillGroup.add(mound);
+
+        const pagoda = this.buildPagodaSilhouette(
+          7,
+          pagodaH,
+          1.75,
+          pagodaMat,
+          pagodaEaveMat,
+          0.044,
+        );
+        pagoda.position.y = moundH * 0.85;
+        hillGroup.add(pagoda);
+        this.borrowedSceneryGroup.add(hillGroup);
+      }
+    }
+
+    // 3. 罗汉院双塔 (Twin Song Brick Pagodas, 31.3065, 120.6296)
+    {
+      const { distM, dirX, dirZ } = computeBearing(31.3065, 120.6296);
+      if (distM >= 40 && distM <= 2200) {
+        const placeR = clamp(53 + distM * 0.0058, 53, 66);
+        const h = distM < 450 ? 20.5 : 17.5;
+        const perpX = -dirZ;
+        const perpZ = dirX;
+        const twinGroup = new THREE.Group();
+        twinGroup.name = 'borrowed_twin_pagodas';
+
+        for (const side of [-1, 1]) {
+          const p = this.buildPagodaSilhouette(7, h, 1.35, pagodaMat, pagodaEaveMat);
+          p.position.set(dirX * placeR + perpX * side * 3.1, -0.78, dirZ * placeR + perpZ * side * 3.1);
+          twinGroup.add(p);
+        }
+        this.borrowedSceneryGroup.add(twinGroup);
+      }
+    }
+
+    // 4. 盘门瑞光塔 (Ruiguang Pagoda, 31.2904, 120.6164)
+    {
+      const { distM, dirX, dirZ } = computeBearing(31.2904, 120.6164);
+      if (distM >= 150 && distM <= 2500) {
+        const placeR = clamp(55 + distM * 0.0048, 55, 67);
+        const pagoda = this.buildPagodaSilhouette(7, 20.5, 1.85, pagodaMat, pagodaEaveMat);
+        pagoda.name = 'borrowed_ruiguang_pagoda';
+        pagoda.position.set(dirX * placeR, -0.78, dirZ * placeR);
+        this.borrowedSceneryGroup.add(pagoda);
+      }
+    }
+
+    // 5. 寒山寺普明宝塔 & 枫桥廊桥剪影 (31.3108, 120.5678)
+    if (bp.gardenId !== 'hanshan-si') {
+      const { distM, dirX, dirZ } = computeBearing(31.3108, 120.5678);
+      if (distM >= 150 && distM <= 2800) {
+        const placeR = clamp(55 + distM * 0.0048, 55, 67);
+        const perpX = -dirZ;
+        const perpZ = dirX;
+        const hanshan = new THREE.Group();
+        hanshan.name = 'borrowed_hanshan_pagoda_bridge';
+        hanshan.position.set(dirX * placeR, -0.78, dirZ * placeR);
+
+        const pagoda = this.buildPagodaSilhouette(5, 18.5, 1.7, pagodaMat, pagodaEaveMat);
+        hanshan.add(pagoda);
+
+        // Maple Bridge silhouette beside pagoda
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.3, 2.2), wallMat);
+        bridge.position.set(perpX * 7.8, 1.2, perpZ * 7.8);
+        bridge.rotation.y = Math.atan2(dirX, dirZ);
+        hanshan.add(bridge);
+        const bridgeRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.4, 4), roofMat);
+        bridgeRoof.scale.set(1.6, 1, 0.55);
+        bridgeRoof.position.set(perpX * 7.8, 2.45, perpZ * 7.8);
+        bridgeRoof.rotation.y = Math.atan2(dirX, dirZ) + Math.PI / 4;
+        hanshan.add(bridgeRoof);
+
+        this.borrowedSceneryGroup.add(hanshan);
+      }
+    }
+
+    // 6. 外河江南水巷街景剪影 (Outer river waterfront streetscape + stone arch bridge)
+    const waterfrontAngles: Record<string, number[]> = {
+      canglangting: [-Math.PI / 2],
+      ouyuan: [-Math.PI / 4, 0],
+      tuisiyuan: [Math.PI * 0.2],
+      'taying-yuan': [Math.PI * 0.72],
+    };
+    const angles = bp.gardenId ? waterfrontAngles[bp.gardenId] : undefined;
+    if (angles) {
+      const streetRadius = clamp(gardenRadius + 16, 38, 50);
+      for (let idx = 0; idx < angles.length; idx++) {
+        const ang = angles[idx];
+        const street = new THREE.Group();
+        street.name = `borrowed_waterfront_streetscape_${idx}`;
+        street.position.set(Math.cos(ang) * streetRadius, -0.78, Math.sin(ang) * streetRadius);
+        street.rotation.y = -ang + Math.PI / 2;
+
+        // Outer moat ribbon
+        const moat = new THREE.Mesh(new THREE.PlaneGeometry(34, 7.5), canalMat);
+        moat.rotation.x = -Math.PI / 2;
+        moat.position.set(0, 0.08, -4.5);
+        street.add(moat);
+
+        // Whitewashed Jiangnan canal-side houses with pitched grey tile roofs & horse-head gables
+        const houses = [
+          { x: -11.5, w: 6.2, h: 3.8, d: 4.2 },
+          { x: -4.2, w: 6.8, h: 4.5, d: 4.5 },
+          { x: 4.0, w: 7.4, h: 4.9, d: 4.6 },
+          { x: 11.8, w: 5.8, h: 3.6, d: 4.0 },
+        ];
+        for (const hs of houses) {
+          const body = new THREE.Mesh(new THREE.BoxGeometry(hs.w, hs.h, hs.d), wallMat);
+          body.position.set(hs.x, hs.h * 0.5, 1.4);
+          street.add(body);
+
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(hs.w * 0.72, 1.85, 4), roofMat);
+          roof.scale.set(1.0, 1, hs.d / hs.w);
+          roof.rotation.y = Math.PI / 4;
+          roof.position.set(hs.x, hs.h + 0.9, 1.4);
+          street.add(roof);
+
+          // Stepped Matouqiang gable cap
+          const gable = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, hs.h + 0.65, hs.d + 0.35),
+            wallMat,
+          );
+          gable.position.set(hs.x - hs.w * 0.48, (hs.h + 0.65) * 0.5, 1.4);
+          street.add(gable);
+        }
+
+        // Single-arch Jiangnan stone bridge spanning outer canal
+        const arch = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.6, 2.6, 2.1, 14, 1, false, 0, Math.PI),
+          wallMat,
+        );
+        arch.rotation.z = Math.PI / 2;
+        arch.rotation.y = Math.PI / 2;
+        arch.position.set(0, 0.25, -4.5);
+        street.add(arch);
+
+        this.borrowedSceneryGroup.add(street);
+      }
+    }
+
+    // 7. 灵岩山 / 天平山峰峦塔影 (31.2648, 120.4998) — Mudu / Wuzhong western ridge silhouette
+    if (bp.gardenId !== 'lingyanshansi-huayuan') {
+      const { distM, dirX, dirZ } = computeBearing(31.2648, 120.4998);
+      const isMuduArea =
+        distM <= 8800 ||
+        Boolean(district && (district.includes('木渎') || district.includes('吴中')));
+      if (isMuduArea && distM >= 150) {
+        const placeR = 92;
+        const ridge = new THREE.Group();
+        ridge.name = 'borrowed_lingyan_tianping_ridge';
+        ridge.position.set(dirX * placeR, -0.82, dirZ * placeR);
+
+        const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(26, 29, 10), hillMat);
+        mainPeak.scale.set(1.45, 1, 0.85);
+        mainPeak.position.y = 13.5;
+        ridge.add(mainPeak);
+
+        const perpX = -dirZ;
+        const perpZ = dirX;
+        const shoulderPeak = new THREE.Mesh(new THREE.ConeGeometry(20, 22, 9), hillMat);
+        shoulderPeak.scale.set(1.3, 1, 0.8);
+        shoulderPeak.position.set(perpX * 19, 10.2, perpZ * 19);
+        ridge.add(shoulderPeak);
+
+        const summitPagoda = this.buildPagodaSilhouette(7, 11.5, 1.0, pagodaMat, pagodaEaveMat);
+        summitPagoda.position.y = 26.5;
+        ridge.add(summitPagoda);
+
+        this.borrowedSceneryGroup.add(ridge);
+      }
+    }
+
+    // 8. 东方之门 / 金鸡湖现代天际线 (Gate of the Orient, 31.3186, 120.6746)
+    const showEastSkyline = lng >= 120.61 || Boolean(district && district.includes('工业园区'));
+    if (showEastSkyline) {
+      const { distM, dirX, dirZ } = computeBearing(31.3186, 120.6746);
+      if (distM >= 200) {
+        const placeR = 126;
+        const perpX = -dirZ;
+        const perpZ = dirX;
+        const skyline = new THREE.Group();
+        skyline.name = 'borrowed_gate_of_the_orient_skyline';
+        skyline.position.set(dirX * placeR, -0.82, dirZ * placeR);
+        skyline.rotation.y = Math.atan2(dirX, dirZ);
+
+        // Twin tapered legs + upper sky-arch bridge of Gate of the Orient (rising 36m above 12.7m hill ridge)
+        for (const side of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(3.8, 36, 4.4), cbdMat);
+          leg.position.set(side * 3.8, 17.5, 0);
+          leg.rotation.z = side * 0.055;
+          skyline.add(leg);
+        }
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(10.6, 7.2, 4.6), cbdMat);
+        crown.position.set(0, 32.8, 0);
+        skyline.add(crown);
+
+        // Flanking Jinji Lake CBD silhouette towers
+        const flanks = [
+          { x: -16, h: 27, w: 4.2 },
+          { x: -10, h: 23, w: 3.6 },
+          { x: 11.5, h: 29, w: 4.0 },
+          { x: 18, h: 24, w: 4.4 },
+        ];
+        for (const fl of flanks) {
+          const t = new THREE.Mesh(new THREE.BoxGeometry(fl.w, fl.h, 3.8), cbdMat);
+          t.position.set(fl.x, fl.h * 0.5, -2.5);
+          skyline.add(t);
+        }
+        void perpX;
+        void perpZ;
+        this.borrowedSceneryGroup.add(skyline);
+      }
+    }
+
+    this.setupMaterialForCsm(this.borrowedSceneryGroup);
+    this.updateDistantHillsAtmosphere();
   }
 
   // ==========================================================================
@@ -2352,6 +2788,7 @@ export class GardenSceneEngine {
     }
     this.syncSeasonalParticles(false);
     this.syncRainEavesVisibility();
+    this.syncComposerAtmosphere();
   }
 
   private disposeRainEaves() {
@@ -4425,6 +4862,7 @@ export class GardenSceneEngine {
       this.eavesDripLines = null;
     }
     this.disposeCsm(true);
+    this.disposeComposer(true);
 
     this.callbacks.onContextLost?.();
   };
@@ -4473,12 +4911,262 @@ export class GardenSceneEngine {
     }
     if (this.blueprint) {
       this.rebuildRainEaves(this.blueprint);
+      this.rebuildBorrowedScenery(this.blueprint);
     }
 
     this.applyAtmosphereVisuals();
     this.syncSeasonalParticles(true);
+    if (this.highQuality) {
+      this.initComposer();
+      this.syncComposerAtmosphere();
+    }
     this.callbacks.onContextRestored?.();
   };
+
+  private initComposer() {
+    if (this.composer || this.contextLost || this.disposed) return;
+
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const ssaoW = Math.max(128, Math.floor(w * 0.5));
+    const ssaoH = Math.max(128, Math.floor(h * 0.5));
+
+    const composer = new EffectComposer(this.renderer);
+    composer.setPixelRatio(this.renderer.getPixelRatio());
+    composer.setSize(w, h);
+
+    const renderPass = new RenderPass(this.scene, this.camera);
+    composer.addPass(renderPass);
+
+    const ssaoPass = new SSAOPass(this.scene, this.camera, ssaoW, ssaoH, 12);
+    ssaoPass.kernelRadius = 1.35;
+    ssaoPass.minDistance = 0.002;
+    ssaoPass.maxDistance = 0.065;
+    ssaoPass.output = SSAOPass.OUTPUT.Default;
+    composer.addPass(ssaoPass);
+    // CRITICAL (Three 0.175.0): composer.addPass overwrites ssaoPass to full resolution!
+    ssaoPass.setSize(ssaoW, ssaoH);
+
+    const origSsaoRender = ssaoPass.render.bind(ssaoPass);
+    ssaoPass.render = (
+      renderer: THREE.WebGLRenderer,
+      writeBuffer: THREE.WebGLRenderTarget,
+      readBuffer: THREE.WebGLRenderTarget,
+      deltaTime: number,
+      maskActive: boolean,
+    ) => {
+      const hidden = this.ssaoHiddenStates;
+      hidden.clear();
+      const hideNode = (obj: THREE.Object3D | null | undefined) => {
+        if (!obj || !obj.visible || hidden.has(obj)) return;
+        hidden.set(obj, true);
+        obj.visible = false;
+      };
+
+      hideNode(this.skyDome);
+      hideNode(this.waterMesh);
+      hideNode(this.mistGroup);
+      hideNode(this.distantHillsGroup);
+      hideNode(this.borrowedSceneryGroup);
+      hideNode(this.eavesDripLines);
+      hideNode(this.rainLines);
+      hideNode(this.snowPoints);
+      hideNode(this.seasonalParticles);
+      hideNode(this.gridHelper);
+      hideNode(this.brushRing);
+      hideNode(this.ghostGroup);
+      hideNode(this.elevationRailsGroup);
+      hideNode(this.selectionGroup);
+      hideNode(this.sightlinesGroup);
+      hideNode(this.tourPathGroup);
+
+      this.scene.traverse((obj) => {
+        if (!obj.visible || hidden.has(obj)) return;
+        if (obj.userData?.deconstructDatum || obj.name.startsWith('datum_')) {
+          hideNode(obj);
+          return;
+        }
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.userData?.foliageRole) {
+            hideNode(mesh);
+            return;
+          }
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            if (mat && (mat.alphaTest > 0 || mat.transparent)) {
+              hideNode(mesh);
+              break;
+            }
+          }
+        }
+      });
+
+      try {
+        origSsaoRender(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+      } finally {
+        for (const [obj, prev] of hidden) {
+          obj.visible = prev;
+        }
+        hidden.clear();
+      }
+    };
+
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.35, 1.08);
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    this.composer = composer;
+    this.renderPass = renderPass;
+    this.ssaoPass = ssaoPass;
+    this.bloomPass = bloomPass;
+    this.outputPass = outputPass;
+  }
+
+  private syncComposerAtmosphere() {
+    if (!this.bloomPass) return;
+    if (this.atmosphere.timeOfDay === 'night') {
+      this.bloomPass.threshold = 0.72;
+      this.bloomPass.strength = 0.44;
+      this.bloomPass.radius = 0.55;
+    } else {
+      this.bloomPass.threshold = 1.08;
+      this.bloomPass.strength = 0.16;
+      this.bloomPass.radius = 0.35;
+    }
+  }
+
+  private disposeComposer(skipGpuDispose = false) {
+    if (!this.composer && !this.ssaoPass && !this.bloomPass && !this.outputPass && !this.renderPass) {
+      return;
+    }
+
+    type QuadLike = { _mesh?: { geometry?: THREE.BufferGeometry; material?: THREE.Material } };
+    type PassWithQuad = {
+      _fsQuad?: QuadLike;
+      fsQuad?: QuadLike;
+    };
+
+    const stripPassQuad = (passObj: PassWithQuad | null | undefined) => {
+      if (!passObj) return;
+      for (const q of [passObj._fsQuad, passObj.fsQuad]) {
+        if (!q?._mesh) continue;
+        this.stripDisposeListener(q._mesh.geometry);
+        this.stripDisposeListener(q._mesh.material);
+      }
+    };
+
+    const ssaoAny = this.ssaoPass as unknown as (PassWithQuad & {
+      noiseTexture?: THREE.DataTexture;
+      ssaoMaterial?: THREE.ShaderMaterial;
+      normalMaterial?: THREE.Material;
+      depthRenderMaterial?: THREE.Material;
+      blurMaterial?: THREE.Material;
+      copyMaterial?: THREE.Material;
+      beautyRenderTarget?: THREE.WebGLRenderTarget;
+      normalRenderTarget?: THREE.WebGLRenderTarget & { depthTexture?: THREE.DepthTexture };
+      ssaoRenderTarget?: THREE.WebGLRenderTarget;
+      blurRenderTarget?: THREE.WebGLRenderTarget;
+    }) | null;
+
+    const bloomAny = this.bloomPass as unknown as (PassWithQuad & {
+      materialHighPassFilter?: THREE.Material;
+      compositeMaterial?: THREE.Material;
+      blendMaterial?: THREE.Material;
+      _basic?: THREE.Material;
+      basic?: THREE.Material;
+      separableBlurMaterials?: THREE.Material[];
+      renderTargetBright?: THREE.WebGLRenderTarget;
+      renderTargetsHorizontal?: THREE.WebGLRenderTarget[];
+      renderTargetsVertical?: THREE.WebGLRenderTarget[];
+    }) | null;
+
+    const outputAny = this.outputPass as unknown as (PassWithQuad & {
+      material?: THREE.Material;
+    }) | null;
+
+    const composerAny = this.composer as unknown as {
+      renderTarget1?: THREE.WebGLRenderTarget;
+      renderTarget2?: THREE.WebGLRenderTarget;
+      copyPass?: PassWithQuad & { material?: THREE.Material };
+    } | null;
+
+    if (skipGpuDispose) {
+      stripPassQuad(this.renderPass as unknown as PassWithQuad);
+      stripPassQuad(ssaoAny);
+      stripPassQuad(bloomAny);
+      stripPassQuad(outputAny);
+      stripPassQuad(composerAny?.copyPass);
+
+      if (ssaoAny) {
+        this.stripDisposeListener(ssaoAny.noiseTexture);
+        this.stripDisposeListener(ssaoAny.ssaoMaterial);
+        this.stripDisposeListener(ssaoAny.normalMaterial);
+        this.stripDisposeListener(ssaoAny.depthRenderMaterial);
+        this.stripDisposeListener(ssaoAny.blurMaterial);
+        this.stripDisposeListener(ssaoAny.copyMaterial);
+        this.stripDisposeListener(ssaoAny.beautyRenderTarget);
+        this.stripDisposeListener(ssaoAny.beautyRenderTarget?.texture);
+        this.stripDisposeListener(ssaoAny.normalRenderTarget);
+        this.stripDisposeListener(ssaoAny.normalRenderTarget?.texture);
+        this.stripDisposeListener(ssaoAny.normalRenderTarget?.depthTexture);
+        this.stripDisposeListener(ssaoAny.ssaoRenderTarget);
+        this.stripDisposeListener(ssaoAny.ssaoRenderTarget?.texture);
+        this.stripDisposeListener(ssaoAny.blurRenderTarget);
+        this.stripDisposeListener(ssaoAny.blurRenderTarget?.texture);
+      }
+      if (bloomAny) {
+        this.stripDisposeListener(bloomAny.materialHighPassFilter);
+        this.stripDisposeListener(bloomAny.compositeMaterial);
+        this.stripDisposeListener(bloomAny.blendMaterial);
+        this.stripDisposeListener(bloomAny._basic);
+        this.stripDisposeListener(bloomAny.basic);
+        for (const m of bloomAny.separableBlurMaterials ?? []) {
+          this.stripDisposeListener(m);
+        }
+        this.stripDisposeListener(bloomAny.renderTargetBright);
+        this.stripDisposeListener(bloomAny.renderTargetBright?.texture);
+        for (const rt of bloomAny.renderTargetsHorizontal ?? []) {
+          this.stripDisposeListener(rt);
+          this.stripDisposeListener(rt?.texture);
+        }
+        for (const rt of bloomAny.renderTargetsVertical ?? []) {
+          this.stripDisposeListener(rt);
+          this.stripDisposeListener(rt?.texture);
+        }
+      }
+      if (outputAny) {
+        this.stripDisposeListener(outputAny.material);
+      }
+      if (composerAny) {
+        this.stripDisposeListener(composerAny.renderTarget1);
+        this.stripDisposeListener(composerAny.renderTarget1?.texture);
+        this.stripDisposeListener(composerAny.renderTarget2);
+        this.stripDisposeListener(composerAny.renderTarget2?.texture);
+        this.stripDisposeListener(composerAny.copyPass?.material);
+      }
+    } else {
+      // Three 0.175.0 leak fix: SSAOPass.dispose() omits noiseTexture & ssaoMaterial,
+      // and UnrealBloomPass.dispose() omits materialHighPassFilter.
+      ssaoAny?.noiseTexture?.dispose();
+      ssaoAny?.ssaoMaterial?.dispose();
+      ssaoAny?.normalRenderTarget?.depthTexture?.dispose();
+      this.ssaoPass?.dispose();
+      bloomAny?.materialHighPassFilter?.dispose();
+      this.bloomPass?.dispose();
+      this.outputPass?.dispose();
+      this.renderPass?.dispose();
+      this.composer?.dispose();
+    }
+
+    this.renderPass = null;
+    this.ssaoPass = null;
+    this.bloomPass = null;
+    this.outputPass = null;
+    this.composer = null;
+  }
 
   private bindEvents() {
     const dom = this.renderer.domElement;
@@ -4512,6 +5200,14 @@ export class GardenSceneEngine {
     this.camera.updateProjectionMatrix();
     this.csm?.updateFrustums();
     this.renderer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+      if (this.ssaoPass) {
+        const ssaoW = Math.max(128, Math.floor(w * 0.5));
+        const ssaoH = Math.max(128, Math.floor(h * 0.5));
+        this.ssaoPass.setSize(ssaoW, ssaoH);
+      }
+    }
 
     const rtW = Math.min(1024, Math.max(128, Math.floor(w * 0.5)));
     const rtH = Math.min(1024, Math.max(128, Math.floor(h * 0.5)));
@@ -4671,7 +5367,20 @@ export class GardenSceneEngine {
       if (!this.contextLost) {
         this.csm?.update();
         this.renderWaterReflectionPass();
-        this.renderer.render(this.scene, this.camera);
+        if (this.highQuality && this.composer) {
+          if (this.ssaoPass) {
+            const ssaoUniforms = this.ssaoPass.ssaoMaterial.uniforms;
+            ssaoUniforms['cameraProjectionMatrix']?.value.copy(this.camera.projectionMatrix);
+            ssaoUniforms['cameraInverseProjectionMatrix']?.value.copy(
+              this.camera.projectionMatrixInverse,
+            );
+            if (ssaoUniforms['cameraNear']) ssaoUniforms['cameraNear'].value = this.camera.near;
+            if (ssaoUniforms['cameraFar']) ssaoUniforms['cameraFar'].value = this.camera.far;
+          }
+          this.composer.render();
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
       }
     };
 

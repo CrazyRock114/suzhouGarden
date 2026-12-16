@@ -125,6 +125,7 @@ export interface GardenBlueprint {
   gardenId?: string;
   name: string;
   author?: string;
+  geoContext?: { lat: number; lng: number; district?: string };
   gridSize: number;
   cellSize: number;
   terrain: TerrainCellType[][];

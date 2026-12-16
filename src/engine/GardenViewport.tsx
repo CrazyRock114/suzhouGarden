@@ -33,6 +33,7 @@ export interface GardenViewportProps {
   onPaintTerrain?: (cells: Array<{ row: number; col: number }>) => void;
   autoRotateDemo?: boolean;
   showFirstPersonHint?: boolean;
+  highQuality?: boolean;
   className?: string;
 }
 
@@ -58,6 +59,7 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
   onPaintTerrain,
   autoRotateDemo = false,
   showFirstPersonHint = false,
+  highQuality = false,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -100,6 +102,7 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
         onContextRestored: () => setContextLost(false),
       });
       engineRef.current = engine;
+      engine.setHighQuality(highQuality);
       setWebglError(null);
       setContextLost(false);
     } catch (err) {
@@ -128,6 +131,11 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
   useEffect(() => {
     engineRef.current?.setDeconstruct(deconstruct);
   }, [deconstruct]);
+
+  // Sync High-Quality Post-Processing (SSAO + Selective Bloom)
+  useEffect(() => {
+    engineRef.current?.setHighQuality(highQuality);
+  }, [highQuality]);
 
   // Sync Camera Mode & Active Viewpoint
   useEffect(() => {
