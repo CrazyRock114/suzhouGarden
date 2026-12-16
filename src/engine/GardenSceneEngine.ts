@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CSM } from 'three/examples/jsm/csm/CSM.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type {
   ArchitecturalLayer,
@@ -200,6 +201,32 @@ const SKY_FRAGMENT_CORE = /* glsl */ `
   uniform vec3 uSunGlowColor;
   uniform float uSunGlowStrength;
   uniform float uMistFactor;
+  uniform float uNightClear;
+  uniform vec3 uMoonDir;
+  uniform float uTime;
+
+  float skyHash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+
+  vec2 skyHash22(vec2 p) {
+    float n = skyHash21(p);
+    return vec2(n, skyHash21(p + n * 17.3));
+  }
+
+  float starLayer(vec2 uv, float scale, float threshold, float timeSec) {
+    vec2 gv = fract(uv * scale) - 0.5;
+    vec2 id = floor(uv * scale);
+    vec2 rnd = skyHash22(id);
+    if (rnd.x < threshold) return 0.0;
+    vec2 offset = (rnd - 0.5) * 0.62;
+    float d = length(gv - offset);
+    float core = smoothstep(0.11, 0.015, d);
+    float twinkle = 0.68 + 0.32 * sin(timeSec * (1.8 + rnd.y * 3.4) + rnd.x * 42.0);
+    return core * twinkle * (0.55 + 0.45 * fract(rnd.x * 13.7));
+  }
 
   vec3 computeSkyRadiance() {
     vec3 dir = normalize(vWorldDir);
@@ -215,6 +242,24 @@ const SKY_FRAGMENT_CORE = /* glsl */ `
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
     float halo = pow(sunDot, 10.0) * 0.32 + pow(sunDot, 96.0) * 0.65;
     skyCol += uSunGlowColor * (halo * uSunGlowStrength);
+
+    if (uNightClear > 0.001 && h > 0.02) {
+      float upperMask = smoothstep(0.05, 0.24, h) * uNightClear;
+      vec2 starUv = dir.xz / (h + 0.35);
+      float s1 = starLayer(starUv, 52.0, 0.90, uTime);
+      float s2 = starLayer(starUv + vec2(7.3, 11.9), 112.0, 0.93, uTime * 1.15);
+      vec3 starCol = vec3(0.86, 0.92, 1.0) * s1 + vec3(1.0, 0.94, 0.80) * (s2 * 0.72);
+      skyCol += starCol * upperMask * 1.15;
+
+      vec3 mDir = normalize(uMoonDir);
+      float moonDot = max(dot(dir, mDir), 0.0);
+      float moonMask = smoothstep(0.03, 0.14, h) * uNightClear;
+      float moonDisc = smoothstep(0.9985, 0.99915, moonDot);
+      float maria = 0.88 + 0.12 * sin(dir.x * 145.0 + dir.y * 95.0) * cos(dir.z * 130.0);
+      float moonHalo = pow(moonDot, 14.0) * 0.22 + pow(moonDot, 110.0) * 0.58;
+      skyCol += vec3(0.92, 0.96, 1.0) * (moonDisc * maria * 1.65 * moonMask);
+      skyCol += vec3(0.54, 0.70, 0.94) * (moonHalo * moonMask);
+    }
 
     float horizonMist = exp(-abs(h) * 6.5) * uMistFactor;
     skyCol = mix(skyCol, uHorizonColor * 1.04, clamp(horizonMist, 0.0, 0.75));
@@ -278,6 +323,44 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform float uHasReflection;
   uniform sampler2D tReflect;
   uniform sampler2D tShoreDepth;
+  uniform vec3 uNightLightPositions[6];
+  uniform float uNightLightStrength;
+
+  float waterHash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  vec2 waterHash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+
+  void evalRippleLayer(
+    vec2 p,
+    float scale,
+    float speed,
+    float weight,
+    inout float ringSum,
+    inout vec2 gradSum
+  ) {
+    vec2 q = p * scale;
+    vec2 fl = floor(q);
+    vec2 fr = fract(q) - 0.5;
+    vec2 jitter = (waterHash22(fl) - 0.5) * 0.56;
+    vec2 dVec = fr - jitter;
+    float dist = length(dVec);
+    float age = fract(uTime * speed + waterHash12(fl));
+    float radius = age * 0.44;
+    float delta = dist - radius;
+    float band = smoothstep(0.056, 0.0, abs(delta)) * (1.0 - age) * smoothstep(0.0, 0.05, age);
+    ringSum += band * weight;
+    vec2 dir = dist > 0.001 ? dVec / dist : vec2(0.0);
+    float slope = clamp(-delta * 26.0, -1.0, 1.0) * band * weight;
+    gradSum += dir * slope;
+  }
 
   void main() {
     vec2 p = vWorldPos.xz;
@@ -289,21 +372,19 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float w3 = sin((p.x + p.y) * 3.8 + uTime * 1.9) * 0.35;
     float ripple = (w1 + w2 + w3) * 0.42;
 
-    // Raindrop concentric rings when weather === 'rain'
-    float rainRings = 0.0;
+    // Expanding concentric pond ripple rings (3 staggered Voronoi layers in rain, subtle 0.18 micro-ripples in calm)
+    float ringAccum = 0.0;
+    vec2 rippleGrad = vec2(0.0);
     if (uRain > 0.01) {
-      vec2 cellA = fract(p * 0.52) - 0.5;
-      float dA = length(cellA);
-      float tA = fract(uTime * 0.95 + sin(dot(floor(p * 0.52), vec2(12.9898, 78.233))) * 43758.5453);
-      float ringA = smoothstep(0.055, 0.0, abs(dA - tA * 0.43)) * (1.0 - tA);
-
-      vec2 pB = p * 0.83 + vec2(3.7, 7.1);
-      vec2 cellB = fract(pB) - 0.5;
-      float dB = length(cellB);
-      float tB = fract(uTime * 1.18 + sin(dot(floor(pB), vec2(39.346, 11.135))) * 24634.6345);
-      float ringB = smoothstep(0.048, 0.0, abs(dB - tB * 0.4)) * (1.0 - tB) * 0.75;
-
-      rainRings = (ringA + ringB) * uRain * 0.62;
+      evalRippleLayer(p, 0.56, 0.92, 1.0, ringAccum, rippleGrad);
+      evalRippleLayer(p + vec2(3.7, 7.1), 0.88, 1.16, 0.78, ringAccum, rippleGrad);
+      evalRippleLayer(p + vec2(11.3, 4.9), 1.24, 1.42, 0.56, ringAccum, rippleGrad);
+      ringAccum *= uRain * 0.56;
+      rippleGrad *= uRain * 0.14;
+    } else {
+      evalRippleLayer(p + vec2(1.9, 5.3), 0.42, 0.38, 0.18, ringAccum, rippleGrad);
+      ringAccum *= 0.24;
+      rippleGrad *= 0.035;
     }
 
     // Depth-modulated water tint (shallow jade edge -> deep ink pool)
@@ -312,13 +393,13 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     // Perturbed water surface normal & Fresnel factor
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     float nAmp = 0.055 + uRain * 0.035;
-    vec3 normal = normalize(vec3((w1 + w3) * nAmp, 1.0, (w2 - w3) * nAmp));
+    vec3 normal = normalize(vec3((w1 + w3) * nAmp + rippleGrad.x, 1.0, (w2 - w3) * nAmp + rippleGrad.y));
     float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 2.5);
 
     vec3 reflCol = uSkyColor;
     if (uHasReflection > 0.5 && vReflectUv.w > 0.001) {
       vec2 rUv = vReflectUv.xy / vReflectUv.w;
-      rUv += vec2(w1 + w3 * 0.5, w2 - w3 * 0.5) * (0.009 + uRain * 0.007);
+      rUv += vec2(w1 + w3 * 0.5, w2 - w3 * 0.5) * (0.009 + uRain * 0.007) + rippleGrad * 0.08;
       rUv = clamp(rUv, vec2(0.003), vec2(0.997));
       vec3 planar = texture2D(tReflect, rUv).rgb;
       float edgeFade = smoothstep(0.0, 0.08, rUv.x) * smoothstep(1.0, 0.92, rUv.x) *
@@ -333,9 +414,27 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float edgeHighlight = smoothstep(0.32, 0.04, shoreDepth) * (0.08 + 0.06 * abs(ripple));
     col = mix(col, uShallowColor * 1.25 + vec3(0.06), edgeHighlight);
 
-    // Specular sun/moon sparkle + raindrop glints
+    // Specular sun/moon sparkle + concentric ripple ring glints
     float spec = pow(max(0.0, ripple * 0.5 + 0.5), 12.0) * (0.24 - uRain * 0.1);
-    col += uSunColor * (max(0.0, spec) + rainRings);
+    col += uSunColor * (max(0.0, spec) + ringAccum);
+
+    // Night & dusk waterfront lantern warm amber bounce & specular glints
+    if (uNightLightStrength > 0.01) {
+      vec3 reflView = reflect(-viewDir, normal);
+      float lanternAccum = 0.0;
+      for (int i = 0; i < 6; i++) {
+        vec3 toLight = uNightLightPositions[i] - vWorldPos;
+        float distSq = dot(toLight, toLight);
+        float atten = 1.0 / (1.0 + distSq * 0.042);
+        vec3 L = normalize(toLight);
+        vec3 H = normalize(L + viewDir);
+        float glint = pow(max(dot(normal, H), 0.0), 42.0) * 0.85 +
+                      pow(max(dot(reflView, L), 0.0), 16.0) * 0.42;
+        float ringCatch = ringAccum * 0.55;
+        lanternAccum += (glint * atten + atten * 0.11 + ringCatch * atten) * uNightLightStrength;
+      }
+      col += vec3(1.0, 0.62, 0.24) * lanternAccum;
+    }
 
     // Preserve downward transparency for submerged basin & Koi while keeping deconstruct opacity control
     float depthAlpha = mix(0.74, 0.94, clamp(fresnel + shoreDepth * 0.25, 0.0, 1.0));
@@ -346,6 +445,70 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+
+// ============================================================================
+// Rain Eaves Dripping Curtain Shaders (Zero Per-Frame Geometry Allocations)
+// ============================================================================
+
+const EAVES_DRIP_VERTEX_SHADER = /* glsl */ `
+  attribute vec4 aDropSpan;
+  attribute float aEndpoint;
+  uniform float uTime;
+  varying float vAlpha;
+
+  void main() {
+    float eaveY = aDropSpan.x;
+    float groundY = aDropSpan.y;
+    float phase = aDropSpan.z;
+    float speed = aDropSpan.w;
+
+    float fallRange = max(0.35, eaveY - groundY);
+    float dropLen = 0.38;
+    float cycle = fract(uTime * speed + phase);
+    float headY = eaveY - cycle * (fallRange + dropLen);
+    float y = clamp(headY + aEndpoint * dropLen, groundY, eaveY);
+
+    float fadeBot = smoothstep(groundY, groundY + 0.3, y);
+    float fadeTop = smoothstep(eaveY + 0.04, eaveY - 0.14, y);
+    vAlpha = fadeBot * fadeTop;
+
+    vec4 mvPos = modelViewMatrix * vec4(position.x, y, position.z, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const EAVES_DRIP_FRAGMENT_SHADER = /* glsl */ `
+  varying float vAlpha;
+  void main() {
+    if (vAlpha <= 0.01) discard;
+    gl_FragColor = vec4(0.78, 0.88, 0.95, vAlpha * 0.48);
+  }
+`;
+
+// Module-level refcounted ShaderChunk snapshot for safe multi-instance CSM lifecycle
+let activeCsmInstances = 0;
+let originalLightsFragmentBegin: string | null = null;
+let originalLightsParsBegin: string | null = null;
+
+function acquireCsmShaderChunks() {
+  if (activeCsmInstances === 0) {
+    originalLightsFragmentBegin = THREE.ShaderChunk.lights_fragment_begin;
+    originalLightsParsBegin = THREE.ShaderChunk.lights_pars_begin;
+  }
+  activeCsmInstances += 1;
+}
+
+function releaseCsmShaderChunks() {
+  activeCsmInstances = Math.max(0, activeCsmInstances - 1);
+  if (
+    activeCsmInstances === 0 &&
+    originalLightsFragmentBegin !== null &&
+    originalLightsParsBegin !== null
+  ) {
+    THREE.ShaderChunk.lights_fragment_begin = originalLightsFragmentBegin;
+    THREE.ShaderChunk.lights_pars_begin = originalLightsParsBegin;
+  }
+}
 
 // Deterministic hash helper for organic procedural terrain painting
 function hash2(x: number, y: number): number {
@@ -376,12 +539,16 @@ export class GardenSceneEngine {
     uSunGlowColor: { value: THREE.Color };
     uSunGlowStrength: { value: number };
     uMistFactor: { value: number };
+    uNightClear: { value: number };
+    uMoonDir: { value: THREE.Vector3 };
+    uTime: { value: number };
   };
 
-  // Lighting & Atmosphere
+  // Lighting, Cascaded Shadow Maps & Atmosphere
   private hemiLight: THREE.HemisphereLight;
   private sunLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
+  private csm: CSM | null = null;
   private nightLights: THREE.PointLight[] = [];
   private distantHillsGroup: THREE.Group;
   private distantHillMats: THREE.MeshStandardMaterial[] = [];
@@ -423,6 +590,8 @@ export class GardenSceneEngine {
     uReflectMatrix: { value: THREE.Matrix4 };
     tReflect: { value: THREE.Texture | null };
     tShoreDepth: { value: THREE.Texture | null };
+    uNightLightPositions: { value: THREE.Vector3[] };
+    uNightLightStrength: { value: number };
   };
   private terrainSignature = '';
 
@@ -447,8 +616,10 @@ export class GardenSceneEngine {
   private ghostKind: ElementKind | null = null;
   private brushRing: THREE.Mesh;
 
-  // Weather & seasonal particle / mist systems
+  // Weather & seasonal particle / mist / eaves drip systems
   private rainLines: THREE.LineSegments | null = null;
+  private eavesDripLines: THREE.LineSegments | null = null;
+  private eavesDripUniforms = { uTime: { value: 0 } };
   private snowPoints: THREE.Points | null = null;
   private snowTex: THREE.CanvasTexture;
   private seasonalParticles: THREE.Points | null = null;
@@ -572,6 +743,9 @@ export class GardenSceneEngine {
       uSunGlowColor: { value: new THREE.Color(0xfff0cc) },
       uSunGlowStrength: { value: 0.55 },
       uMistFactor: { value: 0.2 },
+      uNightClear: { value: 0 },
+      uMoonDir: { value: new THREE.Vector3(-22, 32, -18).normalize() },
+      uTime: { value: 0 },
     };
     const skyGeo = new THREE.SphereGeometry(360, 32, 20);
     const skyMat = new THREE.ShaderMaterial({
@@ -600,27 +774,21 @@ export class GardenSceneEngine {
     this.controls.maxDistance = 210;
     this.controls.target.set(0, 1.2, 0);
 
-    // 4. Lighting
+    // 4. Lighting & Cascaded Shadow Maps (CSM)
     this.hemiLight = new THREE.HemisphereLight(0xeef6f9, 0x7b7868, 0.82);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5e2, 1.55);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e2, 0);
     this.sunLight.position.set(28, 36, 22);
-    this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 140;
-    this.sunLight.shadow.camera.left = -36;
-    this.sunLight.shadow.camera.right = 36;
-    this.sunLight.shadow.camera.top = 36;
-    this.sunLight.shadow.camera.bottom = -36;
-    this.sunLight.shadow.bias = -0.00045;
-    this.sunLight.shadow.normalBias = 0.015;
+    this.sunLight.castShadow = false;
+    this.sunLight.visible = false;
     this.scene.add(this.sunLight);
 
     this.fillLight = new THREE.DirectionalLight(0xbcd5e5, 0.38);
     this.fillLight.position.set(-24, 16, -20);
     this.scene.add(this.fillLight);
+
+    this.initCsm();
 
     // Warm night-tour point lights (re-anchored per blueprint)
     const nightOffsets: [number, number, number][] = [
@@ -632,7 +800,7 @@ export class GardenSceneEngine {
       [10, 3.6, 10],
     ];
     for (const [nx, ny, nz] of nightOffsets) {
-      const pl = new THREE.PointLight(0xffa94d, 0, 22, 1.45);
+      const pl = new THREE.PointLight(0xffa94d, 0, 24, 1.35);
       pl.position.set(nx, ny, nz);
       this.scene.add(pl);
       this.nightLights.push(pl);
@@ -641,6 +809,7 @@ export class GardenSceneEngine {
     // 5. Distant Jiangnan Ink-Wash Hills (远山借景)
     this.distantHillsGroup = this.buildDistantJiangnanHills();
     this.scene.add(this.distantHillsGroup);
+    this.setupMaterialForCsm(this.distantHillsGroup);
 
     // 6. Architectural Layer Groups
     this.layerGroups = {
@@ -678,6 +847,10 @@ export class GardenSceneEngine {
       uReflectMatrix: { value: new THREE.Matrix4() },
       tReflect: { value: this.reflector.getRenderTarget().texture },
       tShoreDepth: { value: null },
+      uNightLightPositions: {
+        value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 3.6, 0)),
+      },
+      uNightLightStrength: { value: 0 },
     };
 
     // 8. Overlays
@@ -788,9 +961,10 @@ export class GardenSceneEngine {
       }
     }
 
-    // 4. Rebuild Sightlines & Tour Path overlays
+    // 4. Rebuild Sightlines, Tour Path & Rain Eaves Dripping Curtains
     this.rebuildSightlines(next);
     this.rebuildTourPath(next);
+    this.rebuildRainEaves(next);
 
     // 5. Rebuild Grid helper & Exploded Layer Datum Frames if grid size changed
     if (prevGridSize !== next.gridSize || !this.gridHelper) {
@@ -935,6 +1109,7 @@ export class GardenSceneEngine {
     (this.brushRing.material as THREE.Material).dispose();
 
     this.scene.remove(this.distantHillsGroup);
+    this.releaseMaterialFromCsm(this.distantHillsGroup);
     this.clearOverlayGroup(this.distantHillsGroup);
     this.distantHillMats = [];
     this.outerGroundMat = null;
@@ -954,6 +1129,7 @@ export class GardenSceneEngine {
       (this.rainLines.material as THREE.Material).dispose();
       this.rainLines = null;
     }
+    this.disposeRainEaves();
     if (this.snowPoints) {
       this.scene.remove(this.snowPoints);
       this.snowPoints.geometry.dispose();
@@ -968,6 +1144,7 @@ export class GardenSceneEngine {
     }
     if (this.ghostGroup) {
       this.scene.remove(this.ghostGroup);
+      this.releaseMaterialFromCsm(this.ghostGroup);
       disposeElementGroup(this.ghostGroup);
       this.ghostGroup = null;
     }
@@ -1002,6 +1179,7 @@ export class GardenSceneEngine {
       }
       this.pmremGenerator = null;
     }
+    this.disposeCsm(this.contextLost);
 
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
@@ -1035,6 +1213,7 @@ export class GardenSceneEngine {
     const wetness =
       this.atmosphere.weather === 'rain' ? 1.0 : this.atmosphere.weather === 'mist' ? 0.35 : 0.0;
     setArchitectureRainWetness(group, wetness);
+    this.setupMaterialForCsm(group);
     this.layerGroups[el.layer].add(group);
     this.elementEntries.set(el.id, {
       element: { ...el },
@@ -1048,23 +1227,91 @@ export class GardenSceneEngine {
     const entry = this.elementEntries.get(id);
     if (!entry) return;
     entry.group.parent?.remove(entry.group);
+    this.releaseMaterialFromCsm(entry.group);
     disposeElementGroup(entry.group);
     this.elementEntries.delete(id);
   }
 
   // ==========================================================================
-  // Shadow Frustum & Blueprint-Anchored Night Lantern Lights
+  // Cascaded Shadow Maps (CSM), Shadow Frustum & Night Lantern Lights
   // ==========================================================================
 
+  private initCsm() {
+    if (this.csm) return;
+    acquireCsmShaderChunks();
+    const span = this.blueprint ? this.blueprint.gridSize * this.blueprint.cellSize : 42;
+    const sunDir = this.skyUniforms.uSunDir.value.clone().normalize().negate();
+    this.csm = new CSM({
+      maxFar: Math.max(180, span * 3.2),
+      cascades: 3,
+      mode: 'practical',
+      parent: this.scene,
+      shadowMapSize: 2048,
+      lightNear: 1,
+      lightFar: 500,
+      lightMargin: 50,
+      lightDirection: sunDir,
+      camera: this.camera,
+      lightIntensity: 1.55,
+    });
+    this.csm.fade = true;
+    for (const light of this.csm.lights) {
+      light.shadow.bias = -0.00028;
+      light.shadow.normalBias = 0.015;
+    }
+    this.csm.updateFrustums();
+  }
+
+  private disposeCsm(skipGpuDispose: boolean) {
+    if (!this.csm) return;
+    if (!skipGpuDispose) {
+      for (const light of this.csm.lights) {
+        light.shadow.map?.dispose();
+        light.shadow.map = null;
+      }
+    }
+    this.csm.remove();
+    this.csm.dispose();
+    this.csm = null;
+    releaseCsmShaderChunks();
+  }
+
+  private setupMaterialForCsm(root: THREE.Object3D) {
+    const csm = this.csm;
+    if (!csm) return;
+    root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial && !csm.shaders.has(m)) {
+          csm.setupMaterial(m);
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  private releaseMaterialFromCsm(root: THREE.Object3D) {
+    const csm = this.csm;
+    if (!csm) return;
+    root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          csm.shaders.delete(m);
+        }
+      }
+    });
+  }
+
   private updateShadowFrustum(bp: GardenBlueprint) {
+    if (!this.csm) return;
     const span = bp.gridSize * bp.cellSize;
-    const halfSpan = Math.max(24, span * 0.68);
-    this.sunLight.shadow.camera.left = -halfSpan;
-    this.sunLight.shadow.camera.right = halfSpan;
-    this.sunLight.shadow.camera.top = halfSpan;
-    this.sunLight.shadow.camera.bottom = -halfSpan;
-    this.sunLight.shadow.camera.far = Math.max(130, span * 2.8);
-    this.sunLight.shadow.camera.updateProjectionMatrix();
+    this.csm.maxFar = Math.max(180, span * 3.2);
+    this.csm.updateFrustums();
   }
 
   private updateNightLightAnchors(bp: GardenBlueprint) {
@@ -1125,6 +1372,7 @@ export class GardenSceneEngine {
     for (let i = 0; i < this.nightLights.length; i++) {
       const [nx, ny, nz] = chosen[i] ?? [0, 3.6, 0];
       this.nightLights[i].position.set(nx, ny, nz);
+      this.waterUniforms.uNightLightPositions.value[i].set(nx, ny, nz);
     }
   }
 
@@ -1208,9 +1456,11 @@ export class GardenSceneEngine {
 
     if (this.terrainMesh) {
       terrainLayer.remove(this.terrainMesh);
+      this.releaseMaterialFromCsm(this.terrainMesh);
       this.disposeMeshTree(this.terrainMesh);
       this.terrainMesh = null;
     }
+    this.releaseMaterialFromCsm(this.shorelineGroup);
     this.clearOverlayGroup(this.shorelineGroup);
 
     this.terrainTexture?.dispose();
@@ -1618,6 +1868,9 @@ export class GardenSceneEngine {
 
     rimGroup.add(northRim, southRim, westRim, eastRim);
     mesh.add(rimGroup);
+
+    this.setupMaterialForCsm(mesh);
+    this.setupMaterialForCsm(this.shorelineGroup);
   }
 
   private buildShorelineCoping(bp: GardenBlueprint, hasSnow: boolean) {
@@ -1900,6 +2153,9 @@ export class GardenSceneEngine {
         uSunGlowColor: { value: this.skyUniforms.uSunGlowColor.value },
         uSunGlowStrength: { value: this.skyUniforms.uSunGlowStrength.value },
         uMistFactor: { value: this.skyUniforms.uMistFactor.value },
+        uNightClear: { value: this.skyUniforms.uNightClear.value },
+        uMoonDir: { value: this.skyUniforms.uMoonDir.value },
+        uTime: { value: this.skyUniforms.uTime.value },
       },
       side: THREE.BackSide,
     });
@@ -2033,10 +2289,27 @@ export class GardenSceneEngine {
     this.skyUniforms.uSunGlowColor.value.setHex(sunGlowHex);
     this.skyUniforms.uSunGlowStrength.value = sunGlowStrength;
     this.skyUniforms.uMistFactor.value = mistFactor;
+    this.skyUniforms.uNightClear.value =
+      timeOfDay !== 'night'
+        ? 0.0
+        : weather === 'clear'
+          ? 1.0
+          : weather === 'mist'
+            ? 0.2
+            : 0.0;
 
     this.sunLight.color.setHex(sunHex);
-    this.sunLight.intensity = sunIntensity;
+    this.sunLight.intensity = 0;
     this.sunLight.position.set(...sunPos);
+    if (this.csm) {
+      this.csm.lightDirection.set(...sunPos).normalize().negate();
+      this.csm.lightIntensity = sunIntensity;
+      for (const light of this.csm.lights) {
+        light.intensity = sunIntensity;
+        light.color.setHex(sunHex);
+        light.castShadow = true;
+      }
+    }
     this.hemiLight.color.setHex(hemiSky);
     this.hemiLight.groundColor.setHex(hemiGround);
     this.hemiLight.intensity = hemiInt;
@@ -2054,6 +2327,8 @@ export class GardenSceneEngine {
     this.waterUniforms.uSkyColor.value.setHex(horizonHex);
     this.waterUniforms.uSunColor.value.setHex(sunHex);
     this.waterUniforms.uRain.value = isRain ? 1.0 : 0.0;
+    this.waterUniforms.uNightLightStrength.value =
+      timeOfDay === 'night' ? 1.0 : timeOfDay === 'sunset' ? 0.38 : 0.0;
     if (timeOfDay === 'night') {
       this.waterUniforms.uDeepColor.value.setHex(0x0d1e2b);
       this.waterUniforms.uShallowColor.value.setHex(0x1b3747);
@@ -2076,6 +2351,227 @@ export class GardenSceneEngine {
       w.sprite.material.color.setHex(timeOfDay === 'night' ? 0x627488 : 0xeef4f5);
     }
     this.syncSeasonalParticles(false);
+    this.syncRainEavesVisibility();
+  }
+
+  private disposeRainEaves() {
+    if (!this.eavesDripLines) return;
+    this.scene.remove(this.eavesDripLines);
+    if (!this.contextLost) {
+      this.eavesDripLines.geometry.dispose();
+      (this.eavesDripLines.material as THREE.Material).dispose();
+    }
+    this.eavesDripLines = null;
+  }
+
+  private syncRainEavesVisibility() {
+    if (!this.eavesDripLines) return;
+    const buildingsVisible = !this.deconstruct.enabled || this.deconstruct.visibleLayers.buildings;
+    this.eavesDripLines.visible =
+      this.atmosphere.weather === 'rain' &&
+      !(this.deconstruct.enabled && this.deconstruct.layerExplosion > 0.05) &&
+      buildingsVisible;
+  }
+
+  private rebuildRainEaves(bp: GardenBlueprint) {
+    this.disposeRainEaves();
+    if (this.contextLost) return;
+
+    const positions: number[] = [];
+    const dropSpans: number[] = [];
+    const endpoints: number[] = [];
+    const MAX_STREAKS = 2200;
+    let streakCount = 0;
+
+    const emitSegment = (
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      eaveY: number,
+      seedBase: number,
+    ) => {
+      if (streakCount >= MAX_STREAKS) return;
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(2, Math.floor(segLen / 0.56));
+      for (let i = 0; i <= steps; i++) {
+        if (streakCount >= MAX_STREAKS) break;
+        const t = steps === 0 ? 0.5 : i / steps;
+        const wx = x0 + (x1 - x0) * t;
+        const wz = z0 + (z1 - z0) * t;
+        const groundY = Math.max(
+          0.05,
+          sampleTerrainElevation(bp.terrain, bp.gridSize, bp.cellSize, wx, wz) + 0.03,
+        );
+        if (eaveY - groundY < 0.55) continue;
+
+        const phase = hash2(seedBase + i * 3.1, wx * 1.7 + wz * 2.3);
+        const speed = 1.45 + hash2(wz * 2.1, seedBase + i * 5.7) * 0.75;
+
+        positions.push(wx, eaveY, wz, wx, eaveY, wz);
+        dropSpans.push(eaveY, groundY, phase, speed, eaveY, groundY, phase, speed);
+        endpoints.push(0.0, 1.0);
+        streakCount++;
+      }
+    };
+
+    const emitLocalPerimeter = (
+      el: GardenElement,
+      pts: Array<[number, number]>,
+      eaveLocalY: number,
+      seedBase: number,
+      closed = true,
+    ) => {
+      const s = el.scale || 1;
+      const rad = ((el.rotation || 0) * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const baseY = el.yOffset ?? 0;
+      const worldEaveY = baseY + eaveLocalY * s;
+
+      const worldPts = pts.map(([lx, lz]) => {
+        const sx = lx * s;
+        const sz = lz * s;
+        return [
+          el.x + sx * cosR + sz * sinR,
+          el.z - sx * sinR + sz * cosR,
+        ] as [number, number];
+      });
+
+      const edgeCount = closed ? worldPts.length : worldPts.length - 1;
+      for (let e = 0; e < edgeCount; e++) {
+        const [x0, z0] = worldPts[e];
+        const [x1, z1] = worldPts[(e + 1) % worldPts.length];
+        emitSegment(x0, z0, x1, z1, worldEaveY, seedBase + e * 17.3);
+      }
+    };
+
+    for (let idx = 0; idx < bp.elements.length; idx++) {
+      const el = bp.elements[idx];
+      if (streakCount >= MAX_STREAKS) break;
+      const isGrand = el.visualVariant === 'courtyard_hall';
+      const gw = isGrand ? 1.18 : 1.0;
+      const gd = isGrand ? 1.12 : 1.0;
+
+      switch (el.kind) {
+        case 'hall_main': {
+          const hw = (6.4 * gw + 1.6) / 2;
+          const hd = (4.0 * gd + 1.6) / 2;
+          const ey = isGrand ? 6.2 : 3.47;
+          emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], ey, idx * 31);
+          break;
+        }
+        case 'hall_mandarin': {
+          const hw = (7.2 * gw + 1.6) / 2;
+          const hd = (4.6 * gd + 1.6) / 2;
+          const ey = isGrand ? 6.4 : 3.57;
+          emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], ey, idx * 31);
+          break;
+        }
+        case 'study': {
+          const hw = (4.6 * gw + 1.6) / 2;
+          const hd = (3.2 * gd + 1.6) / 2;
+          emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], 2.95, idx * 31);
+          break;
+        }
+        case 'tower': {
+          if (el.visualVariant === 'pagoda') {
+            const r = 2.75;
+            const poly: Array<[number, number]> = [];
+            for (let s = 0; s < 8; s++) {
+              const a = (s / 8) * Math.PI * 2 + Math.PI / 8;
+              poly.push([Math.cos(a) * r, Math.sin(a) * r]);
+            }
+            emitLocalPerimeter(el, poly, 2.45, idx * 31);
+          } else {
+            const hw = (5.4 * 0.86 + 1.65) / 2;
+            const hd = (3.8 * 0.84 + 1.65) / 2;
+            emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], 5.55, idx * 31);
+          }
+          break;
+        }
+        case 'waterside_lounge': {
+          const hw = (4.8 + 1.6) / 2;
+          const hd = (3.3 + 1.6) / 2;
+          emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], 3.14, idx * 31);
+          break;
+        }
+        case 'pavilion_hex':
+        case 'pavilion_square': {
+          const sides = el.kind === 'pavilion_hex' ? 6 : 4;
+          const r = (el.kind === 'pavilion_hex' ? 1.85 : 1.75) + 0.86;
+          const poly: Array<[number, number]> = [];
+          for (let s = 0; s < sides; s++) {
+            const a = (s / sides) * Math.PI * 2 + Math.PI / sides;
+            poly.push([Math.cos(a) * r, Math.sin(a) * r]);
+          }
+          emitLocalPerimeter(el, poly, 2.82, idx * 31);
+          break;
+        }
+        case 'pavilion_fan': {
+          const rOut = 3.4;
+          const arcHalf = Math.PI * 0.34;
+          const arcPts: Array<[number, number]> = [];
+          for (let s = 0; s <= 6; s++) {
+            const a = -arcHalf + (s / 6) * arcHalf * 2;
+            arcPts.push([Math.sin(a) * rOut, Math.cos(a) * rOut - 1.65]);
+          }
+          emitLocalPerimeter(el, arcPts, 2.75, idx * 31, false);
+          break;
+        }
+        case 'pavilion_half': {
+          const hw = (3.0 + 1.2) / 2;
+          const hd = (1.65 + 1.1) / 2;
+          emitLocalPerimeter(el, [[-hw, hd], [hw, hd], [hw, -hd], [-hw, -hd]], 2.7, idx * 31);
+          break;
+        }
+        case 'corridor_straight': {
+          const hw = 4.8 / 2;
+          const hd = (1.95 + 0.72) / 2;
+          emitLocalPerimeter(el, [[-hw, hd], [hw, hd], [-hw, -hd], [hw, -hd]], 2.52, idx * 31, false);
+          break;
+        }
+        case 'corridor_water': {
+          const hw = 6.2 / 2;
+          const hd = (1.95 + 0.72) / 2;
+          emitLocalPerimeter(el, [[-hw, hd], [hw, hd]], 2.92, idx * 31, false);
+          emitLocalPerimeter(el, [[-hw, -hd], [hw, -hd]], 2.92, idx * 31 + 9, false);
+          break;
+        }
+        case 'corridor_corner': {
+          emitLocalPerimeter(el, [[-0.95, -1.3], [3.1, -1.3]], 2.52, idx * 31, false);
+          emitLocalPerimeter(el, [[-1.3, -0.95], [-1.3, 3.1]], 2.52, idx * 31 + 11, false);
+          break;
+        }
+        case 'stone_boat': {
+          emitLocalPerimeter(el, [[-3.3, -1.45], [2.25, -1.45], [2.25, 1.45], [-3.3, 1.45]], 2.75, idx * 31);
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    if (streakCount === 0) return;
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('aDropSpan', new THREE.Float32BufferAttribute(dropSpans, 4));
+    geo.setAttribute('aEndpoint', new THREE.Float32BufferAttribute(endpoints, 1));
+
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: EAVES_DRIP_VERTEX_SHADER,
+      fragmentShader: EAVES_DRIP_FRAGMENT_SHADER,
+      uniforms: this.eavesDripUniforms,
+      transparent: true,
+      depthWrite: false,
+    });
+
+    this.eavesDripLines = new THREE.LineSegments(geo, mat);
+    this.eavesDripLines.name = 'rain_eaves_dripping_curtains';
+    this.eavesDripLines.frustumCulled = false;
+    this.scene.add(this.eavesDripLines);
+    this.syncRainEavesVisibility();
   }
 
   private getEffectiveFogDensity(): number {
@@ -2534,6 +3030,7 @@ export class GardenSceneEngine {
     this.sightlinesGroup.visible = dec.showSightlines;
     this.tourPathGroup.visible = dec.showTourPath;
     this.syncSeasonalParticles(false);
+    this.syncRainEavesVisibility();
   }
 
   private animateDeconstructLerp(dt: number) {
@@ -3264,6 +3761,7 @@ export class GardenSceneEngine {
       this.camera.position.copy(pos);
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
+      this.csm?.updateFrustums();
       this.controls.target.copy(target);
       this.controls.update();
       this.camAnim.active = false;
@@ -3475,6 +3973,7 @@ export class GardenSceneEngine {
   private rebuildGhostMesh(kind: ElementKind) {
     if (this.ghostGroup) {
       this.scene.remove(this.ghostGroup);
+      this.releaseMaterialFromCsm(this.ghostGroup);
       disposeElementGroup(this.ghostGroup);
       this.ghostGroup = null;
     }
@@ -3522,6 +4021,7 @@ export class GardenSceneEngine {
     });
     g.visible = false;
     this.scene.add(g);
+    this.setupMaterialForCsm(g);
     this.ghostGroup = g;
   }
 
@@ -3821,10 +4321,93 @@ export class GardenSceneEngine {
     this.cancelActiveInteractions();
   };
 
+  private stripDisposeListener(target: unknown) {
+    if (!target || typeof target !== 'object') return;
+    const listeners = (target as { _listeners?: Record<string, unknown[]> })._listeners;
+    if (listeners && 'dispose' in listeners) {
+      delete listeners.dispose;
+    }
+  }
+
+  private stripStaleDisposeListeners(root: THREE.Object3D | null) {
+    if (!root) return;
+    const texKeys = [
+      'map',
+      'normalMap',
+      'roughnessMap',
+      'aoMap',
+      'bumpMap',
+      'alphaMap',
+      'envMap',
+      'emissiveMap',
+      'metalnessMap',
+      'lightMap',
+      'displacementMap',
+      'specularMap',
+    ] as const;
+
+    root.traverse((obj) => {
+      // Strip Object3D-level 'dispose' listeners (e.g. WebGLObjects onInstancedMeshDispose)
+      this.stripDisposeListener(obj);
+
+      const anyObj = obj as unknown as {
+        geometry?: THREE.BufferGeometry;
+        material?: THREE.Material | THREE.Material[];
+      };
+      if (anyObj.geometry) {
+        this.stripDisposeListener(anyObj.geometry);
+      }
+      if (anyObj.material) {
+        const mats = Array.isArray(anyObj.material) ? anyObj.material : [anyObj.material];
+        for (const m of mats) {
+          if (!m) continue;
+          this.stripDisposeListener(m);
+          const rec = m as unknown as Record<string, unknown>;
+          for (const k of texKeys) {
+            if (rec[k]) {
+              this.stripDisposeListener(rec[k]);
+            }
+          }
+          if (m instanceof THREE.ShaderMaterial && m.uniforms) {
+            for (const u of Object.values(m.uniforms)) {
+              if (u && (u.value as THREE.Texture | undefined)?.isTexture) {
+                this.stripDisposeListener(u.value);
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
   private onContextLost = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
     this.cancelActiveInteractions();
+
+    // Strip stale pre-loss 'dispose' listeners from all surviving Three.js objects so
+    // garden switching, terrain rebuilds, or dispose() after restoreContext() never
+    // invoke old-context WebGLGeometries/WebGLMaterials/WebGLTextures/InstancedMesh handlers.
+    this.stripStaleDisposeListeners(this.scene);
+    this.stripStaleDisposeListeners(this.ghostGroup);
+    this.stripStaleDisposeListeners(this.reflector);
+    this.stripDisposeListener(this.reflectorGeo);
+    this.stripDisposeListener(this.reflector.getRenderTarget());
+    this.stripDisposeListener(this.envTarget);
+    this.stripDisposeListener(this.envTarget?.texture);
+    this.stripDisposeListener(this.terrainTexture);
+    this.stripDisposeListener(this.terrainBumpTex);
+    this.stripDisposeListener(this.terrainRoughnessTex);
+    this.stripDisposeListener(this.shoreDepthTex);
+    this.stripDisposeListener(this.snowTex);
+    this.stripDisposeListener(this.mistTex);
+    this.stripDisposeListener(this.seasonalTex);
+    if (this.csm) {
+      for (const light of this.csm.lights) {
+        this.stripDisposeListener(light.shadow.map);
+        this.stripDisposeListener(light.shadow.map?.texture);
+      }
+    }
 
     // Clear GPU-only handles from the lost context without invoking .dispose() on dead GL handles
     this.scene.environment = null;
@@ -3837,6 +4420,11 @@ export class GardenSceneEngine {
     }
     this.waterUniforms.tReflect.value = null;
     this.waterUniforms.uHasReflection.value = 0.0;
+    if (this.eavesDripLines) {
+      this.scene.remove(this.eavesDripLines);
+      this.eavesDripLines = null;
+    }
+    this.disposeCsm(true);
 
     this.callbacks.onContextLost?.();
   };
@@ -3847,6 +4435,18 @@ export class GardenSceneEngine {
 
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
+
+    this.initCsm();
+    if (this.blueprint) {
+      this.updateShadowFrustum(this.blueprint);
+    }
+    this.setupMaterialForCsm(this.distantHillsGroup);
+    for (const layer of LAYER_ORDER) {
+      this.setupMaterialForCsm(this.layerGroups[layer]);
+    }
+    if (this.ghostGroup) {
+      this.setupMaterialForCsm(this.ghostGroup);
+    }
 
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
@@ -3870,6 +4470,9 @@ export class GardenSceneEngine {
     if (this.blueprint && !this.terrainMesh) {
       this.terrainSignature = `${this.blueprint.gridSize}_${this.blueprint.cellSize}_${this.blueprint.terrain.map((r) => r.join('')).join('|')}`;
       this.rebuildTerrain(this.blueprint);
+    }
+    if (this.blueprint) {
+      this.rebuildRainEaves(this.blueprint);
     }
 
     this.applyAtmosphereVisuals();
@@ -3907,6 +4510,7 @@ export class GardenSceneEngine {
     const h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.csm?.updateFrustums();
     this.renderer.setSize(w, h);
 
     const rtW = Math.min(1024, Math.max(128, Math.floor(w * 0.5)));
@@ -3990,8 +4594,10 @@ export class GardenSceneEngine {
       this.lastFrameTime = now;
       this.elapsedTotal += dt;
 
-      // 1. Water shader animation & smooth fog density transition
+      // 1. Water, sky & rain eaves shader animations + smooth fog density transition
       this.waterUniforms.uTime.value = this.elapsedTotal;
+      this.skyUniforms.uTime.value = this.elapsedTotal;
+      this.eavesDripUniforms.uTime.value = this.elapsedTotal;
       if (this.scene.fog instanceof THREE.FogExp2) {
         const targetFog = this.getEffectiveFogDensity();
         this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 8);
@@ -4004,13 +4610,19 @@ export class GardenSceneEngine {
         const ease = 1 - Math.pow(1 - rawT, 3);
         this.camera.position.lerpVectors(this.camAnim.fromPos, this.camAnim.toPos, ease);
         this.controls.target.lerpVectors(this.camAnim.fromTarget, this.camAnim.toTarget, ease);
-        this.camera.fov = this.camAnim.fromFov + (this.camAnim.toFov - this.camAnim.fromFov) * ease;
+        const nextFov = this.camAnim.fromFov + (this.camAnim.toFov - this.camAnim.fromFov) * ease;
+        const fovChanged = Math.abs(nextFov - this.camera.fov) > 0.01;
+        this.camera.fov = nextFov;
         this.camera.updateProjectionMatrix();
+        if (fovChanged) {
+          this.csm?.updateFrustums();
+        }
         if (this.cameraMode === 'first_person') {
           this.camera.lookAt(this.controls.target);
         }
         if (rawT >= 1) {
           this.camAnim.active = false;
+          this.csm?.updateFrustums();
         }
       }
 
@@ -4055,8 +4667,9 @@ export class GardenSceneEngine {
       // 7. Weather particles (Rain, Snow & Drifting Mist)
       this.animateWeather(dt);
 
-      // 8. Offscreen planar water reflection pass + main render
+      // 8. Update Cascaded Shadow Maps, offscreen planar water reflection & main render
       if (!this.contextLost) {
+        this.csm?.update();
         this.renderWaterReflectionPass();
         this.renderer.render(this.scene, this.camera);
       }
