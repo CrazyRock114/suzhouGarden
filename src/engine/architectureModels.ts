@@ -612,6 +612,35 @@ function enableShadows(obj: THREE.Object3D, cast = true, receive = true) {
   });
 }
 
+/**
+ * Safe solid ExtrudeGeometry factory working around three@0.175.0 omitting front/back cap faces
+ * when `bevelEnabled: false`. Uses a symmetric ±0.002m micro-bevel so caps are 100% solid,
+ * normals remain clean unit-length, and total extrusion thickness stays exact.
+ */
+function createSolidExtrudeGeometry(
+  shape: THREE.Shape,
+  depth: number,
+  centerZ = true,
+  extra?: Partial<THREE.ExtrudeGeometryOptions>,
+): THREE.ExtrudeGeometry {
+  const bevel = 0.002;
+  const safeDepth = Math.max(0.004, depth - bevel * 2);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: safeDepth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 1,
+    ...extra,
+  });
+  if (centerZ) {
+    geo.translate(0, 0, -safeDepth / 2);
+  } else {
+    geo.translate(0, 0, bevel);
+  }
+  return geo;
+}
+
 // ============================================================================
 // Architectural Detail Primitives (月梁, 雀替, 飞椽, 吻兽, 鹅颈美人靠, 格扇)
 // ============================================================================
@@ -718,11 +747,7 @@ function addQueTiBracket(
   shape.quadraticCurveTo(0.08 * scale, -0.28 * scale, 0, -0.34 * scale);
   shape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.07 * scale,
-    bevelEnabled: false,
-  });
-  geo.translate(0, 0, -0.035 * scale);
+  const geo = createSolidExtrudeGeometry(shape, 0.07 * scale, true);
   const mesh = new THREE.Mesh(geo, timberMat);
   mesh.position.set(x, y, z);
   mesh.rotation.y = rotY;
@@ -1027,38 +1052,161 @@ function buildCurvedRectRoof(
     roofGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 6, 0.036, 5, false), ridgeMat));
   }
 
-  // Gable triangles (山花板)
+  // Gable triangles (山花板), Carved Wooden Bargeboards (博风板 / 悬鱼) & Stepped Suzhou Brick Gables (马头墙)
   if (isYingshan) {
+    const gableHalfZ = halfD * 0.94;
+    const gableTopH = height + 0.14;
     const gableShape = new THREE.Shape();
-    gableShape.moveTo(-halfD * 0.94, 0);
-    gableShape.lineTo(halfD * 0.94, 0);
-    gableShape.lineTo(0, height + 0.14);
+    gableShape.moveTo(-gableHalfZ, 0);
+    gableShape.lineTo(gableHalfZ, 0);
+    gableShape.lineTo(0, gableTopH);
     gableShape.closePath();
-    const gableGeom = new THREE.ExtrudeGeometry(gableShape, {
-      depth: 0.14,
-      bevelEnabled: false,
-    });
+    const gableGeom = createSolidExtrudeGeometry(gableShape, 0.14, false);
     gableGeom.rotateY(Math.PI / 2);
+
+    const slopeLen = Math.hypot(gableHalfZ, gableTopH);
+    const slopeAng = Math.atan2(gableTopH, gableHalfZ);
+
     for (const dir of [-1, 1]) {
+      const gxInner = dir * (halfW * 0.92) - (dir > 0 ? 0.14 : 0);
+      const gxOuter = dir * (halfW * 0.92 + 0.04);
       const gable = new THREE.Mesh(gableGeom, plasterMat);
-      gable.position.set(dir * (halfW * 0.92) - (dir > 0 ? 0.14 : 0), baseY, 0);
+      gable.position.set(gxInner, baseY, 0);
       roofGroup.add(gable);
+
+      // Stepped brick gable verge coping fascia (博风砖线) along both roof slopes
+      for (const sz of [-1, 1]) {
+        const barge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 0.1, slopeLen + 0.14),
+          ridgeMat,
+        );
+        barge.position.set(gxOuter, baseY + gableTopH * 0.5 + 0.02, sz * gableHalfZ * 0.5);
+        barge.rotation.x = sz * slopeAng;
+        roofGroup.add(barge);
+
+        // Stepped Suzhou Matouqiang (马头墙 / 观音兜) brick shoulder pilaster + tile shoulder cap at gable eaves
+        const shZ = sz * (gableHalfZ + 0.02);
+        const shoulderWall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.42, 0.24),
+          plasterMat,
+        );
+        shoulderWall.position.set(gxOuter, baseY + 0.14, shZ);
+        const shoulderCap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.075, 0.34),
+          ridgeMat,
+        );
+        shoulderCap.position.set(gxOuter, baseY + 0.37, shZ);
+        const shoulderTip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.11, 0.12),
+          ridgeMat,
+        );
+        shoulderTip.position.set(gxOuter, baseY + 0.44, sz * (gableHalfZ + 0.1));
+        roofGroup.add(shoulderWall, shoulderCap, shoulderTip);
+      }
+
+      // Horizontal eave tie trim + carved brick apex gable medallion (山花悬鱼)
+      const tieTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.07, gableHalfZ * 1.94),
+        ridgeMat,
+      );
+      tieTrim.position.set(gxOuter, baseY + 0.02, 0);
+      const xuanyuStem = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, Math.min(0.42, height * 0.34), 0.11),
+        timberMat,
+      );
+      xuanyuStem.position.set(gxOuter + dir * 0.02, baseY + gableTopH - Math.min(0.26, height * 0.2), 0);
+      const xuanyuDrop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.035, 0.14, 6),
+        timberMat,
+      );
+      xuanyuDrop.position.set(gxOuter + dir * 0.02, baseY + gableTopH - Math.min(0.46, height * 0.36), 0);
+      roofGroup.add(tieTrim, xuanyuStem, xuanyuDrop);
     }
   } else if (style === 'xieshan') {
+    const shanHalfZ = halfD * 0.46;
+    const shanH = height * 0.58;
+    const shanBaseY = baseY + height * 0.44;
     const shanHuaShape = new THREE.Shape();
-    shanHuaShape.moveTo(-halfD * 0.45, 0);
-    shanHuaShape.lineTo(halfD * 0.45, 0);
-    shanHuaShape.lineTo(0, height * 0.58);
+    shanHuaShape.moveTo(-shanHalfZ, 0);
+    shanHuaShape.lineTo(shanHalfZ, 0);
+    shanHuaShape.lineTo(0, shanH);
     shanHuaShape.closePath();
-    const shanGeom = new THREE.ExtrudeGeometry(shanHuaShape, {
-      depth: 0.08,
-      bevelEnabled: false,
-    });
+    const shanGeom = createSolidExtrudeGeometry(shanHuaShape, 0.09, false);
     shanGeom.rotateY(Math.PI / 2);
+
+    const bargeLen = Math.hypot(shanHalfZ, shanH) + 0.12;
+    const bargeAng = Math.atan2(shanH, shanHalfZ);
+
     for (const dir of [-1, 1]) {
+      const shanX = dir * ridgeHalfX;
       const shan = new THREE.Mesh(shanGeom, plasterMat);
-      shan.position.set(dir * ridgeHalfX - 0.04, baseY + height * 0.44, 0);
+      shan.position.set(shanX - 0.045, shanBaseY, 0);
       roofGroup.add(shan);
+
+      // Carved wooden bargeboards (博风板) framing both angled gable slopes
+      const trimX = shanX + dir * 0.055;
+      for (const sz of [-1, 1]) {
+        const bofeng = new THREE.Mesh(
+          new THREE.BoxGeometry(0.075, 0.11, bargeLen),
+          timberMat,
+        );
+        bofeng.position.set(trimX, shanBaseY + shanH * 0.5, sz * shanHalfZ * 0.5);
+        bofeng.rotation.x = sz * bargeAng;
+        roofGroup.add(bofeng);
+      }
+
+      // Base timber sill beam (山花承木) + subtle vertical decorative gable muntin ribs
+      const sillBeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.085, 0.07, shanHalfZ * 2.04),
+        timberMat,
+      );
+      sillBeam.position.set(trimX, shanBaseY + 0.02, 0);
+      roofGroup.add(sillBeam);
+
+      for (const frac of [-0.42, 0, 0.42]) {
+        const ribH = shanH * (1 - Math.abs(frac)) * 0.88;
+        if (ribH > 0.14) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.045, ribH, 0.04), timberMat);
+          rib.position.set(trimX - dir * 0.01, shanBaseY + ribH / 2 + 0.03, frac * shanHalfZ);
+          roofGroup.add(rib);
+        }
+      }
+
+      // Sculpted hanging pendant gable finial (悬鱼: carved cloud/lotus drop at gable peak)
+      const fishH = Math.min(0.46, shanH * 0.62);
+      const fishX = trimX + dir * 0.035;
+      const fishTopY = shanBaseY + shanH - 0.06;
+      const fishBody = new THREE.Mesh(new THREE.BoxGeometry(0.055, fishH * 0.65, 0.12), timberMat);
+      fishBody.position.set(fishX, fishTopY - fishH * 0.34, 0);
+      const fishWings = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.09, 0.24), timberMat);
+      fishWings.position.set(fishX, fishTopY - fishH * 0.28, 0);
+      const fishDrop = new THREE.Mesh(new THREE.ConeGeometry(0.065, fishH * 0.42, 6), ridgeMat);
+      fishDrop.rotation.x = Math.PI;
+      fishDrop.position.set(fishX, fishTopY - fishH * 0.82, 0);
+      roofGroup.add(fishBody, fishWings, fishDrop);
+    }
+  } else if (isJuanpeng) {
+    // Crisp curved dark-timber gable fascia bargeboards (卷棚博风板) framing both corridor/canopy ends
+    for (const dir of [-1, 1]) {
+      const gx = dir * (halfW - 0.06);
+      const fasciaPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 12; i++) {
+        const nz = -1 + (i / 12) * 2;
+        const az = Math.abs(nz);
+        const crestRoll = Math.cos(az * Math.PI * 0.5);
+        const fy =
+          baseY +
+          height * Math.pow(crestRoll, 1.35) +
+          Math.pow(az, 4.0) * 0.09 * height +
+          Math.pow(az, 2.4) * 0.45 * height -
+          0.03;
+        fasciaPts.push(new THREE.Vector3(gx, fy, nz * halfD * 0.98));
+      }
+      const fasciaTube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fasciaPts), 14, 0.046, 6, false),
+        timberMat,
+      );
+      roofGroup.add(fasciaTube);
     }
   }
 }
@@ -1096,12 +1244,13 @@ function buildPolygonalZuanjianRoof(
       const baseStart = vertIndex;
       for (let ri = 0; ri <= radialSegs; ri++) {
         const t = ri / radialSegs;
+        const rFrac = Math.max(0.004, t);
         for (let ei = 0; ei <= edgeSubdivs; ei++) {
           const u = ei / edgeSubdivs;
-          const x0 = Math.cos(a0) * rMax * t;
-          const z0 = Math.sin(a0) * rMax * t;
-          const x1 = Math.cos(a1) * rMax * t;
-          const z1 = Math.sin(a1) * rMax * t;
+          const x0 = Math.cos(a0) * rMax * rFrac;
+          const z0 = Math.sin(a0) * rMax * rFrac;
+          const x1 = Math.cos(a1) * rMax * rFrac;
+          const z1 = Math.sin(a1) * rMax * rFrac;
 
           const x = x0 + (x1 - x0) * u;
           const z = z0 + (z1 - z0) * u;
@@ -1336,9 +1485,23 @@ function addHangingLantern(
   g.position.set(x, y, z);
   g.scale.setScalar(scale);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2016, roughness: 0.6 });
-  const glowMat = createLanternGlowMaterial();
-  const tasselMat = new THREE.MeshStandardMaterial({ color: 0xa9382c, roughness: 0.7 });
+  // Per-element scoped material reuse so all lanterns on one building batch into 3 draw calls total
+  let cached = timberGroup.userData._lanternMats as
+    | {
+        frameMat: THREE.MeshStandardMaterial;
+        glowMat: THREE.MeshStandardMaterial;
+        tasselMat: THREE.MeshStandardMaterial;
+      }
+    | undefined;
+  if (!cached) {
+    cached = {
+      frameMat: new THREE.MeshStandardMaterial({ color: 0x3b2016, roughness: 0.6 }),
+      glowMat: createLanternGlowMaterial(),
+      tasselMat: new THREE.MeshStandardMaterial({ color: 0xa9382c, roughness: 0.7 }),
+    };
+    timberGroup.userData._lanternMats = cached;
+  }
+  const { frameMat, glowMat, tasselMat } = cached;
 
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), frameMat);
   cord.position.y = -0.11;
@@ -1472,36 +1635,52 @@ function addLatticePanel(
     g.add(stile);
   }
 
-  // Crisp alpha-tested 512x512 fretwork grid
-  const fretTex = getLatticeTexture(pattern, true);
-  const fretMat = markWettable(
-    new THREE.MeshStandardMaterial({
-      map: fretTex,
-      transparent: true,
-      alphaTest: 0.35,
-      side: THREE.DoubleSide,
-      color: TIMBER_HEX[timberFinish],
-      roughness: 0.65,
-    }),
-    0.1,
-  );
+  // Per-element scoped lattice fretwork & glass material reuse so all panels on one building batch cleanly
+  let matMap = latticeGroup.userData._latticeMats as Map<string, THREE.MeshStandardMaterial> | undefined;
+  if (!matMap) {
+    matMap = new Map();
+    latticeGroup.userData._latticeMats = matMap;
+  }
+
+  const fretKey = `fret_${pattern}_${timberFinish}`;
+  let fretMat = matMap.get(fretKey);
+  if (!fretMat) {
+    const fretTex = getLatticeTexture(pattern, true);
+    fretMat = markWettable(
+      new THREE.MeshStandardMaterial({
+        map: fretTex,
+        transparent: true,
+        alphaTest: 0.35,
+        side: THREE.DoubleSide,
+        color: TIMBER_HEX[timberFinish],
+        roughness: 0.65,
+      }),
+      0.1,
+    );
+    matMap.set(fretKey, fretMat);
+  }
 
   // Subtle translucent Xuan-paper / glass backing (tagged for DeconstructPanel layer opacity!)
   const glassOpacity = opts?.seeThrough ? 0.22 : 0.34;
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xf7f1e3,
-    roughness: 0.38,
-    metalness: 0.04,
-    transparent: true,
-    opacity: glassOpacity,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    emissive: new THREE.Color(0xffb562),
-    emissiveIntensity: 0.0,
-  });
-  glassMat.userData.baseOpacity = glassOpacity;
-  glassMat.userData.alwaysTransparent = true;
-  glassMat.userData.windowGlow = true;
+  const glassKey = `glass_${glassOpacity}`;
+  let glassMat = matMap.get(glassKey);
+  if (!glassMat) {
+    glassMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f1e3,
+      roughness: 0.38,
+      metalness: 0.04,
+      transparent: true,
+      opacity: glassOpacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      emissive: new THREE.Color(0xffb562),
+      emissiveIntensity: 0.0,
+    });
+    glassMat.userData.baseOpacity = glassOpacity;
+    glassMat.userData.alwaysTransparent = true;
+    glassMat.userData.windowGlow = true;
+    matMap.set(glassKey, glassMat);
+  }
 
   // 3D recessed sill bead along bottom of lattice frame
   const sillBead = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.045, 0.105), timberMat);
@@ -1550,6 +1729,518 @@ function addLatticePanel(
   g.add(topBar);
 
   latticeGroup.add(g);
+}
+
+/** Sculpted Qing-stone balustrade pillar with multi-tier lotus-bud finial (望柱 + 莲花望柱头) */
+function addLotusStonePost(
+  parent: THREE.Group,
+  x: number,
+  baseY: number,
+  z: number,
+  shaftH: number,
+  postW: number,
+  stoneMat: THREE.Material,
+  copeMat: THREE.Material,
+  rotY = 0,
+) {
+  const g = new THREE.Group();
+  g.position.set(x, baseY, z);
+  g.rotation.y = rotY;
+
+  // Stepped square base collar (柱座)
+  const collarH = Math.min(0.07, shaftH * 0.14);
+  const baseCollar = new THREE.Mesh(
+    new THREE.BoxGeometry(postW * 1.18, collarH, postW * 1.18),
+    copeMat,
+  );
+  baseCollar.position.y = collarH / 2;
+
+  // Square carved shaft (柱身)
+  const shaft = new THREE.Mesh(
+    new THREE.BoxGeometry(postW, shaftH, postW),
+    stoneMat,
+  );
+  shaft.position.y = shaftH / 2;
+
+  // Recessed top neck collar (柱颈)
+  const capCollar = new THREE.Mesh(
+    new THREE.BoxGeometry(postW * 1.22, 0.05, postW * 1.22),
+    copeMat,
+  );
+  capCollar.position.y = shaftH + 0.025;
+
+  // Sculpted multi-tier lotus-bud finial (仰莲托 + 莲蓬 + 莲花蕾)
+  const r = postW * 0.56;
+  const lotusBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(r * 1.12, r * 0.82, 0.048, 8),
+    copeMat,
+  );
+  lotusBase.position.y = shaftH + 0.074;
+
+  const lotusBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(r * 0.94, 10, 8),
+    copeMat,
+  );
+  lotusBulb.scale.set(1, 1.12, 1);
+  lotusBulb.position.y = shaftH + 0.145;
+
+  const lotusNeck = new THREE.Mesh(
+    new THREE.CylinderGeometry(r * 0.55, r * 0.72, 0.028, 8),
+    copeMat,
+  );
+  lotusNeck.position.y = shaftH + 0.21;
+
+  const lotusTip = new THREE.Mesh(
+    new THREE.ConeGeometry(r * 0.52, 0.075, 8),
+    copeMat,
+  );
+  lotusTip.position.y = shaftH + 0.258;
+
+  g.add(baseCollar, shaft, capCollar, lotusBase, lotusBulb, lotusNeck, lotusTip);
+  parent.add(g);
+}
+
+/** 3D Timber-Framed Hanging-Lattice Frieze (挂落: 边框木线 + 竖棂 + 双面透雕花格) */
+function addFramedGualuo(
+  timberGroup: THREE.Group,
+  latticeGroup: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  span: number,
+  height: number,
+  rotY: number,
+  timberMat: THREE.Material,
+  valanceMat: THREE.Material,
+) {
+  if (span < 0.35 || height < 0.12) return;
+
+  const tWrap = new THREE.Group();
+  tWrap.position.set(x, y, z);
+  tWrap.rotation.y = rotY;
+
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.042, 0.068), timberMat);
+  topRail.position.y = height / 2 - 0.021;
+  const botRail = new THREE.Mesh(new THREE.BoxGeometry(span, 0.036, 0.056), timberMat);
+  botRail.position.y = -height / 2 + 0.018;
+  tWrap.add(topRail, botRail);
+
+  const subBays = Math.max(1, Math.min(4, Math.round(span / 1.15)));
+  for (let i = 0; i <= subBays; i++) {
+    const sx = -span / 2 + (i / subBays) * span;
+    const isEnd = i === 0 || i === subBays;
+    const stile = new THREE.Mesh(
+      new THREE.BoxGeometry(isEnd ? 0.038 : 0.024, height, isEnd ? 0.06 : 0.044),
+      timberMat,
+    );
+    stile.position.set(sx + (i === 0 ? 0.019 : i === subBays ? -0.019 : 0), 0, 0);
+    tWrap.add(stile);
+
+    // Subtle carved drop pendant bead (垂莲珠) at end corners of bottom border
+    if (isEnd) {
+      const drop = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.055, 0.042), timberMat);
+      drop.position.set(sx + (i === 0 ? 0.06 : -0.06), -height / 2 - 0.02, 0);
+      tWrap.add(drop);
+    }
+  }
+  timberGroup.add(tWrap);
+
+  const lWrap = new THREE.Group();
+  lWrap.position.set(x, y, z);
+  lWrap.rotation.y = rotY;
+  const innerW = Math.max(0.2, span - 0.06);
+  const innerH = Math.max(0.08, height - 0.06);
+  const pF = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), valanceMat);
+  pF.position.z = 0.012;
+  const pB = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), valanceMat);
+  pB.position.z = -0.012;
+  lWrap.add(pF, pB);
+  latticeGroup.add(lWrap);
+}
+
+/** Cantilevered carved wooden corbel bracket supporting 2nd-floor Pingzuo balconies (平座斗拱 / 牛腿) */
+function addCantileverCorbel(
+  timberGroup: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  timberMat: THREE.Material,
+  scale = 1.0,
+) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  g.scale.setScalar(scale);
+
+  // Curved stepped Niutui corbel arm projecting outward along +Z
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(0.36, 0);
+  shape.lineTo(0.36, -0.09);
+  shape.quadraticCurveTo(0.26, -0.14, 0.18, -0.22);
+  shape.quadraticCurveTo(0.11, -0.32, 0.06, -0.4);
+  shape.lineTo(0, -0.4);
+  shape.closePath();
+
+  const armGeo = createSolidExtrudeGeometry(shape, 0.085, true);
+  armGeo.rotateY(-Math.PI / 2);
+  const arm = new THREE.Mesh(armGeo, timberMat);
+
+  // Upper transverse bearing cap block (平座坐斗 + 横拱)
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.065, 0.14), timberMat);
+  cap.position.set(0, -0.032, 0.25);
+  const lowerBlock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), timberMat);
+  lowerBlock.position.set(0, -0.16, 0.12);
+
+  g.add(arm, cap, lowerBlock);
+  timberGroup.add(g);
+}
+
+/** Complete Suzhou carved wooden balcony balustrade run (地栿 + 望柱 + 栏板花格 + 立棂 + 寻杖) */
+function addCarvedBalustradeRun(
+  timberGroup: THREE.Group,
+  latticeGroup: THREE.Group,
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  baseY: number,
+  railH: number,
+  timberMat: THREE.Material,
+  fretMat: THREE.Material,
+  includeStartPost = true,
+  includeEndPost = true,
+) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.25) return;
+  const ang = Math.atan2(dx, dz);
+
+  const tWrap = new THREE.Group();
+  tWrap.position.set((x1 + x2) / 2, baseY, (z1 + z2) / 2);
+  tWrap.rotation.y = ang;
+
+  // Lower curb (地栿), mid tie rail (横枋), and molded top handrail (寻杖)
+  const botCurb = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, len), timberMat);
+  botCurb.position.y = 0.04;
+  const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, len), timberMat);
+  midRail.position.y = railH - 0.14;
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.058, len + 0.04), timberMat);
+  topRail.position.y = railH;
+  tWrap.add(botCurb, midRail, topRail);
+
+  const bays = Math.max(1, Math.round(len / 1.15));
+  const bayLen = len / bays;
+
+  for (let i = 0; i <= bays; i++) {
+    const isStart = i === 0;
+    const isEnd = i === bays;
+    if ((isStart && !includeStartPost) || (isEnd && !includeEndPost)) continue;
+    const pz = -len / 2 + i * bayLen;
+    const postW = isStart || isEnd ? 0.095 : 0.078;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(postW, railH + 0.11, postW), timberMat);
+    post.position.set(0, (railH + 0.11) / 2, pz);
+    const collar = new THREE.Mesh(
+      new THREE.BoxGeometry(postW * 1.24, 0.036, postW * 1.24),
+      timberMat,
+    );
+    collar.position.set(0, railH + 0.09, pz);
+    const finial = new THREE.Mesh(
+      new THREE.SphereGeometry(postW * 0.56, 8, 6),
+      timberMat,
+    );
+    finial.scale.set(1, 1.15, 1);
+    finial.position.set(0, railH + 0.145, pz);
+    tWrap.add(post, collar, finial);
+  }
+
+  // Slender vertical baluster stiles + upper openwork lattice teeth inside each bay
+  const lWrap = new THREE.Group();
+  lWrap.position.set((x1 + x2) / 2, baseY, (z1 + z2) / 2);
+  lWrap.rotation.y = ang;
+
+  const panelH = Math.max(0.18, railH - 0.24);
+  const panelCenterY = 0.08 + panelH / 2;
+
+  for (let b = 0; b < bays; b++) {
+    const zStart = -len / 2 + b * bayLen + 0.05;
+    const zEnd = -len / 2 + (b + 1) * bayLen - 0.05;
+    const spanLen = zEnd - zStart;
+    if (spanLen < 0.16) continue;
+    const zMid = (zStart + zEnd) / 2;
+
+    // 2 slender vertical timber stiles framing the carved openwork panel
+    for (const frac of [0.33, 0.67]) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.034, railH - 0.08, 0.034), timberMat);
+      st.position.set(0, railH / 2, zStart + spanLen * frac);
+      tWrap.add(st);
+    }
+
+    // Twin alpha-tested fretwork lattice panels (栏板花格)
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(spanLen, panelH), fretMat);
+    p1.rotation.y = Math.PI / 2;
+    p1.position.set(0.012, panelCenterY, zMid);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(spanLen, panelH), fretMat);
+    p2.rotation.y = -Math.PI / 2;
+    p2.position.set(-0.012, panelCenterY, zMid);
+    lWrap.add(p1, p2);
+  }
+
+  timberGroup.add(tWrap);
+  latticeGroup.add(lWrap);
+}
+
+/**
+ * Extruded whitewashed plaster wall pierced with a true recessed dark-timber side lattice window (支摘窗)
+ * + Qing-stone base skirting, projecting stone sill, stepped timber surround, 3D muntins, & warm night glass.
+ */
+function addPlasterWallWithCarvedWindow(
+  parts: StructuralGroups,
+  wallLen: number,
+  wallH: number,
+  wallThick: number,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  winW: number,
+  winH: number,
+  pattern: LatticePattern,
+  plasterMat: THREE.Material,
+  timberMat: THREE.Material,
+  stoneMat: THREE.Material,
+  timberFinish: TimberFinish = 'chestnut',
+  includeSkirt = true,
+) {
+  const safeWinW = Math.min(winW, Math.max(0.42, wallLen - 0.68));
+  const safeWinH = Math.min(winH, Math.max(0.42, wallH - 0.72));
+  const canCutHole = wallLen >= 1.15 && wallH >= 1.15 && safeWinW > 0.35 && safeWinH > 0.35;
+  const winCY = Math.min(wallH * 0.07, (wallH - safeWinH) * 0.5 - 0.24);
+
+  const lWrap = new THREE.Group();
+  lWrap.position.set(x, y, z);
+  lWrap.rotation.y = rotY;
+
+  const tWrap = new THREE.Group();
+  tWrap.position.set(x, y, z);
+  tWrap.rotation.y = rotY;
+
+  const fWrap = new THREE.Group();
+  fWrap.position.set(x, y, z);
+  fWrap.rotation.y = rotY;
+
+  if (canCutHole) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-wallLen / 2, -wallH / 2);
+    shape.lineTo(wallLen / 2, -wallH / 2);
+    shape.lineTo(wallLen / 2, wallH / 2);
+    shape.lineTo(-wallLen / 2, wallH / 2);
+    shape.closePath();
+
+    const hole = new THREE.Path();
+    hole.moveTo(-safeWinW / 2, winCY - safeWinH / 2);
+    hole.lineTo(-safeWinW / 2, winCY + safeWinH / 2);
+    hole.lineTo(safeWinW / 2, winCY + safeWinH / 2);
+    hole.lineTo(safeWinW / 2, winCY - safeWinH / 2);
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const wallGeo = createSolidExtrudeGeometry(shape, wallThick, true);
+    lWrap.add(new THREE.Mesh(wallGeo, plasterMat));
+
+    // Stepped dark-timber outer frame jambs & lintel (支摘窗框) + recessed inner lining
+    const outerD = wallThick + 0.075;
+    const innerD = wallThick + 0.03;
+    const fTop = new THREE.Mesh(new THREE.BoxGeometry(safeWinW + 0.16, 0.075, outerD), timberMat);
+    fTop.position.set(0, winCY + safeWinH / 2 + 0.032, 0);
+    const fBot = new THREE.Mesh(new THREE.BoxGeometry(safeWinW + 0.16, 0.065, innerD), timberMat);
+    fBot.position.set(0, winCY - safeWinH / 2 - 0.028, 0);
+    const fL = new THREE.Mesh(new THREE.BoxGeometry(0.075, safeWinH + 0.12, outerD), timberMat);
+    fL.position.set(-safeWinW / 2 - 0.032, winCY, 0);
+    const fR = fL.clone();
+    fR.position.x = safeWinW / 2 + 0.032;
+
+    // 3D crossed timber muntin mullions inside recessed reveal
+    const midTransom = new THREE.Mesh(new THREE.BoxGeometry(safeWinW, 0.032, 0.044), timberMat);
+    midTransom.position.set(0, winCY + safeWinH * 0.18, 0);
+    const midMullion = new THREE.Mesh(new THREE.BoxGeometry(0.032, safeWinH, 0.044), timberMat);
+    midMullion.position.set(0, winCY, 0);
+    tWrap.add(fTop, fBot, fL, fR, midTransom, midMullion);
+
+    // Projecting carved Qing-stone window sill (青石窗台板)
+    const sill = new THREE.Mesh(
+      new THREE.BoxGeometry(safeWinW + 0.28, 0.085, wallThick + 0.15),
+      stoneMat,
+    );
+    sill.position.set(0, winCY - safeWinH / 2 - 0.072, 0);
+    fWrap.add(sill);
+
+    // Crisp twin alpha-tested fretwork planes + warm glowing translucent paper/glass backing (scoped reuse per element)
+    let matMap = parts.lattice.userData._latticeMats as Map<string, THREE.MeshStandardMaterial> | undefined;
+    if (!matMap) {
+      matMap = new Map();
+      parts.lattice.userData._latticeMats = matMap;
+    }
+    const fretKey = `fret_${pattern}_${timberFinish}`;
+    let fretMat = matMap.get(fretKey);
+    if (!fretMat) {
+      const fretTex = getLatticeTexture(pattern, true);
+      fretMat = markWettable(
+        new THREE.MeshStandardMaterial({
+          map: fretTex,
+          transparent: true,
+          alphaTest: 0.35,
+          side: THREE.DoubleSide,
+          color: TIMBER_HEX[timberFinish],
+          roughness: 0.65,
+        }),
+        0.1,
+      );
+      matMap.set(fretKey, fretMat);
+    }
+    const glassKey = 'glass_0.22';
+    let glassMat = matMap.get(glassKey);
+    if (!glassMat) {
+      glassMat = new THREE.MeshStandardMaterial({
+        color: 0xf7f1e3,
+        roughness: 0.38,
+        metalness: 0.04,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        emissive: new THREE.Color(0xffb562),
+        emissiveIntensity: 0.0,
+      });
+      glassMat.userData.baseOpacity = 0.22;
+      glassMat.userData.alwaysTransparent = true;
+      glassMat.userData.windowGlow = true;
+      matMap.set(glassKey, glassMat);
+    }
+
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(safeWinW - 0.02, safeWinH - 0.02), fretMat);
+    f1.position.set(0, winCY, 0.018);
+    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(safeWinW - 0.02, safeWinH - 0.02), fretMat);
+    f2.position.set(0, winCY, -0.018);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(safeWinW - 0.02, safeWinH - 0.02), glassMat);
+    gl.position.set(0, winCY, 0);
+    lWrap.add(gl, f1, f2);
+  } else {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(wallLen, wallH, wallThick), plasterMat);
+    lWrap.add(body);
+  }
+
+  // Qing-stone base wainscot skirting (墙裙青石勒脚) + slim top cornice molding
+  if (includeSkirt) {
+    const skirtH = Math.min(0.32, wallH * 0.14);
+    const skirt = new THREE.Mesh(
+      new THREE.BoxGeometry(wallLen + 0.02, skirtH, wallThick + 0.05),
+      stoneMat,
+    );
+    skirt.position.y = -wallH / 2 + skirtH / 2;
+    fWrap.add(skirt);
+  }
+  const cornice = new THREE.Mesh(
+    new THREE.BoxGeometry(wallLen + 0.04, 0.06, wallThick + 0.05),
+    timberMat,
+  );
+  cornice.position.y = wallH / 2 - 0.03;
+  tWrap.add(cornice);
+
+  parts.lattice.add(lWrap);
+  parts.timber.add(tWrap);
+  if (fWrap.children.length > 0) {
+    parts.foundation.add(fWrap);
+  }
+}
+
+/** Full 3D stepped dark-brick circular arch surround ring (砖雕满月门套) hugging both faces of a moon gate */
+function addCircularBrickArchFrame(
+  timberGroup: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  wallThick: number,
+  rotY: number,
+  brickMat: THREE.Material,
+  yClipMin = -999,
+) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+
+  const makeRing = (rIn: number, rOut: number, depth: number) => {
+    const segs = 44;
+    const shape = new THREE.Shape();
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = Math.cos(a) * rOut;
+      const py = Math.max(yClipMin, Math.sin(a) * rOut);
+      if (i === 0) shape.moveTo(px, py);
+      else shape.lineTo(px, py);
+    }
+    shape.closePath();
+
+    const hole = new THREE.Path();
+    for (let i = segs; i >= 0; i--) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = Math.cos(a) * rIn;
+      const py = Math.max(yClipMin + 0.02, Math.sin(a) * rIn);
+      if (i === segs) hole.moveTo(px, py);
+      else hole.lineTo(px, py);
+    }
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const geo = createSolidExtrudeGeometry(shape, depth, true);
+    return new THREE.Mesh(geo, brickMat);
+  };
+
+  // Inner reveal sleeve + main stepped carved arch surround + slim outer relief fillet
+  g.add(makeRing(radius - 0.015, radius + 0.032, wallThick + 0.025));
+  g.add(makeRing(radius + 0.018, radius + 0.135, wallThick + 0.095));
+  g.add(makeRing(radius + 0.125, radius + 0.175, wallThick + 0.055));
+
+  timberGroup.add(g);
+}
+
+/** Subtle interior classical timber purlins & king-post ceiling trusses (轩顶木构 / 桁条 + 瓜柱) */
+function addInteriorCeilingFraming(
+  timberGroup: THREE.Group,
+  width: number,
+  depth: number,
+  beamY: number,
+  roofH: number,
+  colsX: number[],
+  timberMat: THREE.Material,
+) {
+  // Longitudinal ceiling purlins (金檩 / 脊檩) visible cleanly through open lattice doors
+  const purlinOffsets: [number, number][] = [
+    [-depth * 0.25, beamY + Math.min(0.32, roofH * 0.22)],
+    [0, beamY + Math.min(0.56, roofH * 0.42)],
+    [depth * 0.25, beamY + Math.min(0.32, roofH * 0.22)],
+  ];
+  for (const [pz, py] of purlinOffsets) {
+    const purlin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.058, 0.058, width - 0.12, 8),
+      timberMat,
+    );
+    purlin.rotation.z = Math.PI / 2;
+    purlin.position.set(0, py, pz);
+    timberGroup.add(purlin);
+  }
+  // Stepped short king-posts (瓜柱 + 驼峰) atop each transverse crescent beam
+  for (const cx of colsX) {
+    const strutH = Math.min(0.46, roofH * 0.34);
+    const kingPost = new THREE.Mesh(new THREE.BoxGeometry(0.095, strutH, 0.095), timberMat);
+    kingPost.position.set(cx, beamY + strutH / 2 + 0.06, 0);
+    const camelBlock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.26), timberMat);
+    camelBlock.position.set(cx, beamY + 0.09, 0);
+    timberGroup.add(kingPost, camelBlock);
+  }
 }
 
 // ============================================================================
@@ -2175,16 +2866,63 @@ function buildRectangularHall(
   rightBeam.position.x = effW / 2;
   parts.timber.add(frontBeam, backBeam, leftBeam, rightBeam);
 
-  // Carved crescent tie beams (月梁) + column-beam brackets (雀替)
+  // Carved crescent tie beams (月梁), column-beam brackets (雀替) & 3D timber-framed Gualuo (挂落)
+  const valanceMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: getLatticeTexture(el.latticePattern ?? 'swastika', true),
+      transparent: true,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      color: TIMBER_HEX[timberFinish],
+      roughness: 0.64,
+    }),
+    0.1,
+  );
+
   for (const cx of colsX) {
     addCrescentBeam(parts.timber, cx, beamY - 0.12, 0, effD - 0.1, Math.PI / 2, timberMat, 0.14, 0.15);
   }
   for (let i = 0; i < colsX.length - 1; i++) {
     const lx = colsX[i];
     const rx = colsX[i + 1];
+    const bayW = rx - lx - 0.16;
+    const bayMid = (lx + rx) * 0.5;
     for (const cz of colsZ) {
       addQueTiBracket(parts.timber, lx, beamY - 0.08, cz, 0, timberMat, isGrand ? 1.15 : 0.95);
       addQueTiBracket(parts.timber, rx, beamY - 0.08, cz, Math.PI, timberMat, isGrand ? 1.15 : 0.95);
+      if (bayW > 0.45) {
+        addFramedGualuo(
+          parts.timber,
+          parts.lattice,
+          bayMid,
+          beamY - 0.25,
+          cz,
+          bayW,
+          0.32,
+          0,
+          timberMat,
+          valanceMat,
+        );
+      }
+    }
+  }
+  if (opts.openFront || opts.openFourSides) {
+    for (const sx of [-1, 1]) {
+      const sideX = sx * (effW / 2);
+      addQueTiBracket(parts.timber, sideX, beamY - 0.08, -effD / 2, -Math.PI / 2, timberMat, 0.9);
+      addQueTiBracket(parts.timber, sideX, beamY - 0.08, effD / 2, Math.PI / 2, timberMat, 0.9);
+      addFramedGualuo(
+        parts.timber,
+        parts.lattice,
+        sideX,
+        beamY - 0.25,
+        0,
+        effD - 0.24,
+        0.32,
+        Math.PI / 2,
+        timberMat,
+        valanceMat,
+      );
     }
   }
 
@@ -2329,26 +3067,25 @@ function buildRectangularHall(
         );
       }
     } else {
+      // Pierced whitewashed plaster side walls with recessed dark-timber 支摘窗 lattice windows + stone sills
       for (const dir of [-1, 1]) {
-        const sideWall = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, wallH - 0.15, insetD),
-          plasterMat,
-        );
-        sideWall.position.set(dir * (effW / 2 - 0.05), panelY, 0);
-        parts.lattice.add(sideWall);
-
-        addLatticePanel(
-          parts.lattice,
-          insetD * 0.56,
-          wallH * 0.55,
-          dir * (effW / 2 + 0.05),
-          plinthH + wallH * 0.54,
+        addPlasterWallWithCarvedWindow(
+          parts,
+          insetD,
+          wallH - 0.15,
+          0.18,
+          dir * (effW / 2 - 0.04),
+          panelY,
           0,
           dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+          insetD * 0.56,
+          wallH * 0.52,
           latticePattern,
+          plasterMat,
           timberMat,
+          stoneMat,
           timberFinish,
-          { seeThrough: true, skipSkirt: true },
+          true,
         );
       }
     }
@@ -2398,7 +3135,7 @@ function buildRectangularHall(
     }
   }
 
-  // --- DOUBLE STORY OR GRAND DOUBLE-EAVE COURTYARD HALL ---
+  // --- DOUBLE STORY TOWER (e.g. 见山楼) OR GRAND DOUBLE-EAVE COURTYARD HALL ---
   if (opts.doubleStory || isGrand) {
     const lowerRoofBaseY = plinthH + wallH;
     buildCurvedRectRoof(
@@ -2415,56 +3152,176 @@ function buildRectangularHall(
       snowMat,
     );
 
-    const f2Y = lowerRoofBaseY + (isGrand ? 0.55 : 0.28);
+    const f2Y = lowerRoofBaseY + (isGrand ? 0.55 : 0.3);
     const f2W = effW * (isGrand ? 0.82 : 0.86);
     const f2D = effD * (isGrand ? 0.8 : 0.84);
-    const f2H = wallH * (isGrand ? 0.55 : 0.86);
+    const f2H = wallH * (isGrand ? 0.55 : 0.88);
+    const f2ColsX =
+      f2W >= 4.2 ? [-f2W / 2, -f2W / 6, f2W / 6, f2W / 2] : [-f2W / 2, 0, f2W / 2];
 
     if (!isGrand) {
-      const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.65, 0.14, f2D + 0.65), timberMat);
+      // Projecting Pingzuo balcony deck (平座台板) + molded perimeter fascia rim (雁翅板)
+      const deckW = f2W + 0.74;
+      const deckD = f2D + 0.74;
+      const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.14, deckD), timberMat);
       floorDeck.position.y = f2Y;
-      parts.timber.add(floorDeck);
+      const deckTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(deckW + 0.08, 0.08, deckD + 0.08),
+        timberMat,
+      );
+      deckTrim.position.y = f2Y + 0.06;
+      const deckSoffit = new THREE.Mesh(
+        new THREE.BoxGeometry(deckW - 0.14, 0.08, deckD - 0.14),
+        timberMat,
+      );
+      deckSoffit.position.y = f2Y - 0.1;
+      parts.timber.add(floorDeck, deckTrim, deckSoffit);
 
-      const railH = 0.62;
-      const rF = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.62, 0.06, 0.06), timberMat);
-      rF.position.set(0, f2Y + railH, f2D / 2 + 0.3);
-      const rB = rF.clone();
-      rB.position.z = -(f2D / 2 + 0.3);
-      const rL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, f2D + 0.62), timberMat);
-      rL.position.set(-(f2W / 2 + 0.3), f2Y + railH, 0);
-      const rR = rL.clone();
-      rR.position.x = f2W / 2 + 0.3;
-      parts.timber.add(rF, rB, rL, rR);
+      // Cantilevered Pingzuo Dougong / Niutui corbel brackets (平座斗拱 / 牛腿) supporting the 2nd-floor balcony
+      for (const bx of f2ColsX) {
+        for (const sz of [-1, 1]) {
+          addCantileverCorbel(
+            parts.timber,
+            bx,
+            f2Y - 0.06,
+            sz * (f2D / 2 + 0.01),
+            sz > 0 ? 0 : Math.PI,
+            timberMat,
+            0.94,
+          );
+        }
+      }
+      for (const bz of [-f2D * 0.32, 0, f2D * 0.32]) {
+        for (const sx of [-1, 1]) {
+          addCantileverCorbel(
+            parts.timber,
+            sx * (f2W / 2 + 0.01),
+            f2Y - 0.06,
+            bz,
+            sx > 0 ? Math.PI / 2 : -Math.PI / 2,
+            timberMat,
+            0.94,
+          );
+        }
+      }
+
+      // Complete 2nd-floor carved wooden balustrade (地栿 + 望柱柱头 + 栏板花格 + 立棂 + 寻杖)
+      const railH = 0.66;
+      const rX = f2W / 2 + 0.32;
+      const rZ = f2D / 2 + 0.32;
+      const balBaseY = f2Y + 0.07;
+      addCarvedBalustradeRun(parts.timber, parts.lattice, -rX, rZ, rX, rZ, balBaseY, railH, timberMat, valanceMat, true, true);
+      addCarvedBalustradeRun(parts.timber, parts.lattice, rX, -rZ, -rX, -rZ, balBaseY, railH, timberMat, valanceMat, true, true);
+      addCarvedBalustradeRun(parts.timber, parts.lattice, -rX, -rZ, -rX, rZ, balBaseY, railH, timberMat, valanceMat, false, false);
+      addCarvedBalustradeRun(parts.timber, parts.lattice, rX, rZ, rX, -rZ, balBaseY, railH, timberMat, valanceMat, false, false);
     }
 
-    for (const cx of [-f2W / 2, 0, f2W / 2]) {
+    // 2nd-floor columns with drum plinths, eave beams, crescent beams, QueTi & framed 3D Gualuo
+    const f2ColBaseY = isGrand ? f2Y : f2Y + 0.07;
+    const f2ColH = isGrand ? f2H : f2H - 0.07;
+    const f2BeamY = f2Y + f2H - 0.09;
+
+    for (const cx of f2ColsX) {
       for (const cz of [-f2D / 2, f2D / 2]) {
-        const col = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.085, 0.095, f2H, 10),
+        addColumnWithPlinth(
+          parts.foundation,
+          parts.timber,
+          cx,
+          cz,
+          f2ColBaseY,
+          f2ColH,
+          0.088,
           timberMat,
+          stoneMat,
         );
-        col.position.set(cx, f2Y + f2H / 2, cz);
-        parts.timber.add(col);
         if (shouldMountDougong) {
           addDougongBracket(
             parts.timber,
             cx,
-            f2Y + f2H - 0.08,
+            f2BeamY + 0.01,
             cz,
             cz > 0 ? 0 : Math.PI,
             timberMat,
-            0.84,
+            0.86,
+          );
+        }
+      }
+      addCrescentBeam(parts.timber, cx, f2BeamY - 0.1, 0, f2D - 0.08, Math.PI / 2, timberMat, 0.12, 0.11);
+    }
+    if (!isGrand && f2D >= 2.6) {
+      for (const sx of [-1, 1]) {
+        addColumnWithPlinth(
+          parts.foundation,
+          parts.timber,
+          sx * (f2W / 2),
+          0,
+          f2ColBaseY,
+          f2ColH,
+          0.082,
+          timberMat,
+          stoneMat,
+        );
+      }
+    }
+
+    // 2nd-floor perimeter eave beams
+    const f2BeamF = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.2, 0.15, 0.14), timberMat);
+    f2BeamF.position.set(0, f2BeamY, f2D / 2);
+    const f2BeamB = f2BeamF.clone();
+    f2BeamB.position.z = -f2D / 2;
+    const f2BeamL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, f2D + 0.2), timberMat);
+    f2BeamL.position.set(-f2W / 2, f2BeamY, 0);
+    const f2BeamR = f2BeamL.clone();
+    f2BeamR.position.x = f2W / 2;
+    parts.timber.add(f2BeamF, f2BeamB, f2BeamL, f2BeamR);
+
+    for (let i = 0; i < f2ColsX.length - 1; i++) {
+      const lx = f2ColsX[i];
+      const rx = f2ColsX[i + 1];
+      const bayW = rx - lx - 0.14;
+      const bayMid = (lx + rx) * 0.5;
+      for (const cz of [-f2D / 2, f2D / 2]) {
+        addQueTiBracket(parts.timber, lx, f2BeamY - 0.07, cz, 0, timberMat, 0.8);
+        addQueTiBracket(parts.timber, rx, f2BeamY - 0.07, cz, Math.PI, timberMat, 0.8);
+        if (!isGrand && bayW > 0.4) {
+          addFramedGualuo(
+            parts.timber,
+            parts.lattice,
+            bayMid,
+            f2BeamY - 0.22,
+            cz,
+            bayW,
+            0.28,
+            0,
+            timberMat,
+            valanceMat,
           );
         }
       }
     }
 
+    if (!isGrand) {
+      // 4 corner hanging palace lanterns (宫灯) beneath upper tower eaves
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addHangingLantern(
+            parts.timber,
+            sx * (f2W / 2 + 0.24),
+            f2BeamY - 0.04,
+            sz * (f2D / 2 + 0.24),
+            0.78,
+          );
+        }
+      }
+      addInteriorCeilingFraming(parts.timber, f2W, f2D, f2BeamY, roofH, f2ColsX, timberMat);
+    }
+
     addLatticePanel(
       parts.lattice,
       f2W - 0.16,
-      f2H - 0.15,
+      f2H - 0.22,
       0,
-      f2Y + f2H / 2,
+      f2Y + f2H / 2 + 0.02,
       f2D / 2 - 0.04,
       0,
       latticePattern,
@@ -2475,9 +3332,9 @@ function buildRectangularHall(
     addLatticePanel(
       parts.lattice,
       f2W - 0.16,
-      f2H - 0.15,
+      f2H - 0.22,
       0,
-      f2Y + f2H / 2,
+      f2Y + f2H / 2 + 0.02,
       -f2D / 2 + 0.04,
       Math.PI,
       latticePattern,
@@ -2485,10 +3342,27 @@ function buildRectangularHall(
       timberFinish,
       { seeThrough: true, skipSkirt: isGrand },
     );
+
+    // 2nd-floor side walls with recessed dark-timber 支摘窗 lattice windows (ZERO blank white boxes!)
     for (const dir of [-1, 1]) {
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(0.15, f2H - 0.1, f2D - 0.1), plasterMat);
-      sw.position.set(dir * (f2W / 2 - 0.04), f2Y + f2H / 2, 0);
-      parts.lattice.add(sw);
+      addPlasterWallWithCarvedWindow(
+        parts,
+        f2D - 0.12,
+        f2H - 0.18,
+        0.16,
+        dir * (f2W / 2 - 0.04),
+        f2Y + f2H / 2 + 0.02,
+        0,
+        dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+        (f2D - 0.12) * 0.56,
+        (f2H - 0.18) * 0.54,
+        latticePattern,
+        plasterMat,
+        timberMat,
+        stoneMat,
+        timberFinish,
+        false,
+      );
     }
 
     buildCurvedRectRoof(
@@ -2505,6 +3379,9 @@ function buildRectangularHall(
       snowMat,
     );
   } else {
+    // Subtle interior timber ceiling purlins & king-posts visible through open/lattice halls
+    addInteriorCeilingFraming(parts.timber, effW, effD, beamY, roofH, colsX, timberMat);
+
     buildCurvedRectRoof(
       parts.roof,
       effW + 1.6,
@@ -2537,9 +3414,191 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
   const timberFinish = el.timberFinish ?? catalog.defaultTimberFinish ?? 'chestnut';
   const timberMat = createTimberMaterial(timberFinish);
   const stoneMat = createStoneMaterial();
+  const copeMat = createStoneMaterial(0xe0e3e4);
   const tileMat = createRoofTileMaterial();
   const ridgeMat = createRidgeMaterial();
   const snowMat = createSnowMaterial();
+
+  // Iconic 拙政园 梧竹幽居亭: Authentic Four-Moon-Gate Whitewashed Square Pavilion (四面月门亭)
+  const labelBlob = `${el.name ?? ''} ${el.label ?? ''} ${el.plaqueText ?? ''}`;
+  if (/梧竹幽居/.test(labelBlob)) {
+    const plasterMat = createPlasterMaterial();
+    const brickMat = createStoneMaterial(0x4d555b);
+    const plinthH = 0.42;
+    const chamberSpan = 3.28;
+    const wallThick = 0.24;
+    const wallH = 2.66;
+    const halfSpan = chamberSpan / 2;
+    const wallOffset = halfSpan - wallThick / 2;
+    const holeR = 0.98;
+    const holeCenterY = plinthH + 1.18;
+
+    // Grounded square Qing-stone terrace plinth + pale coping rim + 4 cardinal entry steps
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(chamberSpan + 0.68, plinthH + 0.14, chamberSpan + 0.68),
+      stoneMat,
+    );
+    plinth.position.y = (plinthH - 0.14) / 2;
+    const plinthCap = new THREE.Mesh(
+      new THREE.BoxGeometry(chamberSpan + 0.82, 0.075, chamberSpan + 0.82),
+      copeMat,
+    );
+    plinthCap.position.y = plinthH - 0.025;
+    parts.foundation.add(plinth, plinthCap);
+
+    for (let s = 0; s < 4; s++) {
+      const ang = (s * Math.PI) / 2;
+      const stepWrap = new THREE.Group();
+      stepWrap.rotation.y = ang;
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.56, plinthH * 0.56, 0.34), stoneMat);
+      step1.position.set(0, plinthH * 0.28, halfSpan + 0.48);
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.66, plinthH * 0.28, 0.28), copeMat);
+      step2.position.set(0, plinthH * 0.14, halfSpan + 0.72);
+      stepWrap.add(step1, step2);
+      parts.foundation.add(stepWrap);
+    }
+
+    // 4 Whitewashed Enclosure Walls each pierced by a full-height circular moon-gate + stepped dark-brick rings
+    const wallShape = new THREE.Shape();
+    wallShape.moveTo(-halfSpan, plinthH + 0.12);
+    wallShape.lineTo(halfSpan, plinthH + 0.12);
+    wallShape.lineTo(halfSpan, plinthH + wallH);
+    wallShape.lineTo(-halfSpan, plinthH + wallH);
+    wallShape.closePath();
+
+    const moonHole = new THREE.Path();
+    moonHole.absarc(0, holeCenterY, holeR, 0, Math.PI * 2, true);
+    wallShape.holes.push(moonHole);
+
+    const wallGeo = createSolidExtrudeGeometry(wallShape, wallThick, true);
+
+    for (let s = 0; s < 4; s++) {
+      const rotY = (s * Math.PI) / 2;
+      const sinR = Math.sin(rotY);
+      const cosR = Math.cos(rotY);
+      const wx = sinR * wallOffset;
+      const wz = cosR * wallOffset;
+
+      const wMesh = new THREE.Mesh(wallGeo, plasterMat);
+      wMesh.position.set(wx, 0, wz);
+      wMesh.rotation.y = rotY;
+      parts.lattice.add(wMesh);
+
+      // Stepped dark-brick circular arch surround ring (砖雕满月门套) on both interior & exterior faces
+      addCircularBrickArchFrame(
+        parts.timber,
+        wx,
+        holeCenterY,
+        wz,
+        holeR,
+        wallThick,
+        rotY,
+        brickMat,
+        -(holeCenterY - (plinthH + 0.12)),
+      );
+
+      // Carved Qing-stone threshold sill (青石门槛) + top dark-brick wall cornice molding
+      const thresh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.12, 0.14, wallThick + 0.14),
+        copeMat,
+      );
+      thresh.position.set(wx, plinthH + 0.06, wz);
+      thresh.rotation.y = rotY;
+      parts.foundation.add(thresh);
+
+      const cornice = new THREE.Mesh(
+        new THREE.BoxGeometry(chamberSpan + 0.1, 0.085, wallThick + 0.12),
+        brickMat,
+      );
+      cornice.position.set(wx, plinthH + wallH - 0.04, wz);
+      cornice.rotation.y = rotY;
+      parts.timber.add(cornice);
+    }
+
+    // 4 Corner Brick Pilasters, Stone Base Collars, Interior Timber Columns & Crescent Tie Beams
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = sx * (halfSpan - 0.08);
+        const cz = sz * (halfSpan - 0.08);
+        const cornerPilaster = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, wallH, 0.32),
+          plasterMat,
+        );
+        cornerPilaster.position.set(cx, plinthH + wallH / 2, cz);
+        parts.lattice.add(cornerPilaster);
+
+        const cornerBase = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.34, 0.38),
+          copeMat,
+        );
+        cornerBase.position.set(cx, plinthH + 0.17, cz);
+        parts.foundation.add(cornerBase);
+
+        const cornerCap = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.11, 0.38),
+          brickMat,
+        );
+        cornerCap.position.set(cx, plinthH + wallH - 0.05, cz);
+        parts.timber.add(cornerCap);
+
+        // Interior dark-timber corner column + eaves Dougong bracket supporting soaring roof
+        addColumnWithPlinth(
+          parts.foundation,
+          parts.timber,
+          sx * (halfSpan - 0.28),
+          sz * (halfSpan - 0.28),
+          plinthH,
+          wallH,
+          0.085,
+          timberMat,
+          stoneMat,
+        );
+        addDougongBracket(
+          parts.timber,
+          sx * (halfSpan - 0.12),
+          plinthH + wallH - 0.02,
+          sz * (halfSpan - 0.12),
+          Math.atan2(sx, sz),
+          timberMat,
+          0.88,
+        );
+      }
+    }
+
+    // Interior intersecting crescent tie beams + warm central palace lantern visible through all 4 moon gates
+    addCrescentBeam(parts.timber, 0, plinthH + wallH - 0.16, 0, chamberSpan - 0.4, 0, timberMat, 0.12, 0.1);
+    addCrescentBeam(parts.timber, 0, plinthH + wallH - 0.16, 0, chamberSpan - 0.4, Math.PI / 2, timberMat, 0.12, 0.1);
+    addHangingLantern(parts.timber, 0, plinthH + wallH - 0.14, 0, 1.05);
+
+    addPlaqueBoard(
+      parts,
+      el.plaqueText || el.label || '梧竹幽居',
+      0,
+      plinthH + wallH - 0.26,
+      halfSpan + 0.08,
+      1.26,
+      0.38,
+      0,
+      { scaleFactor: 0.74, tiltX: 0.12 },
+    );
+
+    // Soaring double-curved 4-sided Suzhou dark-tile roof (四角攒尖飞檐顶)
+    buildPolygonalZuanjianRoof(
+      parts.roof,
+      4,
+      2.88,
+      1.98,
+      plinthH + wallH - 0.04,
+      timberMat,
+      tileMat,
+      ridgeMat,
+      snowMat,
+      true,
+    );
+
+    enableShadows(parts.root);
+    return parts.root;
+  }
 
   const radius = sides === 6 ? 1.85 : 1.75;
   const plinthH = 0.42;
@@ -2554,8 +3613,7 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
   plinth.rotation.y = Math.PI / sides;
   parts.foundation.add(plinth);
 
-  // Carved pale Qing-stone coping rim & low terrace balustrade curb (台明压顶石栏)
-  const copeMat = createStoneMaterial(0xe0e3e4);
+  // Carved pale Qing-stone coping rim & low terrace balustrade curb with lotus posts (台明压顶石栏)
   const plinthCap = new THREE.Mesh(
     new THREE.CylinderGeometry(radius + 0.42, radius + 0.44, 0.07, sides),
     copeMat,
@@ -2572,9 +3630,7 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
     const z0 = Math.sin(a0) * rimR;
     const x1 = Math.cos(a1) * rimR;
     const z1 = Math.sin(a1) * rimR;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, 0.11), copeMat);
-    post.position.set(x0, plinthH + 0.12, z0);
-    parts.foundation.add(post);
+    addLotusStonePost(parts.foundation, x0, plinthH, z0, 0.22, 0.115, stoneMat, copeMat);
 
     const midZ = (z0 + z1) * 0.5;
     if (midZ < radius * 0.72) {
@@ -2641,11 +3697,12 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
     const [x2, z2] = corners[(i + 1) % sides];
     const len = Math.hypot(x2 - x1, z2 - z1);
     const ang = Math.atan2(x2 - x1, z2 - z1);
+    const beamY = plinthH + colH - 0.1;
 
     addCrescentBeam(
       parts.timber,
       (x1 + x2) / 2,
-      plinthH + colH - 0.1,
+      beamY,
       (z1 + z2) / 2,
       len + 0.08,
       ang + Math.PI / 2,
@@ -2654,10 +3711,21 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
       0.08,
     );
 
-    const valance = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.16, 0.34), valanceMat);
-    valance.position.set((x1 + x2) / 2, plinthH + colH - 0.32, (z1 + z2) / 2);
-    valance.rotation.y = ang + Math.PI / 2;
-    parts.lattice.add(valance);
+    // Carved QueTi corner spandrels + 3D timber-framed Gualuo frieze under every bay beam
+    addQueTiBracket(parts.timber, x1, beamY - 0.02, z1, ang - Math.PI / 2, timberMat, 0.72);
+    addQueTiBracket(parts.timber, x2, beamY - 0.02, z2, ang + Math.PI / 2, timberMat, 0.72);
+    addFramedGualuo(
+      parts.timber,
+      parts.lattice,
+      (x1 + x2) / 2,
+      beamY - 0.22,
+      (z1 + z2) / 2,
+      len - 0.16,
+      0.32,
+      ang + Math.PI / 2,
+      timberMat,
+      valanceMat,
+    );
 
     const midZ = (z1 + z2) / 2;
     if (midZ < radius * 0.65) {
@@ -2711,15 +3779,18 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
   return parts.root;
 }
 
-/** Fan-shaped pavilion (扇面亭, e.g. 与谁同坐轩) */
+/** Fan-shaped pavilion (扇面亭, e.g. 与谁同坐轩) with iconic recessed fan-shaped lattice window & radial fan-rib rafters */
 function buildFanPavilion(el: GardenElement): THREE.Group {
   if (el.visualVariant === 'subo_geometric') {
     return buildSuboGeometricBuilding(el, true, 3.6, 2.6, 2.4);
   }
   const parts = createStructuralContainer();
-  const timberMat = createTimberMaterial(el.timberFinish ?? 'chestnut');
+  const timberFinish = el.timberFinish ?? 'chestnut';
+  const timberMat = createTimberMaterial(timberFinish);
   const plasterMat = createPlasterMaterial();
   const stoneMat = createStoneMaterial();
+  const copeMat = createStoneMaterial(0xdfe3e4);
+  const brickMat = createStoneMaterial(0x525a60);
   const tileMat = createRoofTileMaterial();
   const ridgeMat = createRidgeMaterial();
   const snowMat = createSnowMaterial();
@@ -2727,76 +3798,290 @@ function buildFanPavilion(el: GardenElement): THREE.Group {
   const innerR = 1.05;
   const outerR = 2.85;
   const arcHalf = Math.PI * 0.34;
-  const plinthH = 0.4;
-  const colH = 2.35;
+  const plinthH = 0.42;
+  const colH = 2.38;
+  const zOrigin = -1.65;
 
-  const fanShape = new THREE.Shape();
-  const segs = 16;
-  for (let i = 0; i <= segs; i++) {
-    const a = -arcHalf + (i / segs) * arcHalf * 2;
-    const x = Math.sin(a) * outerR;
-    const y = Math.cos(a) * outerR;
-    if (i === 0) fanShape.moveTo(x, y);
-    else fanShape.lineTo(x, y);
-  }
-  for (let i = segs; i >= 0; i--) {
-    const a = -arcHalf + (i / segs) * arcHalf * 2;
-    fanShape.lineTo(Math.sin(a) * innerR, Math.cos(a) * innerR);
-  }
-  fanShape.closePath();
+  const makeFanPlanShape = (r0: number, r1: number, halfA: number): THREE.Shape => {
+    const sh = new THREE.Shape();
+    const segs = 18;
+    for (let i = 0; i <= segs; i++) {
+      const a = -halfA + (i / segs) * halfA * 2;
+      const x = Math.sin(a) * r1;
+      const y = Math.cos(a) * r1;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    for (let i = segs; i >= 0; i--) {
+      const a = -halfA + (i / segs) * halfA * 2;
+      sh.lineTo(Math.sin(a) * r0, Math.cos(a) * r0);
+    }
+    sh.closePath();
+    return sh;
+  };
 
-  const baseGeo = new THREE.ExtrudeGeometry(fanShape, { depth: plinthH, bevelEnabled: false });
+  // Grounded Qing-stone fan plinth + stepped pale stone fan coping rim + front entry step
+  const baseGeo = createSolidExtrudeGeometry(
+    makeFanPlanShape(innerR, outerR, arcHalf),
+    plinthH + 0.14,
+    false,
+  );
   baseGeo.rotateX(Math.PI / 2);
   const plinth = new THREE.Mesh(baseGeo, stoneMat);
-  plinth.position.set(0, plinthH, -1.65);
+  plinth.position.set(0, plinthH, zOrigin);
   parts.foundation.add(plinth);
+
+  const capGeo = createSolidExtrudeGeometry(
+    makeFanPlanShape(innerR - 0.06, outerR + 0.09, arcHalf + 0.025),
+    0.07,
+    false,
+  );
+  capGeo.rotateX(Math.PI / 2);
+  const plinthCap = new THREE.Mesh(capGeo, copeMat);
+  plinthCap.position.set(0, plinthH + 0.01, zOrigin);
+  parts.foundation.add(plinthCap);
+
+  const entryStep = new THREE.Mesh(new THREE.BoxGeometry(1.18, plinthH * 0.5, 0.38), copeMat);
+  entryStep.position.set(0, plinthH * 0.25, outerR + zOrigin + 0.18);
+  parts.foundation.add(entryStep);
 
   const fanAngles = [-arcHalf * 0.9, -arcHalf * 0.3, arcHalf * 0.3, arcHalf * 0.9];
   for (const a of fanAngles) {
     for (const r of [innerR + 0.14, outerR - 0.18]) {
       const cx = Math.sin(a) * r;
-      const cz = Math.cos(a) * r - 1.65;
+      const cz = Math.cos(a) * r + zOrigin;
       addColumnWithPlinth(parts.foundation, parts.timber, cx, cz, plinthH, colH, 0.085, timberMat, stoneMat);
     }
   }
 
-  const backSegs = 10;
-  for (let i = 0; i < backSegs; i++) {
-    const a0 = -arcHalf * 0.92 + (i / backSegs) * arcHalf * 1.84;
-    const a1 = -arcHalf * 0.92 + ((i + 1) / backSegs) * arcHalf * 1.84;
-    const x0 = Math.sin(a0) * (innerR + 0.12);
-    const z0 = Math.cos(a0) * (innerR + 0.12) - 1.65;
-    const x1 = Math.sin(a1) * (innerR + 0.12);
-    const z1 = Math.cos(a1) * (innerR + 0.12) - 1.65;
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const ang = Math.atan2(x1 - x0, z1 - z0);
-    const segWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, i >= 3 && i <= 6 ? colH * 0.45 : colH, len + 0.04),
-      plasterMat,
-    );
-    segWall.position.set(
-      (x0 + x1) / 2,
-      plinthH + (i >= 3 && i <= 6 ? colH * 0.225 : colH / 2),
-      (z0 + z1) / 2,
-    );
-    segWall.rotation.y = ang;
-    parts.lattice.add(segWall);
-  }
+  // Curved outer & radial side crescent beams + QueTi spandrels + 3D timber-framed Gualuo frieze
+  const valanceMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: getLatticeTexture(el.latticePattern ?? 'swastika', true),
+      transparent: true,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      color: TIMBER_HEX[timberFinish],
+      roughness: 0.64,
+    }),
+    0.1,
+  );
+  const beamY = plinthH + colH - 0.1;
 
-  // Front curved S-profile Meirenkao along outer fan rim
   for (let i = 0; i < 3; i++) {
     const a0 = fanAngles[i];
     const a1 = fanAngles[i + 1];
-    if (i === 1) continue; // center open entry
-    addMeirenkaoSegment(
-      parts.timber,
-      Math.sin(a0) * (outerR - 0.18),
-      Math.cos(a0) * (outerR - 0.18) - 1.65,
-      Math.sin(a1) * (outerR - 0.18),
-      Math.cos(a1) * (outerR - 0.18) - 1.65,
-      plinthH,
-      timberMat,
+    const x0 = Math.sin(a0) * (outerR - 0.18);
+    const z0 = Math.cos(a0) * (outerR - 0.18) + zOrigin;
+    const x1 = Math.sin(a1) * (outerR - 0.18);
+    const z1 = Math.cos(a1) * (outerR - 0.18) + zOrigin;
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ang = Math.atan2(x1 - x0, z1 - z0);
+
+    addCrescentBeam(parts.timber, (x0 + x1) / 2, beamY, (z0 + z1) / 2, len + 0.08, ang + Math.PI / 2, timberMat, 0.12, 0.08);
+    addQueTiBracket(parts.timber, x0, beamY - 0.02, z0, ang - Math.PI / 2, timberMat, 0.68);
+    addQueTiBracket(parts.timber, x1, beamY - 0.02, z1, ang + Math.PI / 2, timberMat, 0.68);
+    addFramedGualuo(parts.timber, parts.lattice, (x0 + x1) / 2, beamY - 0.22, (z0 + z1) / 2, len - 0.16, 0.3, ang + Math.PI / 2, timberMat, valanceMat);
+
+    if (i !== 1) {
+      addMeirenkaoSegment(parts.timber, x0, z0, x1, z1, plinthH, timberMat);
+    }
+  }
+  for (const a of [fanAngles[0], fanAngles[3]]) {
+    const xIn = Math.sin(a) * (innerR + 0.14);
+    const zIn = Math.cos(a) * (innerR + 0.14) + zOrigin;
+    const xOut = Math.sin(a) * (outerR - 0.18);
+    const zOut = Math.cos(a) * (outerR - 0.18) + zOrigin;
+    const len = Math.hypot(xOut - xIn, zOut - zIn);
+    const ang = Math.atan2(xOut - xIn, zOut - zIn);
+    addCrescentBeam(parts.timber, (xIn + xOut) / 2, beamY, (zIn + zOut) / 2, len + 0.06, ang + Math.PI / 2, timberMat, 0.11, 0.07);
+    addFramedGualuo(parts.timber, parts.lattice, (xIn + xOut) / 2, beamY - 0.22, (zIn + zOut) / 2, len - 0.16, 0.28, ang + Math.PI / 2, timberMat, valanceMat);
+  }
+
+  // Curved white rear wall with iconic recessed FAN-SHAPED LATTICE WINDOW (扇面漏窗)
+  const rWall = innerR + 0.14;
+  const winAngleHalf = 0.6;
+  const wallThick = 0.16;
+
+  // Solid curved plaster left & right rear wall wings + Qing-stone base skirting
+  for (const side of [-1, 1]) {
+    const wingSegs = 4;
+    const aStart = side < 0 ? -arcHalf * 0.92 : winAngleHalf;
+    const aEnd = side < 0 ? -winAngleHalf : arcHalf * 0.92;
+    for (let i = 0; i < wingSegs; i++) {
+      const a0 = aStart + (i / wingSegs) * (aEnd - aStart);
+      const a1 = aStart + ((i + 1) / wingSegs) * (aEnd - aStart);
+      const x0 = Math.sin(a0) * rWall;
+      const z0 = Math.cos(a0) * rWall + zOrigin;
+      const x1 = Math.sin(a1) * rWall;
+      const z1 = Math.cos(a1) * rWall + zOrigin;
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const ang = Math.atan2(x1 - x0, z1 - z0);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(wallThick, colH, len + 0.05), plasterMat);
+      seg.position.set((x0 + x1) / 2, plinthH + colH / 2, (z0 + z1) / 2);
+      seg.rotation.y = ang;
+      parts.lattice.add(seg);
+
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(wallThick + 0.05, 0.3, len + 0.06), stoneMat);
+      skirt.position.set((x0 + x1) / 2, plinthH + 0.15, (z0 + z1) / 2);
+      skirt.rotation.y = ang;
+      parts.foundation.add(skirt);
+    }
+  }
+
+  // Center rear plaster chord panel pierced with a true folding-fan aperture (扇面漏窗)
+  const chordHalfW = Math.sin(winAngleHalf) * rWall + 0.06;
+  const chordZ = Math.cos(winAngleHalf) * rWall + zOrigin + 0.06;
+  const fanPivotY = plinthH + 0.56;
+  const wfR0 = 0.44;
+  const wfR1 = 1.18;
+  const wfHalfA = 0.54;
+  const wfSegs = 16;
+
+  const centerWallShape = new THREE.Shape();
+  centerWallShape.moveTo(-chordHalfW, plinthH);
+  centerWallShape.lineTo(chordHalfW, plinthH);
+  centerWallShape.lineTo(chordHalfW, plinthH + colH);
+  centerWallShape.lineTo(-chordHalfW, plinthH + colH);
+  centerWallShape.closePath();
+
+  const fanHole = new THREE.Path();
+  for (let i = 0; i <= wfSegs; i++) {
+    const a = -wfHalfA + (i / wfSegs) * wfHalfA * 2;
+    const fx = Math.sin(a) * wfR1;
+    const fy = fanPivotY + Math.cos(a) * wfR1;
+    if (i === 0) fanHole.moveTo(fx, fy);
+    else fanHole.lineTo(fx, fy);
+  }
+  for (let i = wfSegs; i >= 0; i--) {
+    const a = -wfHalfA + (i / wfSegs) * wfHalfA * 2;
+    fanHole.lineTo(Math.sin(a) * wfR0, fanPivotY + Math.cos(a) * wfR0);
+  }
+  fanHole.closePath();
+  centerWallShape.holes.push(fanHole);
+
+  const centerWallGeo = createSolidExtrudeGeometry(centerWallShape, wallThick, true);
+  const centerWall = new THREE.Mesh(centerWallGeo, plasterMat);
+  centerWall.position.z = chordZ;
+  parts.lattice.add(centerWall);
+
+  const centerSkirt = new THREE.Mesh(
+    new THREE.BoxGeometry(chordHalfW * 2 + 0.04, 0.3, wallThick + 0.05),
+    stoneMat,
+  );
+  centerSkirt.position.set(0, plinthH + 0.15, chordZ);
+  parts.foundation.add(centerSkirt);
+
+  // 3D stepped dark-brick fan-shaped surround frame (扇面砖雕套框) hugging BOTH faces
+  const fanFrameShape = new THREE.Shape();
+  const wfOutR0 = wfR0 - 0.08;
+  const wfOutR1 = wfR1 + 0.085;
+  const wfOutA = wfHalfA + 0.065;
+  for (let i = 0; i <= wfSegs; i++) {
+    const a = -wfOutA + (i / wfSegs) * wfOutA * 2;
+    const fx = Math.sin(a) * wfOutR1;
+    const fy = fanPivotY + Math.cos(a) * wfOutR1;
+    if (i === 0) fanFrameShape.moveTo(fx, fy);
+    else fanFrameShape.lineTo(fx, fy);
+  }
+  for (let i = wfSegs; i >= 0; i--) {
+    const a = -wfOutA + (i / wfSegs) * wfOutA * 2;
+    fanFrameShape.lineTo(Math.sin(a) * wfOutR0, fanPivotY + Math.cos(a) * wfOutR0);
+  }
+  fanFrameShape.closePath();
+
+  const fanFrameHole = new THREE.Path();
+  for (let i = 0; i <= wfSegs; i++) {
+    const a = wfHalfA - (i / wfSegs) * wfHalfA * 2;
+    const fx = Math.sin(a) * wfR1;
+    const fy = fanPivotY + Math.cos(a) * wfR1;
+    if (i === 0) fanFrameHole.moveTo(fx, fy);
+    else fanFrameHole.lineTo(fx, fy);
+  }
+  for (let i = wfSegs; i >= 0; i--) {
+    const a = wfHalfA - (i / wfSegs) * wfHalfA * 2;
+    fanFrameHole.lineTo(Math.sin(a) * wfR0, fanPivotY + Math.cos(a) * wfR0);
+  }
+  fanFrameHole.closePath();
+  fanFrameShape.holes.push(fanFrameHole);
+
+  const frameGeo = createSolidExtrudeGeometry(fanFrameShape, wallThick + 0.085, true);
+  const fanFrameMesh = new THREE.Mesh(frameGeo, brickMat);
+  fanFrameMesh.position.z = chordZ;
+  parts.timber.add(fanFrameMesh);
+
+  // Radial 3D fan-rib muntin bars (扇骨窗棂) + fan-shaped openwork lattice fretwork inside the fan window
+  const ribAngles = [-wfHalfA * 0.66, -wfHalfA * 0.33, 0, wfHalfA * 0.33, wfHalfA * 0.66];
+  const ribLen = wfR1 - wfR0;
+  const ribMidR = (wfR0 + wfR1) * 0.5;
+  for (const ra of ribAngles) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.028, ribLen, 0.048), timberMat);
+    rib.position.set(Math.sin(ra) * ribMidR, fanPivotY + Math.cos(ra) * ribMidR, chordZ);
+    rib.rotation.z = -ra;
+    parts.timber.add(rib);
+  }
+  // Concentric curved mid fan mullion arc
+  const midArcPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const a = -wfHalfA + (i / 12) * wfHalfA * 2;
+    midArcPts.push(new THREE.Vector3(Math.sin(a) * ribMidR, fanPivotY + Math.cos(a) * ribMidR, chordZ));
+  }
+  parts.timber.add(
+    new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(midArcPts), 12, 0.018, 6, false), timberMat),
+  );
+
+  // Fan-shaped openwork lattice fretwork pane cleanly trimmed to the fan contour
+  const fretFanShape = new THREE.Shape();
+  for (let i = 0; i <= wfSegs; i++) {
+    const a = -wfHalfA + (i / wfSegs) * wfHalfA * 2;
+    const fx = Math.sin(a) * wfR1;
+    const fy = fanPivotY + Math.cos(a) * wfR1;
+    if (i === 0) fretFanShape.moveTo(fx, fy);
+    else fretFanShape.lineTo(fx, fy);
+  }
+  for (let i = wfSegs; i >= 0; i--) {
+    const a = -wfHalfA + (i / wfSegs) * wfHalfA * 2;
+    fretFanShape.lineTo(Math.sin(a) * wfR0, fanPivotY + Math.cos(a) * wfR0);
+  }
+  fretFanShape.closePath();
+  const fretFanGeo = new THREE.ShapeGeometry(fretFanShape);
+  // Normalize fan window UVs cleanly into [0..1] so the 512x512 lattice fretwork fills the fan aperture crisply
+  const fPos = fretFanGeo.attributes.position;
+  const fUv = fretFanGeo.attributes.uv;
+  const fanMaxX = Math.sin(wfHalfA) * wfR1;
+  const fanMinY = fanPivotY + Math.cos(wfHalfA) * wfR0;
+  const fanMaxY = fanPivotY + wfR1;
+  for (let i = 0; i < fPos.count; i++) {
+    const u = (fPos.getX(i) + fanMaxX) / Math.max(0.001, fanMaxX * 2);
+    const v = (fPos.getY(i) - fanMinY) / Math.max(0.001, fanMaxY - fanMinY);
+    fUv.setXY(i, u, v);
+  }
+  fUv.needsUpdate = true;
+  const fanFretF = new THREE.Mesh(fretFanGeo, valanceMat);
+  fanFretF.position.z = chordZ + 0.014;
+  const fanFretB = new THREE.Mesh(fretFanGeo, valanceMat);
+  fanFretB.position.z = chordZ - 0.014;
+  parts.lattice.add(fanFretF, fanFretB);
+
+  // Curved radial ceiling rafters (扇骨轩椽) fanning smoothly underneath the curved fan roof
+  const radialRafterCount = 11;
+  const rInnerRib = innerR + 0.04;
+  const rOuterRib = outerR + 0.42;
+  const ribSpan = rOuterRib - rInnerRib;
+  const rCenterRib = (rInnerRib + rOuterRib) * 0.5;
+  const rafterGeo = new THREE.CylinderGeometry(0.024, 0.028, ribSpan, 6);
+  rafterGeo.rotateX(Math.PI / 2);
+  for (let i = 0; i < radialRafterCount; i++) {
+    const t = i / (radialRafterCount - 1);
+    const ang = -arcHalf * 0.94 + t * arcHalf * 1.88;
+    const rMesh = new THREE.Mesh(rafterGeo, timberMat);
+    rMesh.position.set(
+      Math.sin(ang) * rCenterRib,
+      plinthH + colH + 0.08,
+      Math.cos(ang) * rCenterRib + zOrigin,
     );
+    rMesh.rotation.y = ang;
+    parts.roof.add(rMesh);
   }
 
   const buildFanRoofGeo = (yOff: number, pad: number): THREE.BufferGeometry => {
@@ -2820,7 +4105,7 @@ function buildFanPavilion(el: GardenElement): THREE.Group {
         const edgeBoost = Math.pow(Math.abs(at * 2 - 1), 2.5);
         const cornerLift = edgeBoost * 0.28 + Math.pow(Math.abs(rt * 2 - 1), 3) * 0.16;
         const x = Math.sin(ang) * r;
-        const z = Math.cos(ang) * r - 1.65;
+        const z = Math.cos(ang) * r + zOrigin;
         positions.push(x, plinthH + colH + baseRise + cornerLift + yOff, z);
         uvs.push(at * 3, rt * 2);
       }
@@ -2856,14 +4141,14 @@ function buildFanPavilion(el: GardenElement): THREE.Group {
     const t = i / 14;
     const ang = -(arcHalf + 0.1) + t * (arcHalf + 0.1) * 2;
     const lift = Math.pow(Math.abs(t * 2 - 1), 2.5) * 0.28;
-    spinePts.push(new THREE.Vector3(Math.sin(ang) * midR, plinthH + colH + 0.99 + lift, Math.cos(ang) * midR - 1.65));
+    spinePts.push(new THREE.Vector3(Math.sin(ang) * midR, plinthH + colH + 0.99 + lift, Math.cos(ang) * midR + zOrigin));
   }
   parts.roof.add(
     new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spinePts), 14, 0.055, 6, false), ridgeMat),
   );
 
   addPlaqueBoard(parts, el.plaqueText || el.label || '与谁同坐', 0, plinthH + colH - 0.18, outerR - 1.55, 1.32, 0.44, 0);
-  addHangingLantern(parts.timber, 0, plinthH + colH - 0.1, (innerR + outerR) / 2 - 1.65, 0.9);
+  addHangingLantern(parts.timber, 0, plinthH + colH - 0.1, (innerR + outerR) / 2 + zOrigin, 0.9);
 
   enableShadows(parts.root);
   return parts.root;
@@ -2875,9 +4160,12 @@ function buildHalfPavilion(el: GardenElement): THREE.Group {
     return buildSuboGeometricBuilding(el, true, 3.0, 1.8, 2.4);
   }
   const parts = createStructuralContainer();
-  const timberMat = createTimberMaterial(el.timberFinish ?? 'chestnut');
+  const timberFinish = el.timberFinish ?? 'chestnut';
+  const timberMat = createTimberMaterial(timberFinish);
   const plasterMat = createPlasterMaterial();
   const stoneMat = createStoneMaterial();
+  const copeMat = createStoneMaterial(0xdfe3e4);
+  const brickMat = createStoneMaterial(0x525a60);
   const tileMat = createRoofTileMaterial();
   const ridgeMat = createRidgeMaterial();
   const snowMat = createSnowMaterial();
@@ -2887,20 +4175,58 @@ function buildHalfPavilion(el: GardenElement): THREE.Group {
   const plinthH = 0.36;
   const colH = 2.4;
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, plinthH, d + 0.3), stoneMat);
-  base.position.y = plinthH / 2;
-  parts.foundation.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.44, plinthH + 0.12, d + 0.34), stoneMat);
+  base.position.y = (plinthH - 0.12) / 2;
+  const baseCap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.54, 0.065, d + 0.42), copeMat);
+  baseCap.position.y = plinthH - 0.02;
+  parts.foundation.add(base, baseCap);
 
-  const rearWall = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, colH + 0.5, 0.26), plasterMat);
-  rearWall.position.set(0, plinthH + (colH + 0.5) / 2, -d / 2);
+  // Rear backing white wall with Qing-stone plinth, end brick pilasters & pitched dark-tile coping
+  const rearW = w + 0.86;
+  const rearH = colH + 0.52;
+  const rearWall = new THREE.Mesh(new THREE.BoxGeometry(rearW, rearH, 0.26), plasterMat);
+  rearWall.position.set(0, plinthH + rearH / 2, -d / 2);
   parts.lattice.add(rearWall);
+
+  const rearPlinth = new THREE.Mesh(new THREE.BoxGeometry(rearW + 0.06, 0.34, 0.34), stoneMat);
+  rearPlinth.position.set(0, plinthH + 0.15, -d / 2);
+  parts.foundation.add(rearPlinth);
+
+  for (const sx of [-1, 1]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.22, rearH, 0.33), plasterMat);
+    pil.position.set(sx * (rearW / 2 - 0.08), plinthH + rearH / 2, -d / 2);
+    const pilCap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.38), brickMat);
+    pilCap.position.set(sx * (rearW / 2 - 0.08), plinthH + rearH - 0.03, -d / 2);
+    parts.lattice.add(pil);
+    parts.timber.add(pilCap);
+  }
+  const rearCoping = new THREE.Mesh(new THREE.BoxGeometry(rearW + 0.2, 0.1, 0.44), ridgeMat);
+  rearCoping.position.set(0, plinthH + rearH + 0.05, -d / 2);
+  parts.roof.add(rearCoping);
 
   for (const cx of [-w / 2 + 0.1, w / 2 - 0.1]) {
     addColumnWithPlinth(parts.foundation, parts.timber, cx, d / 2 - 0.1, plinthH, colH, 0.09, timberMat, stoneMat);
   }
-  addCrescentBeam(parts.timber, 0, plinthH + colH - 0.1, d / 2 - 0.1, w, 0, timberMat, 0.14, 0.1);
-  addQueTiBracket(parts.timber, -w / 2 + 0.1, plinthH + colH - 0.08, d / 2 - 0.1, 0, timberMat);
-  addQueTiBracket(parts.timber, w / 2 - 0.1, plinthH + colH - 0.08, d / 2 - 0.1, Math.PI, timberMat);
+  const beamY = plinthH + colH - 0.1;
+  addCrescentBeam(parts.timber, 0, beamY, d / 2 - 0.1, w, 0, timberMat, 0.14, 0.1);
+  addQueTiBracket(parts.timber, -w / 2 + 0.1, beamY + 0.02, d / 2 - 0.1, 0, timberMat);
+  addQueTiBracket(parts.timber, w / 2 - 0.1, beamY + 0.02, d / 2 - 0.1, Math.PI, timberMat);
+
+  const valanceMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: getLatticeTexture(el.latticePattern ?? 'swastika', true),
+      transparent: true,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      color: TIMBER_HEX[timberFinish],
+      roughness: 0.65,
+    }),
+    0.1,
+  );
+  addFramedGualuo(parts.timber, parts.lattice, 0, beamY - 0.22, d / 2 - 0.1, w - 0.32, 0.3, 0, timberMat, valanceMat);
+  for (const sx of [-1, 1]) {
+    addFramedGualuo(parts.timber, parts.lattice, sx * (w / 2 - 0.1), beamY - 0.22, 0, d - 0.24, 0.28, Math.PI / 2, timberMat, valanceMat);
+  }
 
   addMeirenkaoSegment(parts.timber, -w / 2 + 0.1, -d / 2 + 0.15, -w / 2 + 0.1, d / 2 - 0.15, plinthH, timberMat);
   addMeirenkaoSegment(parts.timber, w / 2 - 0.1, d / 2 - 0.15, w / 2 - 0.1, -d / 2 + 0.15, plinthH, timberMat);
@@ -2924,75 +4250,301 @@ function buildHalfPavilion(el: GardenElement): THREE.Group {
   return parts.root;
 }
 
-/** Stone Boat / Land Boat (旱舫·石舫, e.g. 拙政园香洲, 退思园闹红一舸) */
+/**
+ * Stone Boat / Land Boat (旱舫·石舫, e.g. 拙政园香洲, 退思园闹红一舸):
+ * Multi-tier carved Qing-stone hull with waterline molding, curved stone prow parapet &
+ * carved Qing-stone gunwale balustrades, front Juanpeng open canopy with Gualuo/QueTi,
+ * middle flower hall, and authentic 2-story stern 澄观楼 pavilion with Pingzuo balcony & 4-sided lattice!
+ */
 function buildStoneBoat(el: GardenElement): THREE.Group {
   const parts = createStructuralContainer();
   const timberFinish = el.timberFinish ?? 'nanmu';
   const timberMat = createTimberMaterial(timberFinish);
   const plasterMat = createPlasterMaterial();
   const stoneMat = createStoneMaterial(0xc8cfd2);
+  const copeMat = createStoneMaterial(0xdce0e2);
+  const darkStoneMat = createStoneMaterial(0x98a2a6);
   const tileMat = createRoofTileMaterial();
   const ridgeMat = createRidgeMaterial();
   const snowMat = createSnowMaterial();
   const latticePattern = el.latticePattern ?? 'begonia';
 
-  const hullShape = new THREE.Shape();
-  hullShape.moveTo(-3.4, -1.25);
-  hullShape.lineTo(1.85, -1.25);
-  hullShape.quadraticCurveTo(3.2, -1.0, 3.85, 0);
-  hullShape.quadraticCurveTo(3.2, 1.0, 1.85, 1.25);
-  hullShape.lineTo(-3.4, 1.25);
-  hullShape.closePath();
+  const valanceMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: getLatticeTexture(latticePattern, true),
+      transparent: true,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      color: TIMBER_HEX[timberFinish],
+      roughness: 0.62,
+    }),
+    0.1,
+  );
 
-  const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
-    depth: 0.72,
+  // Helper: tapered classical Suzhou boat hull silhouette in XZ (drawn in Shape XY then rotated +π/2 around X)
+  const makeHullShape = (inset = 0): THREE.Shape => {
+    const sh = new THREE.Shape();
+    const minX = -3.4 + inset;
+    const midX = 1.85 - inset * 0.4;
+    const tipX = 3.85 - inset * 1.1;
+    const halfZ = 1.25 - inset;
+    sh.moveTo(minX, -halfZ);
+    sh.lineTo(midX, -halfZ);
+    sh.quadraticCurveTo(3.2 - inset * 0.7, -halfZ * 0.8, tipX, 0);
+    sh.quadraticCurveTo(3.2 - inset * 0.7, halfZ * 0.8, midX, halfZ);
+    sh.lineTo(minX, halfZ);
+    sh.closePath();
+    return sh;
+  };
+
+  // --- 1. MULTI-TIER CARVED QING-STONE BOAT HULL WITH WATERLINE MOLDING ---
+  const keelGeo = createSolidExtrudeGeometry(makeHullShape(0.05), 0.78, false);
+  keelGeo.rotateX(Math.PI / 2);
+  const keel = new THREE.Mesh(keelGeo, darkStoneMat);
+  keel.position.y = 0.14;
+
+  const waterLineGeo = createSolidExtrudeGeometry(makeHullShape(0.095), 0.1, false);
+  waterLineGeo.rotateX(Math.PI / 2);
+  const waterLine = new THREE.Mesh(waterLineGeo, darkStoneMat);
+  waterLine.position.y = 0.22;
+
+  const mainHullGeo = new THREE.ExtrudeGeometry(makeHullShape(0), {
+    depth: 0.34,
     bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
-    bevelSegments: 2,
+    bevelThickness: 0.025,
+    bevelSize: 0.025,
+    bevelSegments: 1,
   });
-  hullGeo.rotateX(Math.PI / 2);
-  const hull = new THREE.Mesh(hullGeo, stoneMat);
-  hull.position.y = 0.48;
-  parts.foundation.add(hull);
+  mainHullGeo.rotateX(Math.PI / 2);
+  const mainHull = new THREE.Mesh(mainHullGeo, stoneMat);
+  mainHull.position.y = 0.54;
 
-  const deckY = 0.54;
-  const prowGuard = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 1.5), stoneMat);
-  prowGuard.position.set(2.95, deckY + 0.24, 0);
-  parts.foundation.add(prowGuard);
+  // Projecting pale Qing-stone gunwale deck coping rim (船舷压顶石)
+  const gunwaleGeo = new THREE.ExtrudeGeometry(makeHullShape(-0.045), {
+    depth: 0.075,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.015,
+    bevelSegments: 1,
+  });
+  gunwaleGeo.rotateX(Math.PI / 2);
+  const gunwale = new THREE.Mesh(gunwaleGeo, copeMat);
+  gunwale.position.y = 0.58;
+  parts.foundation.add(keel, waterLine, mainHull, gunwale);
 
-  const cabinColsX = [-2.9, -1.35, 0.2, 1.75];
-  for (const cx of cabinColsX) {
-    const h = cx < -1.1 ? 3.05 : 2.3;
-    for (const cz of [-1.05, 1.05]) {
-      addColumnWithPlinth(parts.foundation, parts.timber, cx, cz, deckY, h, 0.08, timberMat, stoneMat);
+  const deckY = 0.58;
+
+  // --- 2. CURVED STONE PROW PARAPET & CARVED QING-STONE GUNWALE BALUSTRADES (船艏雕石 + 石望柱栏板) ---
+  const bowPts: [number, number][] = [
+    [1.75, 1.13],
+    [2.48, 0.98],
+    [3.15, 0.58],
+    [3.64, 0],
+    [3.15, -0.58],
+    [2.48, -0.98],
+    [1.75, -1.13],
+  ];
+
+  for (let i = 0; i < bowPts.length; i++) {
+    const [bx, bz] = bowPts[i];
+    const isProwTip = i === 3;
+    addLotusStonePost(
+      parts.foundation,
+      bx,
+      deckY,
+      bz,
+      isProwTip ? 0.56 : 0.48,
+      isProwTip ? 0.145 : 0.115,
+      stoneMat,
+      copeMat,
+    );
+
+    if (i < bowPts.length - 1) {
+      const [nx, nz] = bowPts[i + 1];
+      const segLen = Math.hypot(nx - bx, nz - bz);
+      const ang = Math.atan2(nx - bx, nz - bz);
+      const segGroup = new THREE.Group();
+      segGroup.position.set((bx + nx) / 2, deckY, (bz + nz) / 2);
+      segGroup.rotation.y = ang;
+
+      // Stone bottom plinth curb (地栿), carved stone balustrade panel (栏板) with relief frame, & top stone handrail (寻杖)
+      const difu = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.095, segLen), copeMat);
+      difu.position.y = 0.048;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.34, segLen - 0.06), stoneMat);
+      panel.position.y = 0.25;
+      const relief = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.16, Math.max(0.14, segLen - 0.24)), copeMat);
+      relief.position.y = 0.25;
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.072, segLen + 0.02), copeMat);
+      topRail.position.y = 0.45;
+      segGroup.add(difu, panel, relief, topRail);
+      parts.foundation.add(segGroup);
     }
   }
+
+  // --- 3. 1ST-STORY COLUMNS, FRONT OPEN CANOPY (卷棚敞亭) & MIDDLE FLOWER HALL (中花厅) ---
+  const h1 = 2.28;
+  const beam1Y = deckY + h1 - 0.09;
+  const cabinColsX = [-2.9, -1.35, 0.2, 1.75];
+  for (const cx of cabinColsX) {
+    for (const cz of [-1.05, 1.05]) {
+      addColumnWithPlinth(parts.foundation, parts.timber, cx, cz, deckY, h1, 0.08, timberMat, stoneMat);
+    }
+    addCrescentBeam(parts.timber, cx, beam1Y - 0.08, 0, 2.08, Math.PI / 2, timberMat, 0.11, 0.09);
+  }
+  // Longitudinal 1st-story eave beams
+  for (const cz of [-1.05, 1.05]) {
+    const longBeam = new THREE.Mesh(new THREE.BoxGeometry(4.82, 0.14, 0.12), timberMat);
+    longBeam.position.set(-0.575, beam1Y, cz);
+    parts.timber.add(longBeam);
+  }
+
+  // Framed 3D Gualuo + QueTi spandrels under the front Juanpeng open canopy (port, starboard, and prow-facing front!)
+  for (const cz of [-1.05, 1.05]) {
+    addQueTiBracket(parts.timber, 0.2, beam1Y - 0.04, cz, 0, timberMat, 0.72);
+    addQueTiBracket(parts.timber, 1.75, beam1Y - 0.04, cz, Math.PI, timberMat, 0.72);
+    addFramedGualuo(parts.timber, parts.lattice, 0.975, beam1Y - 0.22, cz, 1.4, 0.3, 0, timberMat, valanceMat);
+  }
+  addQueTiBracket(parts.timber, 1.75, beam1Y - 0.04, -1.05, -Math.PI / 2, timberMat, 0.72);
+  addQueTiBracket(parts.timber, 1.75, beam1Y - 0.04, 1.05, Math.PI / 2, timberMat, 0.72);
+  addFramedGualuo(parts.timber, parts.lattice, 1.75, beam1Y - 0.22, 0, 1.94, 0.32, Math.PI / 2, timberMat, valanceMat);
 
   addMeirenkaoSegment(parts.timber, 0.2, 1.05, 1.75, 1.05, deckY, timberMat);
   addMeirenkaoSegment(parts.timber, 1.75, -1.05, 0.2, -1.05, deckY, timberMat);
 
-  addLatticePanel(parts.lattice, 1.45, 2.05, -0.58, deckY + 1.05, 1.02, 0, latticePattern, timberMat, timberFinish, { seeThrough: true });
-  addLatticePanel(parts.lattice, 1.45, 2.05, -0.58, deckY + 1.05, -1.02, Math.PI, latticePattern, timberMat, timberFinish, { seeThrough: true });
-  addLatticePanel(parts.lattice, 1.45, 2.75, -2.12, deckY + 1.4, 1.02, 0, latticePattern, timberMat, timberFinish, { seeThrough: true });
-  addLatticePanel(parts.lattice, 1.45, 2.75, -2.12, deckY + 1.4, -1.02, Math.PI, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  // Middle flower hall & 1st-floor stern see-through lattice doors
+  addLatticePanel(parts.lattice, 1.45, h1 - 0.2, -0.58, deckY + h1 / 2 - 0.02, 1.02, 0, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, 1.45, h1 - 0.2, -0.58, deckY + h1 / 2 - 0.02, -1.02, Math.PI, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, 1.45, h1 - 0.2, -2.12, deckY + h1 / 2 - 0.02, 1.02, 0, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, 1.45, h1 - 0.2, -2.12, deckY + h1 / 2 - 0.02, -1.02, Math.PI, latticePattern, timberMat, timberFinish, { seeThrough: true });
 
-  const sternWall = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.85, 2.05), plasterMat);
-  sternWall.position.set(-2.95, deckY + 1.45, 0);
-  parts.lattice.add(sternWall);
+  // Carved stern 1st-floor rear wall with real recessed lattice viewing window (船尾花窗)
+  addPlasterWallWithCarvedWindow(
+    parts,
+    2.06,
+    h1 - 0.14,
+    0.16,
+    -2.92,
+    deckY + h1 / 2 - 0.02,
+    0,
+    -Math.PI / 2,
+    1.16,
+    1.12,
+    latticePattern,
+    plasterMat,
+    timberMat,
+    stoneMat,
+    timberFinish,
+    true,
+  );
 
+  // Front & middle curved Juanpeng canopy roof (卷棚前轩顶)
   const frontRoofWrap = new THREE.Group();
-  frontRoofWrap.position.set(0.32, 0, 0);
-  buildCurvedRectRoof(frontRoofWrap, 3.9, 2.85, 0.88, deckY + 2.25, 'juanpeng', plasterMat, timberMat, tileMat, ridgeMat, snowMat);
+  frontRoofWrap.position.set(0.36, 0, 0);
+  buildCurvedRectRoof(frontRoofWrap, 3.85, 2.86, 0.86, deckY + h1 - 0.04, 'juanpeng', plasterMat, timberMat, tileMat, ridgeMat, snowMat);
   parts.roof.add(frontRoofWrap);
 
+  // --- 4. AUTHENTIC 2-STORY STERN 澄观楼 PAVILION (平座挑台 + 栏杆 + 四面格扇 + 歇山顶) ---
+  const sternCX = -2.12;
+  const sternLowerEave = new THREE.Group();
+  sternLowerEave.position.set(sternCX, 0, 0);
+  buildCurvedRectRoof(sternLowerEave, 2.52, 3.04, 0.54, deckY + h1 - 0.06, 'xieshan', plasterMat, timberMat, tileMat, ridgeMat, snowMat);
+  parts.roof.add(sternLowerEave);
+
+  const f2Y = deckY + h1 + 0.24;
+  const f2W = 1.56;
+  const f2D = 1.94;
+  const f2H = 1.88;
+  const f2BeamY = f2Y + f2H - 0.08;
+
+  // Projecting stern 2nd-floor Pingzuo balcony deck + cantilevered Niutui corbel brackets
+  const balW = f2W + 0.62;
+  const balD = f2D + 0.62;
+  const sternDeck = new THREE.Mesh(new THREE.BoxGeometry(balW, 0.13, balD), timberMat);
+  sternDeck.position.set(sternCX, f2Y, 0);
+  const sternDeckRim = new THREE.Mesh(new THREE.BoxGeometry(balW + 0.07, 0.07, balD + 0.07), timberMat);
+  sternDeckRim.position.set(sternCX, f2Y + 0.055, 0);
+  parts.timber.add(sternDeck, sternDeckRim);
+
+  for (const dx of [-f2W * 0.44, f2W * 0.44]) {
+    for (const sz of [-1, 1]) {
+      addCantileverCorbel(parts.timber, sternCX + dx, f2Y - 0.05, sz * (f2D / 2), sz > 0 ? 0 : Math.PI, timberMat, 0.78);
+    }
+  }
+  for (const dz of [-f2D * 0.36, f2D * 0.36]) {
+    for (const sx of [-1, 1]) {
+      addCantileverCorbel(parts.timber, sternCX + sx * (f2W / 2), f2Y - 0.05, dz, sx > 0 ? Math.PI / 2 : -Math.PI / 2, timberMat, 0.78);
+    }
+  }
+
+  // Complete 2nd-floor carved wooden balustrade wrapping 澄观楼 balcony
+  const bxMin = sternCX - balW / 2 + 0.05;
+  const bxMax = sternCX + balW / 2 - 0.05;
+  const bzHalf = balD / 2 - 0.05;
+  const bBaseY = f2Y + 0.065;
+  const bRailH = 0.58;
+  addCarvedBalustradeRun(parts.timber, parts.lattice, bxMin, bzHalf, bxMax, bzHalf, bBaseY, bRailH, timberMat, valanceMat, true, true);
+  addCarvedBalustradeRun(parts.timber, parts.lattice, bxMax, -bzHalf, bxMin, -bzHalf, bBaseY, bRailH, timberMat, valanceMat, true, true);
+  addCarvedBalustradeRun(parts.timber, parts.lattice, bxMin, -bzHalf, bxMin, bzHalf, bBaseY, bRailH, timberMat, valanceMat, false, false);
+  addCarvedBalustradeRun(parts.timber, parts.lattice, bxMax, bzHalf, bxMax, -bzHalf, bBaseY, bRailH, timberMat, valanceMat, false, false);
+
+  // 2nd-floor stern columns, eave beams, QueTi, framed Gualuo & 4-sided see-through lattice windows
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addColumnWithPlinth(
+        parts.foundation,
+        parts.timber,
+        sternCX + sx * (f2W / 2),
+        sz * (f2D / 2),
+        f2Y + 0.06,
+        f2H - 0.06,
+        0.074,
+        timberMat,
+        stoneMat,
+      );
+      addDougongBracket(
+        parts.timber,
+        sternCX + sx * (f2W / 2),
+        f2BeamY + 0.01,
+        sz * (f2D / 2),
+        sz > 0 ? 0 : Math.PI,
+        timberMat,
+        0.72,
+      );
+    }
+  }
+  const stBeamF = new THREE.Mesh(new THREE.BoxGeometry(f2W + 0.16, 0.13, 0.12), timberMat);
+  stBeamF.position.set(sternCX, f2BeamY, f2D / 2);
+  const stBeamB = stBeamF.clone();
+  stBeamB.position.z = -f2D / 2;
+  const stBeamL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.13, f2D + 0.16), timberMat);
+  stBeamL.position.set(sternCX - f2W / 2, f2BeamY, 0);
+  const stBeamR = stBeamL.clone();
+  stBeamR.position.x = sternCX + f2W / 2;
+  parts.timber.add(stBeamF, stBeamB, stBeamL, stBeamR);
+
+  for (const sz of [-1, 1]) {
+    addFramedGualuo(parts.timber, parts.lattice, sternCX, f2BeamY - 0.19, sz * (f2D / 2), f2W - 0.16, 0.24, 0, timberMat, valanceMat);
+  }
+  for (const sx of [-1, 1]) {
+    addFramedGualuo(parts.timber, parts.lattice, sternCX + sx * (f2W / 2), f2BeamY - 0.19, 0, f2D - 0.16, 0.24, Math.PI / 2, timberMat, valanceMat);
+  }
+
+  // 4-sided see-through lattice windows enclosing 澄观楼 upper story
+  addLatticePanel(parts.lattice, f2W - 0.14, f2H - 0.2, sternCX, f2Y + f2H / 2 + 0.02, f2D / 2 - 0.03, 0, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, f2W - 0.14, f2H - 0.2, sternCX, f2Y + f2H / 2 + 0.02, -f2D / 2 + 0.03, Math.PI, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, f2D - 0.14, f2H - 0.2, sternCX + f2W / 2 - 0.03, f2Y + f2H / 2 + 0.02, 0, Math.PI / 2, latticePattern, timberMat, timberFinish, { seeThrough: true });
+  addLatticePanel(parts.lattice, f2D - 0.14, f2H - 0.2, sternCX - f2W / 2 + 0.03, f2Y + f2H / 2 + 0.02, 0, -Math.PI / 2, latticePattern, timberMat, timberFinish, { seeThrough: true });
+
+  // Upper soaring Xieshan roof crowning 澄观楼 (with carved 山花博风 + 悬鱼)
   const sternRoofWrap = new THREE.Group();
-  sternRoofWrap.position.set(-2.12, 0, 0);
-  buildCurvedRectRoof(sternRoofWrap, 2.45, 2.95, 1.12, deckY + 3.0, 'xieshan', plasterMat, timberMat, tileMat, ridgeMat, snowMat);
+  sternRoofWrap.position.set(sternCX, 0, 0);
+  buildCurvedRectRoof(sternRoofWrap, 2.58, 2.98, 1.14, f2Y + f2H - 0.04, 'xieshan', plasterMat, timberMat, tileMat, ridgeMat, snowMat);
   parts.roof.add(sternRoofWrap);
 
-  addPlaqueBoard(parts, el.plaqueText || el.label || '香洲', 1.85, deckY + 2.05, 0, 1.25, 0.42, Math.PI / 2);
-  addHangingLantern(parts.timber, 2.2, deckY + 2.15, 0, 0.9);
+  addPlaqueBoard(parts, el.plaqueText || el.label || '香洲', 1.84, deckY + h1 - 0.22, 0, 1.25, 0.42, Math.PI / 2);
+  addHangingLantern(parts.timber, 2.15, deckY + h1 - 0.14, 0, 0.86);
+  addHangingLantern(parts.timber, sternCX + f2W / 2 + 0.22, f2BeamY - 0.04, f2D / 2 + 0.2, 0.72);
+  addHangingLantern(parts.timber, sternCX + f2W / 2 + 0.22, f2BeamY - 0.04, -(f2D / 2 + 0.2), 0.72);
 
   enableShadows(parts.root);
   return parts.root;
@@ -3058,8 +4610,7 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
       sh.lineTo(x, archY(x) + yOffTop);
     }
     sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: depthZ, bevelEnabled: false });
-    geo.translate(0, 0, -depthZ / 2);
+    const geo = createSolidExtrudeGeometry(sh, depthZ, true);
     geo.computeVertexNormals();
     return geo;
   };
@@ -3232,9 +4783,12 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
     for (const side of [-1, 1]) {
       const zSide = side * halfW;
 
-      // Delicate arched carved wooden 挂落 filigree under eave beam
-      const guaGeo = buildArchedFretStripGeo(x0, x1, colH - 0.44, colH - 0.12, zSide, Math.max(1.5, bayLen * 0.9), 6);
-      parts.lattice.add(new THREE.Mesh(guaGeo, hangingLatticeMat));
+      // Delicate arched carved wooden 挂落 filigree under eave beam (clear center-bay front directly behind plaque!)
+      const skipForPlaque = Boolean(el.plaqueText && i === 1 && side === 1);
+      if (!skipForPlaque) {
+        const guaGeo = buildArchedFretStripGeo(x0, x1, colH - 0.44, colH - 0.12, zSide, Math.max(1.5, bayLen * 0.9), 6);
+        parts.lattice.add(new THREE.Mesh(guaGeo, hangingLatticeMat));
+      }
 
       // Corner bracket spandrels (雀替) tucked under arched eave beam
       addQueTiBracket(parts.timber, colXs[i], archY(colXs[i]) + colH - 0.11, zSide, 0, structTimberMat, 0.62);
@@ -3373,18 +4927,18 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
     );
   }
 
-  // --- 6. REFINED SMALLER PLAQUE MOUNTED TASTEFULLY UNDER CENTRAL INNER EAVE BEAM (0.68× scale, NO billboard!) ---
+  // --- 6. REFINED SMALLER PLAQUE MOUNTED CLEANLY ON FRONT CENTRAL EAVE BEAM (ZERO 挂落 COLLISION!) ---
   if (el.plaqueText) {
     addPlaqueBoard(
       parts,
       el.plaqueText,
       0,
-      archY(0) + colH - 0.34,
-      halfW - 0.14,
+      archY(0) + colH - 0.25,
+      halfW + 0.11,
       1.25,
       0.4,
       0,
-      { scaleFactor: 0.68, tiltX: 0.22 },
+      { scaleFactor: 0.68, tiltX: 0.18 },
     );
   }
 
@@ -3412,7 +4966,8 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
   const span = variant === 'water' ? 6.2 : 4.8;
   const width = 1.95;
   const colH = 2.3;
-  const plinthH = variant === 'water' ? 0.65 : 0.24;
+  const plinthH = variant === 'water' ? 0.65 : 0.26;
+  const copeMat = isSubo ? stoneMat : createStoneMaterial(0xdce0e2);
 
   const valMat = isSubo
     ? null
@@ -3428,7 +4983,27 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
         0.1,
       );
 
-  const buildStraightRun = (len: number, offsetX: number, offsetZ: number, rotY: number) => {
+  const railFretMat = isSubo
+    ? null
+    : markWettable(
+        new THREE.MeshStandardMaterial({
+          map: getLatticeTexture('swastika', true),
+          transparent: true,
+          alphaTest: 0.32,
+          side: THREE.DoubleSide,
+          color: TIMBER_HEX[timberFinish],
+          roughness: 0.62,
+        }),
+        0.1,
+      );
+
+  const buildStraightRun = (
+    len: number,
+    offsetX: number,
+    offsetZ: number,
+    rotY: number,
+    runOpts?: { benchSide?: 'pos' | 'neg' | 'both'; cornerOuterTrim?: boolean },
+  ) => {
     const sub = createStructuralContainer();
     sub.root.position.set(offsetX, 0, offsetZ);
     sub.root.rotation.y = rotY;
@@ -3445,9 +5020,26 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
         }
       }
     } else {
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(len, plinthH, width + 0.24), stoneMat);
-      floor.position.y = plinthH / 2;
+      // Grounded Qing-stone terrace floor (extends -0.14 below grade to prevent floating light leaks)
+      const floorH = plinthH + 0.14;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(len + 0.04, floorH, width + 0.28), stoneMat);
+      floor.position.y = plinthH - floorH / 2;
       sub.foundation.add(floor);
+
+      if (!isSubo) {
+        // Carved pale Qing-stone terrace coping rim (台明压顶石) + side curb strips
+        const coping = new THREE.Mesh(
+          new THREE.BoxGeometry(len + 0.12, 0.06, width + 0.38),
+          copeMat,
+        );
+        coping.position.y = plinthH - 0.025;
+        sub.foundation.add(coping);
+        for (const sz of [-1, 1]) {
+          const curb = new THREE.Mesh(new THREE.BoxGeometry(len + 0.06, 0.065, 0.085), copeMat);
+          curb.position.set(0, plinthH + 0.032, sz * (width / 2 + 0.12));
+          sub.foundation.add(curb);
+        }
+      }
     }
 
     const colXs = [-len / 2 + 0.15, 0, len / 2 - 0.15];
@@ -3461,30 +5053,84 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
           addColumnWithPlinth(sub.foundation, sub.timber, cx, cz, plinthH, colH, 0.075, timberMat, stoneMat);
         }
       }
-      addCrescentBeam(sub.timber, cx, plinthH + colH - 0.1, 0, width, Math.PI / 2, timberMat, 0.11, isSubo ? 0.01 : 0.08);
+      addCrescentBeam(sub.timber, cx, plinthH + colH - 0.1, 0, width, Math.PI / 2, timberMat, 0.11, isSubo ? 0.01 : 0.085);
     }
 
     for (const cz of [-width / 2, width / 2]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(len, 0.13, 0.12), timberMat);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, 0.13, 0.12), timberMat);
       beam.position.set(0, plinthH + colH - 0.07, cz);
       sub.timber.add(beam);
     }
 
     if (!isSubo) {
-      if (variant === 'water') {
-        addMeirenkaoSegment(sub.timber, -len / 2 + 0.2, width / 2, len / 2 - 0.2, width / 2, plinthH, timberMat);
-        addMeirenkaoSegment(sub.timber, len / 2 - 0.2, -width / 2, -len / 2 + 0.2, -width / 2, plinthH, timberMat);
-        addHangingLantern(sub.timber, 0, plinthH + colH - 0.12, 0, 0.88);
-      } else {
-        addMeirenkaoSegment(sub.timber, -len / 2 + 0.2, width / 2, len / 2 - 0.2, width / 2, plinthH, timberMat);
+      const beamY = plinthH + colH - 0.09;
+      // QueTi corner spandrels (雀替) + 3D timber-framed hanging-lattice Gualuo (挂落) under every bay
+      for (let i = 0; i < colXs.length - 1; i++) {
+        const x0 = colXs[i] + 0.07;
+        const x1 = colXs[i + 1] - 0.07;
+        const bayMid = (x0 + x1) * 0.5;
+        const bayLen = x1 - x0;
+        for (const cz of [-width / 2, width / 2]) {
+          addQueTiBracket(sub.timber, colXs[i], beamY, cz, 0, timberMat, 0.68);
+          addQueTiBracket(sub.timber, colXs[i + 1], beamY, cz, Math.PI, timberMat, 0.68);
+          if (valMat) {
+            addFramedGualuo(
+              sub.timber,
+              sub.lattice,
+              bayMid,
+              beamY - 0.21,
+              cz,
+              bayLen,
+              0.32,
+              0,
+              timberMat,
+              valMat,
+            );
+          }
+        }
       }
 
-      if (valMat) {
-        for (const cz of [-width / 2, width / 2]) {
-          const val = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.2, 0.3), valMat);
-          val.position.set(0, plinthH + colH - 0.28, cz);
-          sub.lattice.add(val);
+      // Rich S-curved Meirenkao balustrades with vertical baluster stiles + carved fretwork backing
+      const addEnrichedMeirenkao = (xA: number, zA: number, xB: number, zB: number, zSign: number) => {
+        addMeirenkaoSegment(sub.timber, xA, zA, xB, zB, plinthH, timberMat);
+        const segLen = Math.hypot(xB - xA, zB - zA);
+        if (railFretMat && segLen > 0.5) {
+          const midX = (xA + xB) * 0.5;
+          const midZ = (zA + zB) * 0.5;
+          const fret = new THREE.Mesh(new THREE.PlaneGeometry(segLen - 0.14, 0.34), railFretMat);
+          fret.position.set(midX, plinthH + 0.22, midZ + zSign * 0.04);
+          sub.lattice.add(fret);
+          const stileCount = Math.max(2, Math.round(segLen / 0.45));
+          for (let s = 1; s < stileCount; s++) {
+            const sx = Math.min(xA, xB) + (s / stileCount) * segLen;
+            const stile = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.38, 0.034), timberMat);
+            stile.position.set(sx, plinthH + 0.22, midZ + zSign * 0.04);
+            sub.timber.add(stile);
+          }
         }
+      };
+
+      const benchSide = runOpts?.benchSide ?? (variant === 'water' ? 'both' : 'pos');
+      if (benchSide === 'both' || benchSide === 'pos') {
+        addEnrichedMeirenkao(-len / 2 + 0.2, width / 2, len / 2 - 0.2, width / 2, 1);
+      }
+      if (benchSide === 'both' || benchSide === 'neg') {
+        addEnrichedMeirenkao(len / 2 - 0.2, -width / 2, -len / 2 + 0.2, -width / 2, -1);
+      }
+
+      // Hanging palace lanterns centered cleanly inside corridor bays (avoiding center crescent beam)
+      if (!runOpts?.cornerOuterTrim) {
+        addHangingLantern(sub.timber, -len * 0.24, beamY - 0.04, 0, 0.78);
+        addHangingLantern(sub.timber, len * 0.24, beamY - 0.04, 0, 0.78);
+      } else {
+        addHangingLantern(sub.timber, len * 0.22, beamY - 0.04, 0, 0.76);
+      }
+
+      // Crisp end gable verge tie-fascia (博风封檐梁) at corridor portal ends
+      for (const sx of [-1, 1]) {
+        const endFascia = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, width + 0.36), timberMat);
+        endFascia.position.set(sx * (len / 2 - 0.04), plinthH + colH - 0.05, 0);
+        sub.timber.add(endFascia);
       }
     }
 
@@ -3538,8 +5184,12 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
   };
 
   if (variant === 'corner') {
-    buildStraightRun(3.6, 1.05, 0, 0);
-    buildStraightRun(3.6, 0, 1.05, Math.PI / 2);
+    // Keep outer L edges lined with Meirenkao so the interior corner walkway stays 100% open!
+    buildStraightRun(3.6, 1.05, 0, 0, { benchSide: 'neg', cornerOuterTrim: true });
+    buildStraightRun(3.6, 0, 1.05, Math.PI / 2, { benchSide: 'neg', cornerOuterTrim: true });
+    if (!isSubo) {
+      addHangingLantern(parts.timber, 0, plinthH + colH - 0.14, 0, 0.82);
+    }
   } else {
     buildStraightRun(span, 0, 0, 0);
     if (variant === 'water' && el.plaqueText && !isSubo) {
@@ -3674,77 +5324,357 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       [3.1, 0.5],
     ];
     const deckY = 0.28;
+    const copeMat = createStoneMaterial(0xdbe0e2);
+    const darkStoneMat = createStoneMaterial(0xa4adaf);
+
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i];
       const [x2, z2] = pts[i + 1];
-      const len = Math.hypot(x2 - x1, z2 - z1) + 0.42;
+      const rawLen = Math.hypot(x2 - x1, z2 - z1);
+      const len = rawLen + 0.42;
       const ang = Math.atan2(x2 - x1, z2 - z1);
 
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.14, len), stoneMat);
-      slab.position.set((x1 + x2) / 2, deckY, (z1 + z2) / 2);
-      slab.rotation.y = ang;
-      parts.foundation.add(slab);
+      const segGroup = new THREE.Group();
+      segGroup.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+      segGroup.rotation.y = ang;
 
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.16), stoneMat);
-      post.position.set(x1, deckY + 0.18, z1 + 0.45);
-      parts.timber.add(post);
-      const post2 = post.clone();
-      post2.position.set(x1, deckY + 0.18, z1 - 0.45);
-      parts.timber.add(post2);
+      // Main Qing-stone bridge deck slab + lower stone bearer stringer
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.14, len), stoneMat);
+      slab.position.y = deckY;
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.12, len - 0.16), darkStoneMat);
+      stringer.position.y = deckY - 0.11;
+      segGroup.add(slab, stringer);
 
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, 0.28), stoneMat);
-      pier.position.set(x1, deckY - 0.5, z1);
-      parts.foundation.add(pier);
+      // Stepped pale Qing-stone coping curbs (压边石) running along both bridge edges
+      for (const sx of [-0.52, 0.52]) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, len + 0.04), copeMat);
+        curb.position.set(sx, deckY + 0.085, 0);
+        const outerLip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, len + 0.04), copeMat);
+        outerLip.position.set(sx + Math.sign(sx) * 0.055, deckY + 0.055, 0);
+        segGroup.add(curb, outerLip);
+      }
+
+      // Subtle transverse Qing-stone slab seam reliefs (石板接缝)
+      const seamCount = 4;
+      for (let s = 1; s < seamCount; s++) {
+        const sz = -len / 2 + (s / seamCount) * len;
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.018, 0.026), darkStoneMat);
+        seam.position.set(0, deckY + 0.072, sz);
+        segGroup.add(seam);
+      }
+      parts.foundation.add(segGroup);
     }
-    const lastPier = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, 0.28), stoneMat);
-    lastPier.position.set(pts[3][0], deckY - 0.5, pts[3][1]);
-    parts.foundation.add(lastPier);
-  } else if (variant === 'arch') {
-    const span = 5.6;
-    const archH = 1.45;
-    const width = 1.55;
 
-    const bridgeShape = new THREE.Shape();
+    // Paired stone piers + transverse stone lintel caps + carved lotus-capped corner posts at all 4 bends
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz] = pts[i];
+      // Compute tangent direction at vertex for crisp perpendicular pier/post placement
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const tx = next[0] - prev[0];
+      const tz = next[1] - prev[1];
+      const tLen = Math.max(0.001, Math.hypot(tx, tz));
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+      const vertAng = Math.atan2(tx, tz);
+
+      // Paired water piers + transverse lintel cap
+      for (const side of [-1, 1]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.96, 0.24), darkStoneMat);
+        pier.position.set(px + nx * side * 0.36, deckY - 0.54, pz + nz * side * 0.36);
+        pier.rotation.y = vertAng;
+        parts.foundation.add(pier);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.12, 0.28), stoneMat);
+      lintel.position.set(px, deckY - 0.12, pz);
+      lintel.rotation.y = vertAng;
+      parts.foundation.add(lintel);
+
+      // Carved lotus-capped Qing-stone corner posts (莲花望柱) flanking both deck edges
+      for (const side of [-1, 1]) {
+        addLotusStonePost(
+          parts.timber,
+          px + nx * side * 0.5,
+          deckY + 0.07,
+          pz + nz * side * 0.5,
+          0.38,
+          0.13,
+          stoneMat,
+          copeMat,
+          vertAng,
+        );
+      }
+    }
+  } else if (variant === 'arch') {
+    // Authentic 香山帮单孔石拱桥 (True Semicircular/Segmental Qing-Stone Masonry Arch Bridge)
+    const span = 5.8;
     const half = span / 2;
-    bridgeShape.moveTo(-half, -0.45);
-    bridgeShape.lineTo(-half, 0.22);
-    bridgeShape.quadraticCurveTo(0, archH + 0.42, half, 0.22);
-    bridgeShape.lineTo(half, -0.45);
-    bridgeShape.lineTo(half * 0.66, -0.45);
-    bridgeShape.absarc(0, -0.35, half * 0.66, 0, Math.PI, false);
+    const width = 1.62;
+    const halfW = width / 2;
+    const copeMat = createStoneMaterial(0xdadfe0);
+    const darkStoneMat = createStoneMaterial(0xa5aeb1);
+
+    // Mathematically guaranteed non-intersecting smooth circular arch intrados:
+    // Center (0, -0.78), Radius R = 1.98 -> Crown at (0, +1.20), Springings at (±1.828, -0.02)
+    const archCenterY = -0.78;
+    const archR = 1.98;
+    const springY = -0.02;
+    const thetaRight = Math.asin((springY - archCenterY) / archR);
+    const thetaLeft = Math.PI - thetaRight;
+    const xSpring = archR * Math.cos(thetaRight);
+    const abutBotY = -0.72;
+
+    // Smooth parabolic upper bridge deck: y = 0.24 at x = ±2.9 -> y = 1.62 at x = 0
+    // Crown thickness = 1.62 - 1.20 = 0.42m everywhere across the arch (ZERO self-intersection!)
+    const deckY = (x: number): number => {
+      const nx = x / half;
+      return 1.62 - 1.38 * nx * nx;
+    };
+
+    // Helper: curved stone ribbon extruded along Z following deckY(x)
+    const buildBridgeArcStrip = (
+      x0: number,
+      x1: number,
+      yOffBot: number,
+      yOffTop: number,
+      depthZ: number,
+      segs = 24,
+    ): THREE.BufferGeometry => {
+      const sh = new THREE.Shape();
+      for (let i = 0; i <= segs; i++) {
+        const x = x0 + (i / segs) * (x1 - x0);
+        const y = deckY(x) + yOffBot;
+        if (i === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const x = x0 + (i / segs) * (x1 - x0);
+        sh.lineTo(x, deckY(x) + yOffTop);
+      }
+      sh.closePath();
+      const geo = createSolidExtrudeGeometry(sh, depthZ, true);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // 1. Main Qing-stone spandrel arch masonry body (explicitly sampled top parabola + 28-pt circular intrados)
+    const bridgeShape = new THREE.Shape();
+    bridgeShape.moveTo(-half, abutBotY);
+    bridgeShape.lineTo(-half, deckY(-half));
+    const topSteps = 28;
+    for (let i = 1; i <= topSteps; i++) {
+      const x = -half + (i / topSteps) * span;
+      bridgeShape.lineTo(x, deckY(x));
+    }
+    bridgeShape.lineTo(half, abutBotY);
+    bridgeShape.lineTo(xSpring, abutBotY);
+    bridgeShape.lineTo(xSpring, springY);
+    const archSteps = 28;
+    for (let i = 1; i <= archSteps; i++) {
+      const theta = thetaRight + (i / archSteps) * (thetaLeft - thetaRight);
+      bridgeShape.lineTo(archR * Math.cos(theta), archCenterY + archR * Math.sin(theta));
+    }
+    bridgeShape.lineTo(-xSpring, abutBotY);
     bridgeShape.closePath();
 
     const archGeo = new THREE.ExtrudeGeometry(bridgeShape, {
       depth: width,
       bevelEnabled: true,
-      bevelSize: 0.03,
-      bevelThickness: 0.03,
-      bevelSegments: 2,
+      bevelSize: 0.02,
+      bevelThickness: 0.02,
+      bevelSegments: 1,
     });
-    archGeo.translate(0, 0, -width / 2);
-    const archBody = new THREE.Mesh(archGeo, stoneMat);
-    parts.foundation.add(archBody);
+    archGeo.translate(0, 0, -halfW);
+    archGeo.computeVertexNormals();
+    parts.foundation.add(new THREE.Mesh(archGeo, stoneMat));
+
+    // 2. 15 Radial Wedge-Cut Qing-Stone Arch Ring Voussoirs (拱券石) + Proud Central Keystone (龙门石)
+    const voussoirCount = 15;
+    const dTheta = (thetaLeft - thetaRight) / voussoirCount;
+    for (let i = 0; i < voussoirCount; i++) {
+      const isKeystone = i === Math.floor(voussoirCount / 2);
+      const gap = 0.007;
+      const a0 = thetaRight + i * dTheta + (i === 0 ? 0 : gap);
+      const a1 = thetaRight + (i + 1) * dTheta - (i === voussoirCount - 1 ? 0 : gap);
+      const rIn = archR - 0.015;
+      const rOut = archR + (isKeystone ? 0.285 : 0.22);
+
+      const vShape = new THREE.Shape();
+      const subArc = 2;
+      for (let s = 0; s <= subArc; s++) {
+        const a = a0 + (s / subArc) * (a1 - a0);
+        const vx = rIn * Math.cos(a);
+        const vy = archCenterY + rIn * Math.sin(a);
+        if (s === 0) vShape.moveTo(vx, vy);
+        else vShape.lineTo(vx, vy);
+      }
+      for (let s = subArc; s >= 0; s--) {
+        const a = a0 + (s / subArc) * (a1 - a0);
+        vShape.lineTo(rOut * Math.cos(a), archCenterY + rOut * Math.sin(a));
+      }
+      vShape.closePath();
+
+      const vzDepth = width + (isKeystone ? 0.145 : 0.088);
+      const vGeo = new THREE.ExtrudeGeometry(vShape, {
+        depth: vzDepth,
+        bevelEnabled: true,
+        bevelSize: 0.008,
+        bevelThickness: 0.008,
+        bevelSegments: 1,
+      });
+      vGeo.translate(0, 0, -vzDepth / 2);
+      parts.foundation.add(new THREE.Mesh(vGeo, isKeystone ? copeMat : i % 2 === 0 ? copeMat : stoneMat));
+    }
+
+    // 3. Curved Stone Spandrel String-Course Coping (桥面压顶石线脚) on BOTH vertical faces
+    const stringCourseGeo = buildBridgeArcStrip(-half - 0.03, half + 0.03, -0.11, 0.03, 0.085, 28);
+    const underBeadGeo = buildBridgeArcStrip(-half - 0.02, half + 0.02, -0.145, -0.105, 0.055, 28);
+    for (const side of [-1, 1]) {
+      const sc = new THREE.Mesh(stringCourseGeo, copeMat);
+      sc.position.z = side * (halfW + 0.025);
+      const ub = new THREE.Mesh(underBeadGeo, darkStoneMat);
+      ub.position.z = side * (halfW + 0.015);
+      parts.foundation.add(sc, ub);
+    }
+
+    // 4. Real Stepped Qing-Stone Treads (7 Crisp Steps per Side + Flat Crown Stone Slab at Apex)
+    const treadW = width - 0.28;
+    const crownHalf = 0.46;
+    const crownSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(crownHalf * 2, 0.14, treadW),
+      copeMat,
+    );
+    crownSlab.position.set(0, deckY(0) - 0.025, 0);
+    const crownTop = new THREE.Mesh(
+      new THREE.BoxGeometry(crownHalf * 2 + 0.04, 0.036, treadW + 0.03),
+      copeMat,
+    );
+    crownTop.position.set(0, deckY(0) + 0.048, 0);
+    parts.foundation.add(crownSlab, crownTop);
+
+    const stepsPerSide = 7;
+    const stepSpan = half - 0.04 - crownHalf;
+    const stepRun = stepSpan / stepsPerSide;
+    for (const dir of [-1, 1]) {
+      for (let s = 1; s <= stepsPerSide; s++) {
+        const xInner = crownHalf + (s - 1) * stepRun;
+        const xOuter = crownHalf + s * stepRun;
+        const xMid = dir * ((xInner + xOuter) * 0.5);
+        const yTop = deckY(xInner) + 0.022;
+        const yBot = deckY(xOuter) - 0.14;
+        const riserH = Math.max(0.14, yTop - yBot);
+
+        const riser = new THREE.Mesh(
+          new THREE.BoxGeometry(stepRun + 0.03, riserH, treadW),
+          stoneMat,
+        );
+        riser.position.set(xMid, yBot + riserH * 0.5, 0);
+
+        const nosing = new THREE.Mesh(
+          new THREE.BoxGeometry(stepRun + 0.045, 0.038, treadW + 0.025),
+          copeMat,
+        );
+        nosing.position.set(xMid, yTop + 0.012, 0);
+        parts.foundation.add(riser, nosing);
+      }
+    }
+
+    // 5. Full Carved Qing-Stone Balustrades (地栿 + 栏板浮雕 + 7望柱 + 莲花望柱头 + 弧形寻杖)
+    const railZ = halfW - 0.085;
+    const pillarCount = 7;
+    const pillarXs: number[] = [];
+    for (let p = 0; p < pillarCount; p++) {
+      pillarXs.push(-2.72 + (p / (pillarCount - 1)) * 5.44);
+    }
+
+    const difuGeo = buildBridgeArcStrip(-half + 0.05, half - 0.05, -0.02, 0.13, 0.135, 28);
+    const xunzhangBodyGeo = buildBridgeArcStrip(-2.78, 2.78, 0.56, 0.645, 0.112, 28);
+    const xunzhangCapGeo = buildBridgeArcStrip(-2.8, 2.8, 0.64, 0.688, 0.138, 28);
 
     for (const side of [-1, 1]) {
-      const railPts: THREE.Vector3[] = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14;
-        const x = -half + t * span;
-        const y = 0.22 + Math.sin(t * Math.PI) * (archH - 0.06) + 0.56;
-        railPts.push(new THREE.Vector3(x, y, side * (width / 2 - 0.08)));
-        if (i % 2 === 0) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.64, 0.13), stoneMat);
-          post.position.set(x, y - 0.26, side * (width / 2 - 0.08));
-          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), stoneMat);
-          finial.position.set(x, y + 0.09, side * (width / 2 - 0.08));
-          parts.timber.add(post, finial);
-        }
+      const zPos = side * railZ;
+
+      const difu = new THREE.Mesh(difuGeo, copeMat);
+      difu.position.z = zPos;
+      const xunBody = new THREE.Mesh(xunzhangBodyGeo, stoneMat);
+      xunBody.position.z = zPos;
+      const xunCap = new THREE.Mesh(xunzhangCapGeo, copeMat);
+      xunCap.position.z = zPos;
+      parts.timber.add(difu, xunBody, xunCap);
+
+      // 7 Carved Square Stone Pillars with Sculpted Multi-Tier Lotus-Bud Finials (望柱 + 莲花头)
+      for (const px of pillarXs) {
+        addLotusStonePost(
+          parts.timber,
+          px,
+          deckY(px) + 0.04,
+          zPos,
+          0.66,
+          0.136,
+          stoneMat,
+          copeMat,
+        );
       }
-      const railTube = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 16, 0.06, 6, false),
-        stoneMat,
-      );
-      parts.timber.add(railTube);
+
+      // 6 Curved Carved Stone Balustrade Panels (栏板) with Recessed Decorative Relief Frames
+      for (let b = 0; b < pillarXs.length - 1; b++) {
+        const bx0 = pillarXs[b] + 0.068;
+        const bx1 = pillarXs[b + 1] - 0.068;
+        const panelGeo = buildBridgeArcStrip(bx0, bx1, 0.125, 0.56, 0.072, 8);
+        const panel = new THREE.Mesh(panelGeo, stoneMat);
+        panel.position.z = zPos;
+        parts.timber.add(panel);
+
+        // Recessed decorative rectangular/begonia relief frame molding (栏板花框线脚)
+        const rimTopGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.455, 0.495, 0.098, 6);
+        const rimBotGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.185, 0.225, 0.098, 6);
+        const rimTop = new THREE.Mesh(rimTopGeo, copeMat);
+        rimTop.position.z = zPos;
+        const rimBot = new THREE.Mesh(rimBotGeo, copeMat);
+        rimBot.position.z = zPos;
+        parts.timber.add(rimTop, rimBot);
+
+        // Vertical relief frame stiles + central octagonal begonia relief medallion (海棠浮雕心)
+        for (const sx of [bx0 + 0.065, bx1 - 0.065]) {
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.31, 0.098), copeMat);
+          vBar.position.set(sx, deckY(sx) + 0.34, zPos);
+          parts.timber.add(vBar);
+        }
+        const midX = (bx0 + bx1) * 0.5;
+        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.1, 8), copeMat);
+        medallion.rotation.x = Math.PI / 2;
+        medallion.position.set(midX, deckY(midX) + 0.34, zPos);
+        parts.timber.add(medallion);
+      }
+    }
+
+    // 6. Flared Qing-Stone Wing-Wall Abutments & Drum End Stones (八字桥台 + 抱鼓石) at Both Ends
+    for (const endDir of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(endDir * (half - 0.02), 0, side * (halfW - 0.06));
+        wing.rotation.y = -endDir * side * 0.42;
+
+        const wLen = 0.68;
+        const wTopY = deckY(half) + 0.36;
+        const wH = wTopY - abutBotY;
+        const wingWall = new THREE.Mesh(new THREE.BoxGeometry(wLen, wH, 0.19), stoneMat);
+        wingWall.position.set(endDir * (wLen * 0.5), abutBotY + wH * 0.5, 0);
+
+        const wingCap = new THREE.Mesh(new THREE.BoxGeometry(wLen + 0.08, 0.085, 0.25), copeMat);
+        wingCap.position.set(endDir * (wLen * 0.5), wTopY + 0.02, 0);
+        wingCap.rotation.z = -endDir * 0.2;
+
+        // Carved terminal drum stone (抱鼓石) anchoring wing-wall into the shore
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.17, 12), copeMat);
+        drum.rotation.x = Math.PI / 2;
+        drum.position.set(endDir * (wLen + 0.04), deckY(half) + 0.22, 0);
+        const drumBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.22), darkStoneMat);
+        drumBase.position.set(endDir * (wLen + 0.04), deckY(half) - 0.04, 0);
+
+        wing.add(wingWall, wingCap, drum, drumBase);
+        parts.foundation.add(wing);
+      }
     }
   } else {
     const count = 7;
@@ -3789,20 +5719,103 @@ function buildWallOrGate(
   const w = 4.6;
   const h = isSuboCanvasWall ? 3.55 : variant === 'wall' ? (isSubo ? 2.8 : 2.55) : 2.95;
   const thick = 0.32;
+  const plinthH = isSubo ? 0.16 : 0.34;
+  const copeStoneMat = isSubo ? stoneMat : createStoneMaterial(0xb4bcc0);
+  const brickMat = isSubo ? createSuboTrimMaterial() : createStoneMaterial(0x525a60);
 
   const cloudHeightAt = (x: number) =>
-    isCloud ? h + Math.sin((x / w) * Math.PI * 2 + el.x * 0.4) * 0.36 : h;
+    isCloud ? h + Math.sin((x / w) * Math.PI * 2 + el.x * 0.4) * 0.34 : h;
 
-  // Stone base plinth (青石勒脚) or threshold (门槛)
+  // Substantial carved Qing-stone base plinth (青石勒脚, h=0.34m + beveled cap) or gate threshold (石门槛)
   if (variant === 'wall' || variant === 'lattice') {
-    const plinthH = isSubo ? 0.16 : 0.32;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w, plinthH, thick + 0.05), stoneMat);
-    base.position.y = plinthH / 2;
+    const baseDepth = isSubo ? thick + 0.05 : thick + 0.08;
+    const sinkH = isSubo ? 0 : 0.14;
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(w + (isSubo ? 0 : 0.04), plinthH + sinkH, baseDepth),
+      stoneMat,
+    );
+    base.position.y = (plinthH - sinkH) / 2;
     parts.foundation.add(base);
+
+    if (!isSubo) {
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.06, 0.058, thick + 0.12),
+        copeStoneMat,
+      );
+      cap.position.y = plinthH - 0.015;
+      parts.foundation.add(cap);
+    }
   } else {
-    const thresh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, thick + 0.08), stoneMat);
-    thresh.position.y = 0.07;
+    // Carved Qing-stone threshold step (青石门槛) + stepped front/rear stone entry treads
+    const thresh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 0.24, thick + 0.22),
+      stoneMat,
+    );
+    thresh.position.y = 0.02;
     parts.foundation.add(thresh);
+
+    if (!isSubo) {
+      const entrySlab = new THREE.Mesh(
+        new THREE.BoxGeometry(2.48, 0.12, thick + 0.62),
+        copeStoneMat,
+      );
+      entrySlab.position.y = 0.0;
+      parts.foundation.add(entrySlab);
+
+      // Flanking Qing-stone base plinths (青石勒脚) with beveled caps on left/right piers
+      const pierStart = 1.1;
+      const pierLen = w / 2 - pierStart + 0.02;
+      for (const sx of [-1, 1]) {
+        const px = sx * (pierStart + pierLen / 2);
+        const pierBase = new THREE.Mesh(
+          new THREE.BoxGeometry(pierLen, plinthH + 0.14, thick + 0.08),
+          stoneMat,
+        );
+        pierBase.position.set(px, (plinthH - 0.14) / 2, 0);
+        const pierCap = new THREE.Mesh(
+          new THREE.BoxGeometry(pierLen + 0.02, 0.055, thick + 0.12),
+          copeStoneMat,
+        );
+        pierCap.position.set(px, plinthH - 0.015, 0);
+        parts.foundation.add(pierBase, pierCap);
+      }
+    }
+  }
+
+  // Rhythmic Suzhou brick pilasters (壁柱 / 墙垛) with stone plinth collar & stepped brick neck moldings
+  if (!isSubo) {
+    const pilasterXs =
+      variant === 'wall' ? [-w / 2 + 0.12, 0, w / 2 - 0.12] : [-w / 2 + 0.12, w / 2 - 0.12];
+    for (const px of pilasterXs) {
+      const topY = cloudHeightAt(px);
+      const shaftH = Math.max(0.8, topY - plinthH);
+      const shaft = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, shaftH, thick + 0.075),
+        plasterMat,
+      );
+      shaft.position.set(px, plinthH + shaftH / 2, 0);
+      parts.lattice.add(shaft);
+
+      const pilBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, plinthH + 0.14, thick + 0.135),
+        copeStoneMat,
+      );
+      pilBase.position.set(px, (plinthH - 0.14) / 2, 0);
+      parts.foundation.add(pilBase);
+
+      // Stepped dark-brick capital neck molding & tiled shoulder collar (砖雕柱头)
+      const neck1 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.055, thick + 0.105),
+        brickMat,
+      );
+      neck1.position.set(px, topY - 0.13, 0);
+      const neck2 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.06, thick + 0.145),
+        brickMat,
+      );
+      neck2.position.set(px, topY - 0.07, 0);
+      parts.timber.add(neck1, neck2);
+    }
   }
 
   // Helper to build wall profile shape with optional undulating cloud top
@@ -3811,7 +5824,7 @@ function buildWallOrGate(
     shape.moveTo(-w / 2, yBottom);
     shape.lineTo(w / 2, yBottom);
     if (isCloud) {
-      const steps = 20;
+      const steps = 28;
       for (let i = steps; i >= 0; i--) {
         const px = -w / 2 + (i / steps) * w;
         shape.lineTo(px, cloudHeightAt(px));
@@ -3824,11 +5837,26 @@ function buildWallOrGate(
     return shape;
   };
 
+  // Helper: inset carved dark-brick lintel plaque surround (砖雕门额框) above moon/begonia gates
+  const addGateLintelSurround = (centerY: number) => {
+    const fW = 1.24;
+    const fH = 0.38;
+    const fD = thick + 0.085;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.12, 0.058, fD), brickMat);
+    topBar.position.set(0, centerY + fH / 2 + 0.02, 0);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.16, 0.062, fD + 0.03), brickMat);
+    botBar.position.set(0, centerY - fH / 2 - 0.02, 0);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, fH + 0.06, fD), brickMat);
+    leftBar.position.set(-fW / 2 - 0.025, centerY, 0);
+    const rightBar = leftBar.clone();
+    rightBar.position.x = fW / 2 + 0.025;
+    parts.timber.add(topBar, botBar, leftBar, rightBar);
+  };
+
   if (variant === 'wall') {
-    const wallBaseY = isSubo ? 0.16 : 0.32;
+    const wallBaseY = plinthH;
     if (isCloud) {
-      const geo = new THREE.ExtrudeGeometry(makeWallShape(wallBaseY), { depth: thick, bevelEnabled: false });
-      geo.translate(0, 0, -thick / 2);
+      const geo = createSolidExtrudeGeometry(makeWallShape(wallBaseY), thick, true);
       parts.lattice.add(new THREE.Mesh(geo, plasterMat));
     } else {
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - wallBaseY, thick), plasterMat);
@@ -3855,30 +5883,36 @@ function buildWallOrGate(
       hole.absarc(0, holeCenterY, holeR, 0, Math.PI * 2, true);
       wallShape.holes.push(hole);
 
-      const trim = new THREE.Mesh(
-        new THREE.TorusGeometry(holeR, 0.055, 8, 36),
-        markWettable(new THREE.MeshStandardMaterial({ color: 0x5c646a, roughness: 0.8 }), 0.16),
+      // Full 3D stepped grey-brick circular surround arch ring (砖雕满月门套券线) on both faces
+      addCircularBrickArchFrame(
+        parts.timber,
+        0,
+        holeCenterY,
+        0,
+        holeR,
+        thick,
+        0,
+        brickMat,
+        -holeCenterY + 0.12,
       );
-      trim.position.set(0, holeCenterY, 0);
-      trim.scale.set(1, 1, thick / 0.1);
-      parts.timber.add(trim);
+      addGateLintelSurround(h - 0.28);
     }
 
-    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: thick, bevelEnabled: false });
-    wallGeo.translate(0, 0, -thick / 2);
+    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
     if (el.plaqueText && !isSubo) {
-      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.32, thick / 2 + 0.04, 1.15, 0.34, 0);
+      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.28, thick / 2 + 0.05, 1.15, 0.34, 0);
     }
   } else if (variant === 'begonia') {
     const wallShape = makeWallShape(0.12);
     const hole = new THREE.Path();
-    const cy = 1.32;
+    const cy = 1.36;
     const pts = 48;
+    const begoniaR = (ang: number) => 0.86 + 0.25 * Math.pow(Math.abs(Math.cos(2 * ang)), 0.75);
     for (let i = 0; i <= pts; i++) {
       const ang = -(i / pts) * Math.PI * 2;
-      const r = 0.92 + 0.28 * Math.pow(Math.abs(Math.cos(2 * ang)), 0.75);
+      const r = begoniaR(ang);
       const px = Math.cos(ang) * r;
       const py = cy + Math.sin(ang) * (r * 1.04);
       if (i === 0) hole.moveTo(px, py);
@@ -3887,20 +5921,57 @@ function buildWallOrGate(
     hole.closePath();
     wallShape.holes.push(hole);
 
-    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: thick, bevelEnabled: false });
-    wallGeo.translate(0, 0, -thick / 2);
+    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
+    // Full 3D stepped grey-brick begonia surround arch ring (砖雕海棠门套券线) on both faces
+    if (!isSubo) {
+      const makeBegoniaRing = (drIn: number, drOut: number, depth: number) => {
+        const ringShape = new THREE.Shape();
+        for (let i = 0; i <= pts; i++) {
+          const ang = (i / pts) * Math.PI * 2;
+          const r = begoniaR(ang) + drOut;
+          const px = Math.cos(ang) * r;
+          const py = Math.max(0.12, cy + Math.sin(ang) * (r * 1.04));
+          if (i === 0) ringShape.moveTo(px, py);
+          else ringShape.lineTo(px, py);
+        }
+        ringShape.closePath();
+
+        const ringHole = new THREE.Path();
+        for (let i = pts; i >= 0; i--) {
+          const ang = (i / pts) * Math.PI * 2;
+          const r = begoniaR(ang) + drIn;
+          const px = Math.cos(ang) * r;
+          const py = Math.max(0.14, cy + Math.sin(ang) * (r * 1.04));
+          if (i === pts) ringHole.moveTo(px, py);
+          else ringHole.lineTo(px, py);
+        }
+        ringHole.closePath();
+        ringShape.holes.push(ringHole);
+
+        const rGeo = createSolidExtrudeGeometry(ringShape, depth, true);
+        return new THREE.Mesh(rGeo, brickMat);
+      };
+
+      parts.timber.add(
+        makeBegoniaRing(-0.015, 0.035, thick + 0.025),
+        makeBegoniaRing(0.018, 0.132, thick + 0.095),
+        makeBegoniaRing(0.122, 0.168, thick + 0.055),
+      );
+      addGateLintelSurround(h - 0.28);
+    }
+
     if (el.plaqueText) {
-      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.3, thick / 2 + 0.04, 1.15, 0.34, 0);
+      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.28, thick / 2 + 0.05, 1.15, 0.34, 0);
     }
   } else {
-    // Lattice window wall (什锦漏窗墙) with 3D molded brick/stone frame + 512x512 crisp fretwork
+    // 3D Deep-Recessed Brick-Framed Lattice Window Wall (砖雕套框漏窗墙)
     const winW = 1.82;
     const winH = 1.28;
     const winCY = 1.62;
 
-    const wallShape = makeWallShape(0.32);
+    const wallShape = makeWallShape(plinthH);
     const hole = new THREE.Path();
     hole.moveTo(-winW / 2, winCY - winH / 2);
     hole.lineTo(-winW / 2, winCY + winH / 2);
@@ -3909,21 +5980,51 @@ function buildWallOrGate(
     hole.closePath();
     wallShape.holes.push(hole);
 
-    const wallGeo = new THREE.ExtrudeGeometry(wallShape, { depth: thick, bevelEnabled: false });
-    wallGeo.translate(0, 0, -thick / 2);
+    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
-    // 3D molded brick/granite frame surround + protruding stone sill
-    const frameMat = isSubo ? createSuboTrimMaterial() : createStoneMaterial(0x636b70);
-    const fbTop = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.22, 0.1, thick + 0.08), frameMat);
-    fbTop.position.set(0, winCY + winH / 2 + 0.04, 0);
-    const fbBot = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.28, 0.11, thick + 0.12), frameMat);
-    fbBot.position.set(0, winCY - winH / 2 - 0.045, 0);
-    const fbL = new THREE.Mesh(new THREE.BoxGeometry(0.1, winH + 0.18, thick + 0.08), frameMat);
-    fbL.position.set(-winW / 2 - 0.04, winCY, 0);
+    // Multi-tier stepped dark-brick outer frame surround + recessed inner reveal + projecting brick sill
+    const frameMat = isSubo ? createSuboTrimMaterial() : brickMat;
+    // Inner reveal lining hugging all 4 aperture edges
+    const revTop = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.04, 0.05, thick + 0.02), frameMat);
+    revTop.position.set(0, winCY + winH / 2 - 0.015, 0);
+    const revBot = revTop.clone();
+    revBot.position.y = winCY - winH / 2 + 0.015;
+    const revL = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, thick + 0.02), frameMat);
+    revL.position.set(-winW / 2 + 0.015, winCY, 0);
+    const revR = revL.clone();
+    revR.position.x = winW / 2 - 0.015;
+
+    // Stepped outer brick surround molding (砖雕外框套线)
+    const fbTop = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.26, 0.11, thick + 0.11), frameMat);
+    fbTop.position.set(0, winCY + winH / 2 + 0.05, 0);
+    const fbTopLip = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.34, 0.055, thick + 0.15), frameMat);
+    fbTopLip.position.set(0, winCY + winH / 2 + 0.125, 0);
+    const fbBot = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.34, 0.11, thick + 0.18), copeStoneMat);
+    fbBot.position.set(0, winCY - winH / 2 - 0.05, 0);
+    const fbL = new THREE.Mesh(new THREE.BoxGeometry(0.11, winH + 0.2, thick + 0.11), frameMat);
+    fbL.position.set(-winW / 2 - 0.05, winCY, 0);
     const fbR = fbL.clone();
-    fbR.position.x = winW / 2 + 0.04;
-    parts.timber.add(fbTop, fbBot, fbL, fbR);
+    fbR.position.x = winW / 2 + 0.05;
+    parts.timber.add(revTop, revBot, revL, revR, fbTop, fbTopLip, fbBot, fbL, fbR);
+
+    // Subtle projecting sill corbel brackets (窗台砖托) & 3D carved mullion framing bars in front of fretwork
+    if (!isSubo) {
+      for (const sx of [-winW * 0.38, winW * 0.38]) {
+        const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, thick + 0.14), frameMat);
+        corbel.position.set(sx, winCY - winH / 2 - 0.14, 0);
+        parts.timber.add(corbel);
+      }
+      const mInnerTop = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.06, 0.036, 0.052), frameMat);
+      mInnerTop.position.set(0, winCY + winH * 0.22, 0);
+      const mInnerBot = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.06, 0.036, 0.052), frameMat);
+      mInnerBot.position.set(0, winCY - winH * 0.22, 0);
+      const mInnerL = new THREE.Mesh(new THREE.BoxGeometry(0.036, winH - 0.06, 0.052), frameMat);
+      mInnerL.position.set(-winW * 0.24, winCY, 0);
+      const mInnerR = mInnerL.clone();
+      mInnerR.position.x = winW * 0.24;
+      parts.timber.add(mInnerTop, mInnerBot, mInnerL, mInnerR);
+    }
 
     const pattern = el.latticePattern ?? 'ice_crack';
     const fretTex = getLatticeTexture(pattern, true);
@@ -3938,14 +6039,14 @@ function buildWallOrGate(
       }),
       0.12,
     );
-    const fretPlane = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), fretMat);
-    fretPlane.position.set(0, winCY, 0.015);
-    const fretPlaneB = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), fretMat);
-    fretPlaneB.position.set(0, winCY, -0.015);
+    const fretPlane = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.04, winH - 0.04), fretMat);
+    fretPlane.position.set(0, winCY, 0.016);
+    const fretPlaneB = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.04, winH - 0.04), fretMat);
+    fretPlaneB.position.set(0, winCY, -0.016);
     parts.lattice.add(fretPlane, fretPlaneB);
   }
 
-  // Coping Roof Cap: Suzhou Museum dark granite geometric coping, Undulating Cloud Coping, or Standard Clay Tile Coping
+  // Coping Roof Cap: Suzhou Museum granite coping, Smooth Dual-Slope Cloud-Wall Tile Coping, or Standard Tile Coping
   if (isSubo) {
     const trimMat = createSuboTrimMaterial();
     const copingLower = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.08, thick + 0.08), trimMat);
@@ -3962,58 +6063,108 @@ function buildWallOrGate(
   } else if (isCloud) {
     const tileMat = createRoofTileMaterial();
     const ridgeMat = createRidgeMaterial();
-    // Sinuous wave coping along undulating cloud wall top (云墙黛瓦脊)
-    const segs = 16;
-    const segW = (w + 0.2) / segs;
-    const ridgePts: THREE.Vector3[] = [];
-    const snowPts: THREE.Vector3[] = [];
-    for (let i = 0; i < segs; i++) {
-      const cx = -w / 2 - 0.1 + (i + 0.5) * segW;
-      const cy = cloudHeightAt(cx);
-      const nextY = cloudHeightAt(cx + segW * 0.5);
-      const prevY = cloudHeightAt(cx - segW * 0.5);
-      const slopeAng = Math.atan2(nextY - prevY, segW);
 
-      const tileGeo = new THREE.BoxGeometry(segW + 0.04, 0.07, 0.34);
-      const fTile = new THREE.Mesh(tileGeo, tileMat);
-      fTile.position.set(cx, cy + 0.05, 0.13);
-      fTile.rotation.set(0.42, 0, slopeAng);
-      const bTile = new THREE.Mesh(tileGeo, tileMat);
-      bTile.position.set(cx, cy + 0.05, -0.13);
-      bTile.rotation.set(-0.42, 0, slopeAng);
-      parts.roof.add(fTile, bTile);
+    // Smooth continuous lofted Dual-Slope Suzhou Tile Coping (双坡小青瓦云墙压顶) following cloudHeightAt(x)
+    const segs = 32;
+    const xStart = -w / 2 - 0.12;
+    const xEnd = w / 2 + 0.12;
+    const buildCloudTileSurface = (yLift: number, zScale = 1.0): THREE.BufferGeometry => {
+      const profile: [number, number, number][] = [
+        [-0.31 * zScale, 0.025, 0.0],
+        [-0.17 * zScale, 0.092, 0.5],
+        [0.0, 0.215, 1.0],
+        [0.17 * zScale, 0.092, 0.5],
+        [0.31 * zScale, 0.025, 0.0],
+      ];
+      const pCount = profile.length;
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
 
-      ridgePts.push(new THREE.Vector3(cx, cy + 0.14, 0));
-      snowPts.push(new THREE.Vector3(cx, cy + 0.17, 0));
-    }
-    parts.roof.add(
-      new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ridgePts), 20, 0.065, 6, false), ridgeMat),
-    );
-    const snowTube = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(snowPts), 20, 0.16, 6, false),
-      snowMat,
-    );
-    snowTube.scale.set(1, 0.32, 1.5);
-    snowTube.userData.winterSnow = true;
-    snowTube.visible = false;
-    parts.roof.add(snowTube);
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const x = xStart + t * (xEnd - xStart);
+        const cy = cloudHeightAt(x);
+        for (let p = 0; p < pCount; p++) {
+          const [pz, pyOff, pv] = profile[p];
+          positions.push(x, cy + pyOff + yLift, pz);
+          uvs.push(t * 4.5, pv * 1.4);
+        }
+      }
+      for (let i = 0; i < segs; i++) {
+        for (let p = 0; p < pCount - 1; p++) {
+          const a = i * pCount + p;
+          const b = a + 1;
+          const c = a + pCount;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const buildCloudWaveBand = (yOffBot: number, yOffTop: number, depthZ: number): THREE.BufferGeometry => {
+      const sh = new THREE.Shape();
+      for (let i = 0; i <= segs; i++) {
+        const x = xStart + (i / segs) * (xEnd - xStart);
+        const y = cloudHeightAt(x) + yOffBot;
+        if (i === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const x = xStart + (i / segs) * (xEnd - xStart);
+        sh.lineTo(x, cloudHeightAt(x) + yOffTop);
+      }
+      sh.closePath();
+      const geo = createSolidExtrudeGeometry(sh, depthZ, true);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // Dark-brick eave fascia molding (砖雕滴水线脚) + Dual tile slopes + Ceramic wave ridge + White fillet
+    const fasciaBand = new THREE.Mesh(buildCloudWaveBand(-0.075, 0.032, thick + 0.16), brickMat);
+    const tileRoof = new THREE.Mesh(buildCloudTileSurface(0), tileMat);
+    const tileUnder = new THREE.Mesh(buildCloudTileSurface(-0.045, 0.96), ridgeMat);
+    const ridgeFillet = new THREE.Mesh(buildCloudWaveBand(0.18, 0.225, 0.135), plasterMat);
+    const waveRidge = new THREE.Mesh(buildCloudWaveBand(0.215, 0.315, 0.11), ridgeMat);
+    parts.roof.add(fasciaBand, tileRoof, tileUnder, ridgeFillet, waveRidge);
+
+    const snowCloud = new THREE.Mesh(buildCloudTileSurface(0.042, 0.92), snowMat);
+    snowCloud.userData.winterSnow = true;
+    snowCloud.visible = false;
+    parts.roof.add(snowCloud);
   } else {
     const tileMat = createRoofTileMaterial();
     const ridgeMat = createRidgeMaterial();
-    const capW = w + 0.22;
-    const slopeGeo = new THREE.BoxGeometry(capW, 0.08, 0.36);
-    const frontSlope = new THREE.Mesh(slopeGeo, tileMat);
-    frontSlope.position.set(0, h + 0.06, 0.14);
-    frontSlope.rotation.x = 0.42;
-    const backSlope = new THREE.Mesh(slopeGeo, tileMat);
-    backSlope.position.set(0, h + 0.06, -0.14);
-    backSlope.rotation.x = -0.42;
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(capW, 0.11, 0.11), ridgeMat);
-    ridge.position.set(0, h + 0.15, 0);
-    parts.roof.add(frontSlope, backSlope, ridge);
+    const capW = w + 0.24;
 
-    const snowStrip = new THREE.Mesh(new THREE.BoxGeometry(capW * 0.96, 0.06, 0.56), snowMat);
-    snowStrip.position.set(0, h + 0.17, 0);
+    // Dark-brick eave fascia molding (滴水线脚) right beneath dual-slope clay tile coping
+    const fascia = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.16, 0.088, thick + 0.15),
+      brickMat,
+    );
+    fascia.position.set(0, h - 0.015, 0);
+
+    const slopeGeo = new THREE.BoxGeometry(capW, 0.075, 0.36);
+    const frontSlope = new THREE.Mesh(slopeGeo, tileMat);
+    frontSlope.position.set(0, h + 0.085, 0.155);
+    frontSlope.rotation.x = 0.44;
+    const backSlope = new THREE.Mesh(slopeGeo, tileMat);
+    backSlope.position.set(0, h + 0.085, -0.155);
+    backSlope.rotation.x = -0.44;
+    const ridgeFillet = new THREE.Mesh(new THREE.BoxGeometry(capW - 0.02, 0.045, 0.135), plasterMat);
+    ridgeFillet.position.set(0, h + 0.185, 0);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(capW, 0.105, 0.11), ridgeMat);
+    ridge.position.set(0, h + 0.24, 0);
+    parts.roof.add(fascia, frontSlope, backSlope, ridgeFillet, ridge);
+
+    const snowStrip = new THREE.Mesh(new THREE.BoxGeometry(capW * 0.96, 0.06, 0.58), snowMat);
+    snowStrip.position.set(0, h + 0.22, 0);
     snowStrip.userData.winterSnow = true;
     snowStrip.visible = false;
     parts.roof.add(snowStrip);
@@ -4689,6 +6840,12 @@ function mergeStaticSubmeshes(root: THREE.Group): void {
     mergeContainerStaticMeshes(root, false);
   } else {
     mergeContainerStaticMeshes(root, true);
+  }
+
+  // Clear transient per-element material cache maps after static batching
+  for (const child of root.children) {
+    if (child.userData._lanternMats) delete child.userData._lanternMats;
+    if (child.userData._latticeMats) delete child.userData._latticeMats;
   }
 }
 

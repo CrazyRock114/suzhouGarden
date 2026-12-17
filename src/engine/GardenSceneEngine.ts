@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {
   ArchitecturalLayer,
   AtmosphereState,
@@ -565,6 +566,36 @@ function fbm2D(x: number, y: number, octaves = 3): number {
   return sum / norm;
 }
 
+function mergeStaticGeos(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  if (geos.length === 0) {
+    const empty = new THREE.BufferGeometry();
+    empty.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+    empty.setAttribute('normal', new THREE.Float32BufferAttribute([], 3));
+    return empty;
+  }
+  const prepared: THREE.BufferGeometry[] = [];
+  for (const raw of geos) {
+    const g = raw.index ? raw.toNonIndexed() : raw.clone();
+    if (!g.hasAttribute('normal')) g.computeVertexNormals();
+    for (const key of Object.keys(g.attributes)) {
+      if (key !== 'position' && key !== 'normal') {
+        g.deleteAttribute(key);
+      }
+    }
+    raw.dispose();
+    prepared.push(g);
+  }
+  const merged = mergeGeometries(prepared, false);
+  for (const g of prepared) g.dispose();
+  if (!merged) {
+    const fallback = new THREE.BufferGeometry();
+    fallback.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+    fallback.setAttribute('normal', new THREE.Float32BufferAttribute([], 3));
+    return fallback;
+  }
+  return merged;
+}
+
 // ============================================================================
 // Main Three.js Garden Scene Engine
 // ============================================================================
@@ -602,10 +633,16 @@ export class GardenSceneEngine {
   private distantHillsGroup: THREE.Group;
   private distantHillMats: THREE.MeshStandardMaterial[] = [];
   private outerGroundMat: THREE.MeshStandardMaterial | null = null;
+  private outerApronMesh: THREE.Mesh | null = null;
+  private outerApronSpan = 0;
   private borrowedSceneryGroup: THREE.Group;
   private borrowedSceneryMats: Array<{
     mat: THREE.MeshStandardMaterial;
-    role: 'pagoda' | 'wall' | 'roof' | 'hill' | 'modern' | 'water';
+    role: 'pagoda' | 'gallery' | 'spire' | 'wall' | 'roof' | 'hill' | 'modern' | 'water';
+  }> = [];
+  private urbanBackdropMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    role: 'wall' | 'roof' | 'timber' | 'window';
   }> = [];
 
   // Optional High-Quality Post-Processing (Half-Res SSAO + Selective Bloom + OutputPass)
@@ -1220,11 +1257,17 @@ export class GardenSceneEngine {
     this.brushRing.geometry.dispose();
     (this.brushRing.material as THREE.Material).dispose();
 
+    this.disposeOuterApron();
     this.scene.remove(this.distantHillsGroup);
     this.releaseMaterialFromCsm(this.distantHillsGroup);
     this.clearOverlayGroup(this.distantHillsGroup);
     this.distantHillMats = [];
-    this.outerGroundMat = null;
+    if (this.outerGroundMat) {
+      if (!this.contextLost) {
+        this.outerGroundMat.dispose();
+      }
+      this.outerGroundMat = null;
+    }
 
     this.scene.remove(this.borrowedSceneryGroup);
     this.disposeBorrowedScenery();
@@ -1372,8 +1415,8 @@ export class GardenSceneEngine {
     });
     this.csm.fade = true;
     for (const light of this.csm.lights) {
-      light.shadow.bias = -0.00028;
-      light.shadow.normalBias = 0.015;
+      light.shadow.bias = -0.00022;
+      light.shadow.normalBias = 0.012;
     }
     this.csm.updateFrustums();
   }
@@ -1426,7 +1469,8 @@ export class GardenSceneEngine {
   private updateShadowFrustum(bp: GardenBlueprint) {
     if (!this.csm) return;
     const span = bp.gridSize * bp.cellSize;
-    this.csm.maxFar = Math.max(180, span * 3.2);
+    // Concentrate 3 CSM cascades cleanly across foreground bridges/pavilions + perimeter forest
+    this.csm.maxFar = Math.min(185, Math.max(135, span * 2.8));
     this.csm.updateFrustums();
   }
 
@@ -2140,6 +2184,9 @@ export class GardenSceneEngine {
     rimGroup.add(northRim, southRim, westRim, eastRim);
     mesh.add(rimGroup);
 
+    // 6. Flush outer ground apron tucked cleanly beneath perimeter walls (zero pond clip, zero light leak)
+    this.ensureOuterGroundApron(bp);
+
     this.setupMaterialForCsm(mesh);
     this.setupMaterialForCsm(this.shorelineGroup);
   }
@@ -2624,15 +2671,18 @@ export class GardenSceneEngine {
 
     // Outer ground apron extending smoothly into Jiangnan fog
     const outerMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa498,
-      roughness: 1.0,
+      color: 0x6f8062,
+      roughness: 0.96,
       metalness: 0.0,
     });
+    outerMat.userData.sharedMaterial = true;
     this.outerGroundMat = outerMat;
+    // Deep sub-basin fallback floor below the sunken pond (-0.82m)
     const outerGround = new THREE.Mesh(new THREE.CircleGeometry(220, 64), outerMat);
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.82;
-    outerGround.name = 'outer_ground';
+    outerGround.receiveShadow = true;
+    outerGround.name = 'outer_ground_subfloor';
     group.add(outerGround);
 
     // Three concentric ink-wash Suzhou mountain ridge rings (灵岩 / 天平 / 虎丘远黛)
@@ -2659,6 +2709,56 @@ export class GardenSceneEngine {
     }
 
     return group;
+  }
+
+  private disposeOuterApron() {
+    if (!this.outerApronMesh) return;
+    this.distantHillsGroup.remove(this.outerApronMesh);
+    if (!this.contextLost) {
+      this.outerApronMesh.geometry.dispose();
+    }
+    this.outerApronMesh = null;
+    this.outerApronSpan = 0;
+  }
+
+  /**
+   * Builds a flush outer ground skirt at y = -0.025 with a crisp rectangular cutout
+   * matching the garden perimeter plinth so perimeter walls & urban houses anchor
+   * flush with zero light leaks while never intersecting sunken garden ponds.
+   */
+  private ensureOuterGroundApron(bp: GardenBlueprint) {
+    if (this.contextLost || !this.outerGroundMat) return;
+    const totalSpan = bp.gridSize * bp.cellSize;
+    if (this.outerApronMesh && Math.abs(this.outerApronSpan - totalSpan) < 0.01) {
+      return;
+    }
+    this.disposeOuterApron();
+
+    const holeHalf = totalSpan * 0.5 + 0.06;
+    const outerR = 220;
+    const shape = new THREE.Shape();
+    shape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+
+    // Clockwise inner cutout matching the garden perimeter plot
+    const hole = new THREE.Path();
+    hole.moveTo(-holeHalf, -holeHalf);
+    hole.lineTo(-holeHalf, holeHalf);
+    hole.lineTo(holeHalf, holeHalf);
+    hole.lineTo(holeHalf, -holeHalf);
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const apronGeo = new THREE.ShapeGeometry(shape, 48);
+    apronGeo.rotateX(-Math.PI / 2);
+    const apron = new THREE.Mesh(apronGeo, this.outerGroundMat);
+    apron.position.y = -0.025;
+    apron.receiveShadow = true;
+    apron.name = 'outer_ground_flush_apron';
+    this.distantHillsGroup.add(apron);
+    this.outerApronMesh = apron;
+    this.outerApronSpan = totalSpan;
+    this.setupMaterialForCsm(apron);
+    this.syncBackdropForestVisibility();
   }
 
   private updateDistantHillsAtmosphere() {
@@ -2712,25 +2812,40 @@ export class GardenSceneEngine {
     const isRain = weather === 'rain';
     for (const entry of this.borrowedSceneryMats) {
       if (entry.role === 'pagoda') {
+        // Weathered sunlit warm-white brick pagoda shaft (北寺塔 / 虎丘塔 / 瑞光塔)
         entry.mat.color.setHex(
-          hasSnow ? 0xcad4dc : isNight ? 0x243448 : isSunset ? 0x967972 : isRain ? 0x67757d : 0x6d7d86,
+          hasSnow ? 0xe0e6ec : isNight ? 0x2a394c : isSunset ? 0xd6b7a0 : isRain ? 0x9aa4a8 : 0xdcd7cd,
         );
-        entry.mat.emissive.setHex(isNight ? 0x5c3e1e : isSunset ? 0x261409 : 0x000000);
-        entry.mat.emissiveIntensity = isNight ? 0.52 : isSunset ? 0.18 : 0;
+        entry.mat.emissive.setHex(isNight ? 0x3a2815 : isSunset ? 0x1e1108 : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.32 : isSunset ? 0.12 : 0;
+      } else if (entry.role === 'gallery') {
+        // Dark chestnut-timber pagoda gallery belts, railings & recessed arched portals
+        entry.mat.color.setHex(
+          hasSnow ? 0x5c646c : isNight ? 0x1e2836 : isSunset ? 0x4d372e : isRain ? 0x3b3532 : 0x483b33,
+        );
+        entry.mat.emissive.setHex(isNight ? 0x8a541f : isSunset ? 0x3a200d : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.58 : isSunset ? 0.2 : 0;
+      } else if (entry.role === 'spire') {
+        // Slender bronze-gold Xianglun pagoda finial spire (相轮塔刹)
+        entry.mat.color.setHex(
+          hasSnow ? 0x9aa09a : isNight ? 0x4f4634 : isSunset ? 0xd4a45c : isRain ? 0x76684c : 0xa68b56,
+        );
+        entry.mat.emissive.setHex(isNight ? 0x423014 : isSunset ? 0x3d240b : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.35 : isSunset ? 0.24 : 0;
       } else if (entry.role === 'wall') {
         entry.mat.color.setHex(
-          hasSnow ? 0xdfe7ee : isNight ? 0x2c3c4e : isSunset ? 0xc8aea0 : isRain ? 0x9aa6ab : 0xd3d9d7,
+          hasSnow ? 0xe2e8ee : isNight ? 0x2c3c4e : isSunset ? 0xd4b9a8 : isRain ? 0xa3aeb2 : 0xe4e0d8,
         );
         entry.mat.emissive.setHex(isNight ? 0x3b2c1a : 0x000000);
-        entry.mat.emissiveIntensity = isNight ? 0.25 : 0;
+        entry.mat.emissiveIntensity = isNight ? 0.22 : 0;
       } else if (entry.role === 'roof') {
         entry.mat.color.setHex(
-          hasSnow ? 0xd2dde6 : isNight ? 0x182330 : isSunset ? 0x584c50 : 0x525e66,
+          hasSnow ? 0xd4dfe8 : isNight ? 0x17222f : isSunset ? 0x4f4448 : isRain ? 0x343d44 : 0x3e4952,
         );
         entry.mat.emissive.setHex(0x000000);
         entry.mat.emissiveIntensity = 0;
       } else if (entry.role === 'water') {
-        entry.mat.color.setHex(isNight ? 0x10202e : isSunset ? 0x586670 : 0x355c5a);
+        entry.mat.color.setHex(isNight ? 0x10202e : isSunset ? 0x586670 : 0x264742);
       } else if (entry.role === 'modern') {
         entry.mat.color.setHex(
           hasSnow ? 0xc4d3df : isNight ? 0x263952 : isSunset ? 0x9c929c : 0x94acb9,
@@ -2738,9 +2853,28 @@ export class GardenSceneEngine {
         entry.mat.emissive.setHex(isNight ? 0x4b74a8 : isSunset ? 0x362a33 : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.68 : isSunset ? 0.16 : 0;
       } else {
-        entry.mat.color.setHex(ringHexes[1] ?? ringHexes[0]);
+        // Wooded distant hills (虎丘山 / 灵岩山 / 天平山) in muted ink-wash forest green, never bright white
+        const hillHex = hasSnow
+          ? 0xc2cfd6
+          : isNight
+            ? 0x182530
+            : isSunset
+              ? 0x6b6463
+              : isRain
+                ? 0x4b5e56
+                : weather === 'mist'
+                  ? 0x7c928c
+                  : season === 'autumn'
+                    ? 0x6c7258
+                    : season === 'winter'
+                      ? 0x5b675f
+                      : 0x567060;
+        entry.mat.color.setHex(hillHex);
+        entry.mat.emissive.setHex(0x000000);
+        entry.mat.emissiveIntensity = 0;
       }
     }
+    this.syncUrbanBackdropAtmosphere();
   }
 
   // ==========================================================================
@@ -2757,13 +2891,22 @@ export class GardenSceneEngine {
 
   private addBorrowedMat(
     color: number,
-    role: 'pagoda' | 'wall' | 'roof' | 'hill' | 'modern' | 'water',
-    opacity = 0.94,
+    role: 'pagoda' | 'gallery' | 'spire' | 'wall' | 'roof' | 'hill' | 'modern' | 'water',
+    opacity = 0.96,
   ): THREE.MeshStandardMaterial {
     const mat = new THREE.MeshStandardMaterial({
       color,
-      roughness: role === 'water' ? 0.22 : role === 'modern' ? 0.42 : 0.92,
-      metalness: role === 'modern' ? 0.25 : 0.0,
+      roughness:
+        role === 'water'
+          ? 0.22
+          : role === 'spire'
+            ? 0.36
+            : role === 'modern'
+              ? 0.42
+              : role === 'roof'
+                ? 0.78
+                : 0.9,
+      metalness: role === 'spire' ? 0.52 : role === 'modern' ? 0.25 : 0.0,
       transparent: opacity < 0.999,
       opacity,
     });
@@ -2771,12 +2914,20 @@ export class GardenSceneEngine {
     return mat;
   }
 
+  /**
+   * Builds a crisp, museum-grade octagonal Suzhou classical pagoda (北寺塔 / 虎丘云岩寺塔 /
+   * 罗汉院双塔 / 瑞光塔) with 2-tier Xumizuo stone podium, whitewashed brick shaft, dark
+   * timber gallery balconies & arched portals, concave upturned flying eaves with corner
+   * hip flares, and multi-ring bronze-gold Xianglun spire — merged into just 4 draw calls.
+   */
   private buildPagodaSilhouette(
     stories: number,
     totalHeight: number,
     baseRadius: number,
     bodyMat: THREE.MeshStandardMaterial,
     eaveMat: THREE.MeshStandardMaterial,
+    galleryMat: THREE.MeshStandardMaterial,
+    spireMat: THREE.MeshStandardMaterial,
     leanRad = 0,
   ): THREE.Group {
     const root = new THREE.Group();
@@ -2784,48 +2935,407 @@ export class GardenSceneEngine {
     tower.rotation.z = leanRad;
     root.add(tower);
 
-    // Octagonal stone podium
-    const podiumH = Math.max(1.2, totalHeight * 0.08);
-    const podium = new THREE.Mesh(
-      new THREE.CylinderGeometry(baseRadius * 1.18, baseRadius * 1.32, podiumH, 8),
-      bodyMat,
-    );
-    podium.position.y = podiumH * 0.5;
-    tower.add(podium);
+    const shaftGeos: THREE.BufferGeometry[] = [];
+    const galleryGeos: THREE.BufferGeometry[] = [];
+    const eaveGeos: THREE.BufferGeometry[] = [];
+    const spireGeos: THREE.BufferGeometry[] = [];
 
+    const pushGeo = (
+      bucket: THREE.BufferGeometry[],
+      geo: THREE.BufferGeometry,
+      x = 0,
+      y = 0,
+      z = 0,
+      rx = 0,
+      ry = 0,
+      rz = 0,
+    ) => {
+      if (rx) geo.rotateX(rx);
+      if (ry) geo.rotateY(ry);
+      if (rz) geo.rotateZ(rz);
+      if (x || y || z) geo.translate(x, y, z);
+      bucket.push(geo);
+    };
+
+    // 1. Two-tier stepped octagonal stone Xumizuo podium (须弥座台基)
+    const podiumH = Math.max(1.3, totalHeight * 0.085);
+    pushGeo(
+      shaftGeos,
+      new THREE.CylinderGeometry(baseRadius * 1.32, baseRadius * 1.44, podiumH * 0.52, 8),
+      0,
+      podiumH * 0.26,
+      0,
+    );
+    pushGeo(
+      galleryGeos,
+      new THREE.CylinderGeometry(baseRadius * 1.24, baseRadius * 1.26, podiumH * 0.22, 8),
+      0,
+      podiumH * 0.62,
+      0,
+    );
+    pushGeo(
+      shaftGeos,
+      new THREE.CylinderGeometry(baseRadius * 1.30, baseRadius * 1.26, podiumH * 0.28, 8),
+      0,
+      podiumH * 0.86,
+      0,
+    );
+
+    // 2. Multi-story octagonal brick shaft + dark timber gallery bands + upturned flying eaves
     let y = podiumH;
-    const shaftTotal = totalHeight * 0.78;
+    const shaftTotal = totalHeight * 0.72;
     const storyH = shaftTotal / stories;
     for (let i = 0; i < stories; i++) {
-      const taper = 1 - (i / Math.max(1, stories)) * 0.44;
+      const taper = 1 - Math.pow(i / Math.max(1, stories), 0.92) * 0.42;
       const rBot = baseRadius * taper;
-      const rTop = baseRadius * (taper - 0.035);
-      const h = storyH * (1 - i * 0.025);
+      const rTop = baseRadius * (taper - 0.032);
+      const h = storyH * (1 - i * 0.022);
 
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 8), bodyMat);
-      core.position.y = y + h * 0.5;
-      tower.add(core);
+      // Whitewashed octagonal brick story shaft
+      pushGeo(shaftGeos, new THREE.CylinderGeometry(rTop, rBot, h * 0.9, 8), 0, y + h * 0.45, 0);
 
-      const eave = new THREE.Mesh(
-        new THREE.ConeGeometry(rBot * 1.42, Math.max(0.42, h * 0.42), 8),
-        eaveMat,
+      // Dark-timber gallery balcony floor & railing ring (平座木构腰檐)
+      pushGeo(
+        galleryGeos,
+        new THREE.CylinderGeometry(rBot * 1.18, rBot * 1.13, Math.max(0.14, h * 0.11), 8),
+        0,
+        y + h * 0.06,
+        0,
       );
-      eave.position.y = y + h * 0.96;
-      tower.add(eave);
+      pushGeo(
+        galleryGeos,
+        new THREE.CylinderGeometry(rBot * 1.14, rBot * 1.14, Math.max(0.14, h * 0.13), 8, 1, true),
+        0,
+        y + h * 0.20,
+        0,
+      );
 
-      y += h * 0.92;
+      // Upper dougong shadow bracket collar directly beneath the curved eave
+      pushGeo(
+        galleryGeos,
+        new THREE.CylinderGeometry(rTop * 1.12, rTop * 1.05, Math.max(0.15, h * 0.14), 8),
+        0,
+        y + h * 0.76,
+        0,
+      );
+
+      // 4 dark recessed arched doorway/window portals on alternating octagonal faces
+      const portalW = Math.max(0.24, rBot * 0.34);
+      const portalH = h * 0.46;
+      const faceDist = ((rBot + rTop) * 0.5) * Math.cos(Math.PI / 8) + 0.02;
+      const rotOffset = (i % 2) * (Math.PI / 4);
+      for (let f = 0; f < 4; f++) {
+        const ang = rotOffset + (f * Math.PI) / 2 + Math.PI / 8;
+        pushGeo(
+          galleryGeos,
+          new THREE.BoxGeometry(portalW, portalH, 0.10),
+          Math.sin(ang) * faceDist,
+          y + h * 0.44,
+          Math.cos(ang) * faceDist,
+          0,
+          ang,
+          0,
+        );
+      }
+
+      // Concave upturned octagonal flying eave roof (八角飞檐翘角)
+      // Ordered bottom-to-top so LatheGeometry winds outward/upward front-faces cleanly!
+      const eaveTopY = y + h * 1.06;
+      const eaveDrop = Math.max(0.36, h * 0.38);
+      const eaveUpturn = Math.max(0.08, h * 0.09);
+      const rOut = rBot * 1.48;
+      const profile = [
+        new THREE.Vector2(rTop * 0.98, eaveTopY - eaveDrop * 0.68),
+        new THREE.Vector2(rOut * 0.97, eaveTopY - eaveDrop - 0.05),
+        new THREE.Vector2(rOut, eaveTopY - eaveDrop * 0.92 + eaveUpturn),
+        new THREE.Vector2(rBot * 1.30, eaveTopY - eaveDrop * 0.88),
+        new THREE.Vector2(rBot * 1.09, eaveTopY - eaveDrop * 0.52),
+        new THREE.Vector2(Math.max(0.08, rTop * 0.94), eaveTopY),
+      ];
+      pushGeo(eaveGeos, new THREE.LatheGeometry(profile, 8));
+
+      // 8 subtle upturned corner hip-ridge ornaments (角脊翘尾) at the 8 octagonal vertices
+      const tipY = eaveTopY - eaveDrop * 0.90 + eaveUpturn * 1.35;
+      const finLen = Math.max(0.22, rBot * 0.24);
+      const finThick = Math.max(0.07, rBot * 0.075);
+      for (let k = 0; k < 8; k++) {
+        const phi = (k * Math.PI) / 4;
+        const rxPos = Math.sin(phi) * (rOut * 0.96);
+        const rzPos = Math.cos(phi) * (rOut * 0.96);
+        const fin = new THREE.BoxGeometry(finThick, finThick * 1.1, finLen);
+        fin.rotateX(-0.34);
+        fin.rotateY(phi);
+        fin.translate(rxPos, tipY, rzPos);
+        eaveGeos.push(fin);
+      }
+
+      y += h * 0.91;
     }
 
-    // Finial / Spire (塔刹)
-    const spireH = Math.max(2.2, totalHeight * 0.16);
-    const spire = new THREE.Mesh(
-      new THREE.ConeGeometry(baseRadius * 0.22, spireH, 8),
-      eaveMat,
+    // Top pyramid cap roof sealing the final story into the spire base
+    const topR = baseRadius * 0.56;
+    const capH = Math.max(0.85, storyH * 0.55);
+    pushGeo(eaveGeos, new THREE.ConeGeometry(topR * 1.15, capH, 8), 0, y + capH * 0.45, 0);
+    y += capH * 0.85;
+
+    // 3. Slender multi-ring bronze-gold Xianglun Spire (覆钵 + 相轮 + 宝珠塔刹)
+    const spireH = Math.max(2.6, totalHeight * 0.20);
+    // Inverted lotus bowl (覆钵)
+    pushGeo(
+      spireGeos,
+      new THREE.CylinderGeometry(topR * 0.24, topR * 0.44, spireH * 0.14, 8),
+      0,
+      y + spireH * 0.07,
+      0,
     );
-    spire.position.y = y + spireH * 0.5;
-    tower.add(spire);
+    // Central slender bronze finial mast
+    pushGeo(
+      spireGeos,
+      new THREE.CylinderGeometry(baseRadius * 0.028, baseRadius * 0.085, spireH * 0.92, 8),
+      0,
+      y + spireH * 0.50,
+      0,
+    );
+    // 6 tapering stacked circular Xianglun wheel discs (相轮)
+    for (let r = 0; r < 6; r++) {
+      const f = r / 5;
+      const discR = topR * (0.34 - f * 0.16);
+      const discY = y + spireH * (0.20 + f * 0.46);
+      pushGeo(
+        spireGeos,
+        new THREE.CylinderGeometry(discR, discR * 1.04, Math.max(0.08, spireH * 0.032), 10),
+        0,
+        discY,
+        0,
+      );
+    }
+    // Crowning canopy & lotus pearl finial (宝盖 + 宝珠)
+    pushGeo(
+      spireGeos,
+      new THREE.CylinderGeometry(topR * 0.06, topR * 0.24, spireH * 0.08, 8),
+      0,
+      y + spireH * 0.74,
+      0,
+    );
+    pushGeo(
+      spireGeos,
+      new THREE.OctahedronGeometry(Math.max(0.14, topR * 0.16), 1),
+      0,
+      y + spireH * 0.86,
+      0,
+    );
+
+    const addMerged = (geos: THREE.BufferGeometry[], mat: THREE.MeshStandardMaterial, name: string) => {
+      if (geos.length === 0) return;
+      const mesh = new THREE.Mesh(mergeStaticGeos(geos), mat);
+      mesh.name = name;
+      tower.add(mesh);
+    };
+
+    addMerged(shaftGeos, bodyMat, 'pagoda_shaft');
+    addMerged(galleryGeos, galleryMat, 'pagoda_gallery');
+    addMerged(eaveGeos, eaveMat, 'pagoda_eaves');
+    addMerged(spireGeos, spireMat, 'pagoda_spire');
 
     return root;
+  }
+
+  /**
+   * Appends one traditional Suzhou Gusu townhouse (青石勒脚 + 粉墙 + 三叠马头墙 +
+   * 凹曲双坡小青瓦屋面 + 正脊 + 木檐枋 + 上层木格窗) into shared merge buckets.
+   */
+  private appendSuzhouTownhouseGeos(
+    buckets: {
+      wall: THREE.BufferGeometry[];
+      roof: THREE.BufferGeometry[];
+      timber: THREE.BufferGeometry[];
+      window: THREE.BufferGeometry[];
+    },
+    cx: number,
+    cy: number,
+    cz: number,
+    rotY: number,
+    w: number,
+    d: number,
+    eaveH: number,
+    ridgeH: number,
+  ) {
+    const pushPart = (
+      list: THREE.BufferGeometry[],
+      geo: THREE.BufferGeometry,
+      lx: number,
+      ly: number,
+      lz: number,
+      rx = 0,
+      ry = 0,
+      rz = 0,
+    ) => {
+      if (rx) geo.rotateX(rx);
+      if (ry) geo.rotateY(ry);
+      if (rz) geo.rotateZ(rz);
+      geo.translate(lx, ly, lz);
+      if (rotY) geo.rotateY(rotY);
+      geo.translate(cx, cy, cz);
+      list.push(geo);
+    };
+
+    // 1. Qing-stone grounded plinth (青石勒脚)
+    pushPart(buckets.timber, new THREE.BoxGeometry(w + 0.16, 0.44, d + 0.16), 0, 0.19, 0);
+
+    // 2. Whitewashed lime-plaster body (粉墙)
+    const bodyH = Math.max(2.2, eaveH - 0.34);
+    pushPart(buckets.wall, new THREE.BoxGeometry(w, bodyH, d), 0, 0.34 + bodyH * 0.5, 0);
+
+    // 3. Stepped 3-tier Horse-Head Firewall Gables (三叠式马头墙) on both ends (±w/2)
+    const oh = 0.44;
+    const halfRun = d * 0.5 + oh;
+    for (const sx of [-1, 1]) {
+      const gx = sx * (w * 0.5 + 0.04);
+      const t1Top = eaveH + 0.28;
+      const t2Top = eaveH + ridgeH * 0.66 + 0.26;
+      const t3Top = eaveH + ridgeH + 0.60;
+
+      // Full-depth lower firewall tier
+      pushPart(buckets.wall, new THREE.BoxGeometry(0.32, t1Top, d + 0.72), gx, t1Top * 0.5, 0);
+      // Mid stepped shoulder tier
+      const midH = Math.max(0.4, t2Top - (eaveH - 0.1));
+      pushPart(buckets.wall, new THREE.BoxGeometry(0.32, midH, d * 0.68), gx, eaveH - 0.1 + midH * 0.5, 0);
+      // Central ridge peak step
+      const peakH = Math.max(0.4, t3Top - (eaveH + ridgeH * 0.52));
+      pushPart(
+        buckets.wall,
+        new THREE.BoxGeometry(0.32, peakH, d * 0.34),
+        gx,
+        eaveH + ridgeH * 0.52 + peakH * 0.5,
+        0,
+      );
+
+      // Charcoal tile coping caps crowning each horse-head step (马头墙压顶小青瓦)
+      for (const sz of [-1, 1]) {
+        pushPart(
+          buckets.roof,
+          new THREE.BoxGeometry(0.50, 0.13, d * 0.22),
+          gx,
+          t1Top + 0.04,
+          sz * (d * 0.43),
+        );
+        pushPart(
+          buckets.roof,
+          new THREE.BoxGeometry(0.52, 0.14, d * 0.22),
+          gx,
+          t2Top + 0.04,
+          sz * (d * 0.25),
+        );
+      }
+      pushPart(buckets.roof, new THREE.BoxGeometry(0.54, 0.15, d * 0.40), gx, t3Top + 0.05, 0);
+    }
+
+    // 4. Concave-swept dual-slope Suzhou dark-tile roof (双坡凹曲小青瓦屋面 + 正脊)
+    const roofLen = Math.max(1.2, w - 0.04);
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-halfRun, eaveH - 0.08);
+    roofShape.lineTo(-halfRun * 0.52, eaveH + ridgeH * 0.38);
+    roofShape.lineTo(0, eaveH + ridgeH);
+    roofShape.lineTo(halfRun * 0.52, eaveH + ridgeH * 0.38);
+    roofShape.lineTo(halfRun, eaveH - 0.08);
+    roofShape.lineTo(halfRun, eaveH - 0.24);
+    roofShape.lineTo(halfRun * 0.52, eaveH + ridgeH * 0.22);
+    roofShape.lineTo(0, eaveH + ridgeH - 0.18);
+    roofShape.lineTo(-halfRun * 0.52, eaveH + ridgeH * 0.22);
+    roofShape.lineTo(-halfRun, eaveH - 0.24);
+    roofShape.closePath();
+
+    // three@0.175.0 requires bevelEnabled: true with tiny bevel to emit front/back cap faces cleanly
+    const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
+      depth: roofLen,
+      bevelEnabled: true,
+      bevelThickness: 0.002,
+      bevelSize: 0.002,
+      bevelSegments: 1,
+      curveSegments: 1,
+    });
+    roofGeo.rotateY(Math.PI / 2);
+    roofGeo.translate(-roofLen * 0.5, 0, 0);
+    if (rotY) roofGeo.rotateY(rotY);
+    roofGeo.translate(cx, cy, cz);
+    buckets.roof.push(roofGeo);
+
+    // Raised crisp central roof ridge beam (正脊)
+    pushPart(buckets.roof, new THREE.BoxGeometry(roofLen, 0.22, 0.24), 0, eaveH + ridgeH + 0.08, 0);
+
+    // 5. Dark chestnut eave fascia & traditional framed upper windows (檐枋 + 花格木窗)
+    const nWin = w >= 7.6 ? 3 : 2;
+    const winY = eaveH >= 4.0 ? eaveH - 1.12 : eaveH - 1.24;
+    for (const sz of [-1, 1]) {
+      const fz = sz * (d * 0.5 + 0.03);
+      pushPart(buckets.timber, new THREE.BoxGeometry(w - 0.16, 0.22, 0.14), 0, eaveH - 0.14, fz);
+
+      for (let wi = 0; wi < nWin; wi++) {
+        const wx = ((wi + 0.5) / nWin - 0.5) * (w - 1.8);
+        pushPart(buckets.timber, new THREE.BoxGeometry(1.16, 1.06, 0.08), wx, winY, fz);
+        pushPart(
+          buckets.window,
+          new THREE.BoxGeometry(0.94, 0.84, 0.10),
+          wx,
+          winY,
+          fz + sz * 0.015,
+        );
+        pushPart(
+          buckets.timber,
+          new THREE.BoxGeometry(1.26, 0.10, 0.18),
+          wx,
+          winY - 0.55,
+          fz + sz * 0.03,
+        );
+      }
+    }
+  }
+
+  private isMountainGarden(bp: GardenBlueprint): boolean {
+    const combined = `${bp.gardenId ?? ''} ${bp.name ?? ''} ${bp.geoContext?.district ?? ''}`;
+    if (
+      /tianping|huqiu|yongcui|lingyan|dongshan|xishan|qionglong|guangfu|shihu|yushan|天平|虎丘|拥翠|灵岩|东山|西山|太湖|穹窿|光福|石湖|山庄/i.test(
+        combined,
+      )
+    ) {
+      if (/huanxiu|环秀/i.test(combined)) return false;
+      return true;
+    }
+    const dist = bp.geoContext?.district ?? '';
+    if (!dist) return false;
+    return !/姑苏|常熟|吴江|太仓|昆山|张家港|木渎/i.test(dist);
+  }
+
+  private syncUrbanBackdropAtmosphere() {
+    if (this.urbanBackdropMats.length === 0) return;
+    const { timeOfDay, weather } = this.atmosphere;
+    const hasSnow = weather === 'snow';
+    const isRain = weather === 'rain';
+    const isNight = timeOfDay === 'night';
+    const isSunset = timeOfDay === 'sunset';
+
+    for (const entry of this.urbanBackdropMats) {
+      if (entry.role === 'wall') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xe5eaee : isNight ? 0x263445 : isSunset ? 0xdec8b5 : isRain ? 0xb4bcbd : 0xe9e5dc,
+        );
+        entry.mat.roughness = isRain ? 0.62 : 0.9;
+      } else if (entry.role === 'roof') {
+        entry.mat.color.setHex(
+          hasSnow ? 0xd5dfe8 : isNight ? 0x16212e : isSunset ? 0x4b4146 : isRain ? 0x2f383f : 0x3b444c,
+        );
+        entry.mat.roughness = isRain ? 0.36 : 0.78;
+      } else if (entry.role === 'timber') {
+        entry.mat.color.setHex(
+          hasSnow ? 0x5c5854 : isNight ? 0x1d232b : isSunset ? 0x4c372d : isRain ? 0x342a23 : 0x47382e,
+        );
+        entry.mat.roughness = isRain ? 0.45 : 0.85;
+      } else {
+        entry.mat.color.setHex(isNight ? 0x3a2d20 : isSunset ? 0x4a392d : 0x2a3136);
+        entry.mat.emissive.setHex(isNight ? 0xffa64d : isSunset ? 0xd98a3c : 0x000000);
+        entry.mat.emissiveIntensity = isNight ? 0.72 : isSunset ? 0.32 : 0;
+      }
+    }
   }
 
   private rebuildBorrowedScenery(bp: GardenBlueprint) {
@@ -2847,12 +3357,14 @@ export class GardenSceneEngine {
 
     const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-    const pagodaMat = this.addBorrowedMat(0x5d6a70, 'pagoda', 0.95);
-    const pagodaEaveMat = this.addBorrowedMat(0x455159, 'roof', 0.95);
-    const wallMat = this.addBorrowedMat(0xcbd2d0, 'wall', 0.94);
-    const roofMat = this.addBorrowedMat(0x455159, 'roof', 0.95);
+    const pagodaMat = this.addBorrowedMat(0xdcd7cd, 'pagoda', 0.98);
+    const pagodaGalleryMat = this.addBorrowedMat(0x483b33, 'gallery', 0.98);
+    const pagodaEaveMat = this.addBorrowedMat(0x3e4952, 'roof', 0.98);
+    const pagodaSpireMat = this.addBorrowedMat(0xa68b56, 'spire', 0.99);
+    const wallMat = this.addBorrowedMat(0xe4e0d8, 'wall', 0.96);
+    const roofMat = this.addBorrowedMat(0x3e4952, 'roof', 0.97);
     const hillMat = this.addBorrowedMat(0x8fa4a8, 'hill', 0.92);
-    const canalMat = this.addBorrowedMat(0x3c676b, 'water', 0.88);
+    const canalMat = this.addBorrowedMat(0x264742, 'water', 0.90);
     const cbdMat = this.addBorrowedMat(0x8fa7b6, 'modern', 0.72);
 
     // 1. 北寺塔 (Bao'en Temple 9-Story Pagoda, 31.3242, 120.6206) — clear in front of 74m ridge ring
@@ -2860,42 +3372,58 @@ export class GardenSceneEngine {
       const { distM, dirX, dirZ } = computeBearing(31.3242, 120.6206);
       if (distM >= 150 && distM <= 4000) {
         const placeR = clamp(56 + distM * 0.0038, 56, 67);
-        const h = distM < 950 ? 22.5 : 19.0;
-        const pagoda = this.buildPagodaSilhouette(9, h, 2.0, pagodaMat, pagodaEaveMat);
+        const h = distM < 950 ? 23.5 : 19.8;
+        const pagoda = this.buildPagodaSilhouette(
+          9,
+          h,
+          2.05,
+          pagodaMat,
+          pagodaEaveMat,
+          pagodaGalleryMat,
+          pagodaSpireMat,
+        );
         pagoda.name = 'borrowed_beisi_pagoda';
-        pagoda.position.set(dirX * placeR, -0.78, dirZ * placeR);
+        pagoda.position.set(dirX * placeR, -0.04, dirZ * placeR);
         this.borrowedSceneryGroup.add(pagoda);
       }
     }
 
-    // 2. 虎丘云岩寺塔 (Tiger Hill Leaning Pagoda on mound, 31.3396, 120.5762)
+    // 2. 虎丘云岩寺塔 (Tiger Hill Leaning Pagoda on rounded wooded hill, 31.3396, 120.5762)
+    //    Capped at 3.8km so 留园/西园/山塘 frame Tiger Hill authentically without 5.3km photobombing 拙政园's 北寺塔
     if (bp.gardenId !== 'yongcui-shanzhuang') {
       const { distM, dirX, dirZ } = computeBearing(31.3396, 120.5762);
-      if (distM >= 150 && distM <= 5800) {
-        const placeR = clamp(58 + distM * 0.0045, 58, 86);
-        const moundH = placeR > 70 ? 11.5 : 5.2;
-        const pagodaH = placeR > 70 ? 22.0 : 18.5;
+      if (distM >= 150 && distM <= 3800) {
+        const placeR = clamp(58 + distM * 0.0045, 58, 80);
+        const moundH = placeR > 70 ? 8.2 : 5.4;
+        const moundR = placeR > 70 ? 20 : 15;
+        const pagodaH = placeR > 70 ? 21.5 : 19.2;
         const hillGroup = new THREE.Group();
         hillGroup.name = 'borrowed_tiger_hill_pagoda';
-        hillGroup.position.set(dirX * placeR, -0.82, dirZ * placeR);
+        hillGroup.position.set(dirX * placeR, -0.08, dirZ * placeR);
 
-        const mound = new THREE.Mesh(
-          new THREE.ConeGeometry(placeR > 70 ? 18 : 13, moundH, 12),
-          hillMat,
-        );
-        mound.scale.set(1.3, 1, 0.9);
-        mound.position.y = moundH * 0.45;
+        // Soft rounded wooded dome + flanking low shoulder ridge (authentic lush Tiger Hill profile)
+        const domeGeo = new THREE.SphereGeometry(moundR, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const mound = new THREE.Mesh(domeGeo, hillMat);
+        mound.scale.set(1.38, moundH / moundR, 1.05);
         hillGroup.add(mound);
+
+        const shoulderGeo = new THREE.SphereGeometry(moundR * 0.78, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const shoulder = new THREE.Mesh(shoulderGeo, hillMat);
+        shoulder.scale.set(1.25, (moundH * 0.68) / (moundR * 0.78), 1.0);
+        shoulder.position.set(-dirZ * (moundR * 0.75), 0, dirX * (moundR * 0.75));
+        hillGroup.add(shoulder);
 
         const pagoda = this.buildPagodaSilhouette(
           7,
           pagodaH,
-          1.75,
+          1.78,
           pagodaMat,
           pagodaEaveMat,
+          pagodaGalleryMat,
+          pagodaSpireMat,
           0.044,
         );
-        pagoda.position.y = moundH * 0.85;
+        pagoda.position.y = moundH * 0.92;
         hillGroup.add(pagoda);
         this.borrowedSceneryGroup.add(hillGroup);
       }
@@ -2906,15 +3434,23 @@ export class GardenSceneEngine {
       const { distM, dirX, dirZ } = computeBearing(31.3065, 120.6296);
       if (distM >= 40 && distM <= 2200) {
         const placeR = clamp(53 + distM * 0.0058, 53, 66);
-        const h = distM < 450 ? 20.5 : 17.5;
+        const h = distM < 450 ? 21.2 : 18.2;
         const perpX = -dirZ;
         const perpZ = dirX;
         const twinGroup = new THREE.Group();
         twinGroup.name = 'borrowed_twin_pagodas';
 
         for (const side of [-1, 1]) {
-          const p = this.buildPagodaSilhouette(7, h, 1.35, pagodaMat, pagodaEaveMat);
-          p.position.set(dirX * placeR + perpX * side * 3.1, -0.78, dirZ * placeR + perpZ * side * 3.1);
+          const p = this.buildPagodaSilhouette(
+            7,
+            h,
+            1.38,
+            pagodaMat,
+            pagodaEaveMat,
+            pagodaGalleryMat,
+            pagodaSpireMat,
+          );
+          p.position.set(dirX * placeR + perpX * side * 3.2, -0.04, dirZ * placeR + perpZ * side * 3.2);
           twinGroup.add(p);
         }
         this.borrowedSceneryGroup.add(twinGroup);
@@ -2926,9 +3462,17 @@ export class GardenSceneEngine {
       const { distM, dirX, dirZ } = computeBearing(31.2904, 120.6164);
       if (distM >= 150 && distM <= 2500) {
         const placeR = clamp(55 + distM * 0.0048, 55, 67);
-        const pagoda = this.buildPagodaSilhouette(7, 20.5, 1.85, pagodaMat, pagodaEaveMat);
+        const pagoda = this.buildPagodaSilhouette(
+          7,
+          21.2,
+          1.88,
+          pagodaMat,
+          pagodaEaveMat,
+          pagodaGalleryMat,
+          pagodaSpireMat,
+        );
         pagoda.name = 'borrowed_ruiguang_pagoda';
-        pagoda.position.set(dirX * placeR, -0.78, dirZ * placeR);
+        pagoda.position.set(dirX * placeR, -0.04, dirZ * placeR);
         this.borrowedSceneryGroup.add(pagoda);
       }
     }
@@ -2942,9 +3486,17 @@ export class GardenSceneEngine {
         const perpZ = dirX;
         const hanshan = new THREE.Group();
         hanshan.name = 'borrowed_hanshan_pagoda_bridge';
-        hanshan.position.set(dirX * placeR, -0.78, dirZ * placeR);
+        hanshan.position.set(dirX * placeR, -0.04, dirZ * placeR);
 
-        const pagoda = this.buildPagodaSilhouette(5, 18.5, 1.7, pagodaMat, pagodaEaveMat);
+        const pagoda = this.buildPagodaSilhouette(
+          5,
+          19.2,
+          1.72,
+          pagodaMat,
+          pagodaEaveMat,
+          pagodaGalleryMat,
+          pagodaSpireMat,
+        );
         hanshan.add(pagoda);
 
         // Maple Bridge silhouette beside pagoda
@@ -2962,7 +3514,7 @@ export class GardenSceneEngine {
       }
     }
 
-    // 6. 外河江南水巷街景剪影 (Outer river waterfront streetscape + stone arch bridge)
+    // 6. 外河江南水巷街景剪影 (Outer river waterfront streetscape + authentic semicircular stone arch bridge)
     const waterfrontAngles: Record<string, number[]> = {
       canglangting: [-Math.PI / 2],
       ouyuan: [-Math.PI / 4, 0],
@@ -2976,51 +3528,67 @@ export class GardenSceneEngine {
         const ang = angles[idx];
         const street = new THREE.Group();
         street.name = `borrowed_waterfront_streetscape_${idx}`;
-        street.position.set(Math.cos(ang) * streetRadius, -0.78, Math.sin(ang) * streetRadius);
+        street.position.set(Math.cos(ang) * streetRadius, -0.02, Math.sin(ang) * streetRadius);
         street.rotation.y = -ang + Math.PI / 2;
 
-        // Outer moat ribbon
-        const moat = new THREE.Mesh(new THREE.PlaneGeometry(34, 7.5), canalMat);
+        // Outer moat ribbon sitting cleanly on outer apron
+        const moat = new THREE.Mesh(new THREE.PlaneGeometry(36, 7.6), canalMat);
         moat.rotation.x = -Math.PI / 2;
-        moat.position.set(0, 0.08, -4.5);
+        moat.position.set(0, 0.02, -4.5);
         street.add(moat);
 
-        // Whitewashed Jiangnan canal-side houses with pitched grey tile roofs & horse-head gables
+        // Authentic Jiangnan canal-side stepped Matouqiang townhouses
+        const wfBuckets = {
+          wall: [] as THREE.BufferGeometry[],
+          roof: [] as THREE.BufferGeometry[],
+          timber: [] as THREE.BufferGeometry[],
+          window: [] as THREE.BufferGeometry[],
+        };
         const houses = [
-          { x: -11.5, w: 6.2, h: 3.8, d: 4.2 },
-          { x: -4.2, w: 6.8, h: 4.5, d: 4.5 },
-          { x: 4.0, w: 7.4, h: 4.9, d: 4.6 },
-          { x: 11.8, w: 5.8, h: 3.6, d: 4.0 },
+          { x: -11.5, w: 6.4, h: 3.8, d: 4.3, rh: 1.25 },
+          { x: -4.2, w: 6.9, h: 4.6, d: 4.6, rh: 1.42 },
+          { x: 4.0, w: 7.4, h: 4.9, d: 4.7, rh: 1.50 },
+          { x: 11.8, w: 6.0, h: 3.7, d: 4.1, rh: 1.22 },
         ];
         for (const hs of houses) {
-          const body = new THREE.Mesh(new THREE.BoxGeometry(hs.w, hs.h, hs.d), wallMat);
-          body.position.set(hs.x, hs.h * 0.5, 1.4);
-          street.add(body);
-
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(hs.w * 0.72, 1.85, 4), roofMat);
-          roof.scale.set(1.0, 1, hs.d / hs.w);
-          roof.rotation.y = Math.PI / 4;
-          roof.position.set(hs.x, hs.h + 0.9, 1.4);
-          street.add(roof);
-
-          // Stepped Matouqiang gable cap
-          const gable = new THREE.Mesh(
-            new THREE.BoxGeometry(0.45, hs.h + 0.65, hs.d + 0.35),
-            wallMat,
-          );
-          gable.position.set(hs.x - hs.w * 0.48, (hs.h + 0.65) * 0.5, 1.4);
-          street.add(gable);
+          this.appendSuzhouTownhouseGeos(wfBuckets, hs.x, 0, 1.8, 0, hs.w, hs.d, hs.h, hs.rh);
         }
 
-        // Single-arch Jiangnan stone bridge spanning outer canal
-        const arch = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.6, 2.6, 2.1, 14, 1, false, 0, Math.PI),
-          wallMat,
-        );
-        arch.rotation.z = Math.PI / 2;
-        arch.rotation.y = Math.PI / 2;
-        arch.position.set(0, 0.25, -4.5);
-        street.add(arch);
+        // True non-intersecting semicircular stone canal arch bridge
+        const archShape = new THREE.Shape();
+        archShape.moveTo(-4.4, -0.1);
+        archShape.lineTo(-4.4, 0.35);
+        archShape.quadraticCurveTo(0, 2.55, 4.4, 0.35);
+        archShape.lineTo(4.4, -0.1);
+        archShape.lineTo(2.4, -0.1);
+        for (let s = 0; s <= 20; s++) {
+          const theta = (s / 20) * Math.PI;
+          archShape.lineTo(Math.cos(theta) * 2.4, -0.1 + Math.sin(theta) * 1.15);
+        }
+        archShape.closePath();
+        const archGeo = new THREE.ExtrudeGeometry(archShape, {
+          depth: 2.2,
+          bevelEnabled: true,
+          bevelThickness: 0.002,
+          bevelSize: 0.002,
+          bevelSegments: 1,
+          curveSegments: 16,
+        });
+        archGeo.translate(0, 0, -5.6);
+        wfBuckets.wall.push(archGeo);
+
+        if (wfBuckets.wall.length) {
+          street.add(new THREE.Mesh(mergeStaticGeos(wfBuckets.wall), wallMat));
+        }
+        if (wfBuckets.roof.length) {
+          street.add(new THREE.Mesh(mergeStaticGeos(wfBuckets.roof), roofMat));
+        }
+        if (wfBuckets.timber.length) {
+          street.add(new THREE.Mesh(mergeStaticGeos(wfBuckets.timber), pagodaGalleryMat));
+        }
+        if (wfBuckets.window.length) {
+          street.add(new THREE.Mesh(mergeStaticGeos(wfBuckets.window), pagodaGalleryMat));
+        }
 
         this.borrowedSceneryGroup.add(street);
       }
@@ -3038,20 +3606,33 @@ export class GardenSceneEngine {
         ridge.name = 'borrowed_lingyan_tianping_ridge';
         ridge.position.set(dirX * placeR, -0.82, dirZ * placeR);
 
-        const mainPeak = new THREE.Mesh(new THREE.ConeGeometry(26, 29, 10), hillMat);
-        mainPeak.scale.set(1.45, 1, 0.85);
-        mainPeak.position.y = 13.5;
+        const mainPeak = new THREE.Mesh(
+          new THREE.SphereGeometry(28, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          hillMat,
+        );
+        mainPeak.scale.set(1.45, 25 / 28, 0.92);
         ridge.add(mainPeak);
 
         const perpX = -dirZ;
         const perpZ = dirX;
-        const shoulderPeak = new THREE.Mesh(new THREE.ConeGeometry(20, 22, 9), hillMat);
-        shoulderPeak.scale.set(1.3, 1, 0.8);
-        shoulderPeak.position.set(perpX * 19, 10.2, perpZ * 19);
+        const shoulderPeak = new THREE.Mesh(
+          new THREE.SphereGeometry(22, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          hillMat,
+        );
+        shoulderPeak.scale.set(1.3, 19 / 22, 0.85);
+        shoulderPeak.position.set(perpX * 19, 0, perpZ * 19);
         ridge.add(shoulderPeak);
 
-        const summitPagoda = this.buildPagodaSilhouette(7, 11.5, 1.0, pagodaMat, pagodaEaveMat);
-        summitPagoda.position.y = 26.5;
+        const summitPagoda = this.buildPagodaSilhouette(
+          7,
+          12.2,
+          1.05,
+          pagodaMat,
+          pagodaEaveMat,
+          pagodaGalleryMat,
+          pagodaSpireMat,
+        );
+        summitPagoda.position.y = 24.4;
         ridge.add(summitPagoda);
 
         this.borrowedSceneryGroup.add(ridge);
@@ -3119,12 +3700,18 @@ export class GardenSceneEngine {
     if (this.contextLost) {
       this.backdropForestGroup.clear();
       this.understoryShrubsGroup.clear();
+      this.urbanBackdropMats = [];
       return;
     }
     if (releaseCsm) {
       this.releaseMaterialFromCsm(this.backdropForestGroup);
       this.releaseMaterialFromCsm(this.understoryShrubsGroup);
+    } else if (this.csm) {
+      for (const entry of this.urbanBackdropMats) {
+        this.csm.shaders.delete(entry.mat);
+      }
     }
+    this.urbanBackdropMats = [];
     this.clearOverlayGroup(this.backdropForestGroup);
     this.clearOverlayGroup(this.understoryShrubsGroup);
   }
@@ -3133,32 +3720,48 @@ export class GardenSceneEngine {
     const exploded = this.deconstruct.enabled && this.deconstruct.layerExplosion > 0.08;
     const floraHidden = this.deconstruct.enabled && !this.deconstruct.visibleLayers.flora;
     this.backdropForestGroup.visible = !exploded && !floraHidden;
+    this.borrowedSceneryGroup.visible = !exploded;
+    if (this.outerApronMesh) {
+      this.outerApronMesh.visible = !exploded;
+    }
   }
 
   private rebuildBackdropForest(bp: GardenBlueprint) {
     if (this.contextLost) {
       this.backdropForestGroup.clear();
+      this.urbanBackdropMats = [];
       return;
     }
+    if (this.csm) {
+      for (const entry of this.urbanBackdropMats) {
+        this.csm.shaders.delete(entry.mat);
+      }
+    }
+    this.urbanBackdropMats = [];
     this.clearOverlayGroup(this.backdropForestGroup);
 
     const totalSpan = bp.gridSize * bp.cellSize;
     const half = totalSpan / 2;
 
-    // Preserve clear ±13.5° framing corridors toward distant borrowed pagodas & landmarks
-    const landmarkAzimuths: number[] = [];
+    // Preserve narrow ±9.2° framing corridor ONLY for primary nearby pagodas (北寺塔 / 虎丘塔 / 瑞光塔)
+    // so secondary distant skylines never carve bald green voids in perimeter panoramas!
+    const primaryPagodaAzimuths: number[] = [];
+    const waterfrontAzimuths: number[] = [];
     for (const ch of this.borrowedSceneryGroup.children) {
-      if (/pagoda|tower|skyline/i.test(ch.name)) {
-        landmarkAzimuths.push(Math.atan2(ch.position.z, ch.position.x));
+      const az = Math.atan2(ch.position.z, ch.position.x);
+      if (/beisi_pagoda|tiger_hill_pagoda|ruiguang_pagoda/i.test(ch.name)) {
+        primaryPagodaAzimuths.push(az);
+      } else if (/waterfront/i.test(ch.name)) {
+        waterfrontAzimuths.push(az);
       }
     }
-    const isInLandmarkCorridor = (wx: number, wz: number): boolean => {
-      if (landmarkAzimuths.length === 0) return false;
+    const isInAzimuthCorridor = (wx: number, wz: number, list: number[], halfWidthRad: number): boolean => {
+      if (list.length === 0) return false;
       const a = Math.atan2(wz, wx);
-      for (const b of landmarkAzimuths) {
+      for (const b of list) {
         let diff = Math.abs(a - b);
         if (diff > Math.PI) diff = Math.PI * 2 - diff;
-        if (diff < 0.235) return true;
+        if (diff < halfWidthRad) return true;
       }
       return false;
     };
@@ -3167,6 +3770,153 @@ export class GardenSceneEngine {
     for (let i = 0; i < bp.id.length; i++) {
       seedNum += bp.id.charCodeAt(i) * (i + 1.3);
     }
+
+    // 0. Authentic Suzhou Ancient-City Rooflines (姑苏粉墙黛瓦民居屋脊剪影)
+    //    Nestled 7.2–14.2m outside urban perimeter walls (mountain gardens keep pure wooded ridges!)
+    interface HouseFootprint {
+      cx: number;
+      cz: number;
+      hx: number;
+      hz: number;
+    }
+    const houseFootprints: HouseFootprint[] = [];
+
+    if (!this.isMountainGarden(bp)) {
+      const urbanBuckets = {
+        wall: [] as THREE.BufferGeometry[],
+        roof: [] as THREE.BufferGeometry[],
+        timber: [] as THREE.BufferGeometry[],
+        window: [] as THREE.BufferGeometry[],
+      };
+
+      const isSuboMuseum = bp.gardenId === 'suzhou-museum-garden';
+      const slotsPerSide = Math.max(4, Math.min(7, Math.round(totalSpan / 7.8)));
+
+      for (let side = 0; side < 4; side++) {
+        // Keep I.M. Pei's northern Suzhou Museum canvas wall serene (pure emerald trees behind north wall)
+        if (isSuboMuseum && side === 0) continue;
+
+        const rotY = side === 0 ? 0 : side === 1 ? Math.PI : side === 2 ? Math.PI / 2 : -Math.PI / 2;
+        const alongX = side === 0 || side === 1;
+
+        for (let i = 0; i < slotsPerSide; i++) {
+          const h0 = hash2(seedNum + side * 67.3, i * 29.7 + 3.1);
+          const h1 = hash2(i * 41.1 + side * 19, seedNum + 11.3);
+          const h2 = hash2(seedNum * 0.7 + i * 17.3, side * 53.9 + 5.7);
+
+          // Leave ~10% organic courtyard garden breaks between Gusu townhouse blocks
+          if (h0 < 0.10) continue;
+
+          const frac = (i + 0.5) / slotsPerSide;
+          const jitterAlong = (h1 - 0.5) * (totalSpan / slotsPerSide) * 0.24;
+          const along = -half + 1.5 + frac * (totalSpan - 3.0) + jitterAlong;
+          const out = half + 7.6 + h2 * 5.2;
+
+          const wx = alongX ? along : side === 2 ? -out : out;
+          const wz = side === 0 ? -out : side === 1 ? out : along;
+
+          // Low 3.3–5.2m Gusu townhouses sit cleanly below 20m+ distant pagodas/skylines,
+          // so keep all 4 urban sides continuous (skipping only dedicated outer canal waterfronts!)
+          if (isInAzimuthCorridor(wx, wz, waterfrontAzimuths, 0.34)) continue;
+
+          const hw = 5.6 + h1 * 3.4;
+          const hd = 4.2 + h2 * 1.4;
+          const isTwoStory = h0 > 0.44;
+          const eaveH = isTwoStory ? 4.35 + h2 * 0.95 : 3.25 + h1 * 0.55;
+          const ridgeH = 1.2 + h1 * 0.48;
+
+          this.appendSuzhouTownhouseGeos(urbanBuckets, wx, -0.025, wz, rotY, hw, hd, eaveH, ridgeH);
+
+          // Record axis-aligned world clearance footprint so trees never pierce house roofs
+          houseFootprints.push({
+            cx: wx,
+            cz: wz,
+            hx: (alongX ? hw : hd) * 0.5 + 1.65,
+            hz: (alongX ? hd : hw) * 0.5 + 1.65,
+          });
+
+          // Second staggered distant lane tier for wide panoramic vistas (zero bare outer apron strips!)
+          if (i % 2 === 0 && h1 > 0.22) {
+            const out2 = half + 15.8 + h0 * 4.4;
+            const along2 = along + (h2 - 0.5) * 4.5;
+            const wx2 = alongX ? along2 : side === 2 ? -out2 : out2;
+            const wz2 = side === 0 ? -out2 : side === 1 ? out2 : along2;
+            if (!isInAzimuthCorridor(wx2, wz2, waterfrontAzimuths, 0.34)) {
+              const hw2 = 6.0 + h2 * 3.2;
+              const hd2 = 4.4 + h0 * 1.2;
+              const eaveH2 = 3.6 + h1 * 1.1;
+              this.appendSuzhouTownhouseGeos(urbanBuckets, wx2, -0.025, wz2, rotY, hw2, hd2, eaveH2, 1.32);
+              houseFootprints.push({
+                cx: wx2,
+                cz: wz2,
+                hx: (alongX ? hw2 : hd2) * 0.5 + 1.5,
+                hz: (alongX ? hd2 : hw2) * 0.5 + 1.5,
+              });
+            }
+          }
+
+          // Occasional whitewashed courtyard lane connecting wall (里弄粉墙) beside townhouse
+          if (h2 > 0.42) {
+            const wallLen = 3.2 + h0 * 2.2;
+            const sideDir = h1 > 0.5 ? 1 : -1;
+            const lw = new THREE.BoxGeometry(wallLen, 2.55, 0.32);
+            const lc = new THREE.BoxGeometry(wallLen + 0.12, 0.14, 0.50);
+            const offsetLocal = sideDir * (hw * 0.5 + wallLen * 0.5 - 0.1);
+            const zLocal = hd * 0.28;
+            lw.translate(offsetLocal, 1.275, zLocal);
+            lc.translate(offsetLocal, 2.60, zLocal);
+            if (rotY) {
+              lw.rotateY(rotY);
+              lc.rotateY(rotY);
+            }
+            lw.translate(wx, -0.025, wz);
+            lc.translate(wx, -0.025, wz);
+            urbanBuckets.wall.push(lw);
+            urbanBuckets.roof.push(lc);
+          }
+        }
+      }
+
+      if (urbanBuckets.wall.length > 0) {
+        const uWallMat = new THREE.MeshStandardMaterial({ color: 0xe9e5dc, roughness: 0.9, metalness: 0 });
+        const uRoofMat = new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.78, metalness: 0 });
+        const uTimberMat = new THREE.MeshStandardMaterial({ color: 0x47382e, roughness: 0.85, metalness: 0 });
+        const uWinMat = new THREE.MeshStandardMaterial({ color: 0x2a3136, roughness: 0.45, metalness: 0.08 });
+
+        this.urbanBackdropMats.push(
+          { mat: uWallMat, role: 'wall' },
+          { mat: uRoofMat, role: 'roof' },
+          { mat: uTimberMat, role: 'timber' },
+          { mat: uWinMat, role: 'window' },
+        );
+
+        const addUrbanMesh = (
+          geos: THREE.BufferGeometry[],
+          mat: THREE.MeshStandardMaterial,
+          name: string,
+          castShadow: boolean,
+        ) => {
+          if (geos.length === 0) return;
+          const m = new THREE.Mesh(mergeStaticGeos(geos), mat);
+          m.name = name;
+          m.castShadow = castShadow;
+          m.receiveShadow = true;
+          this.backdropForestGroup.add(m);
+        };
+
+        addUrbanMesh(urbanBuckets.wall, uWallMat, 'urban_suzhou_walls', true);
+        addUrbanMesh(urbanBuckets.roof, uRoofMat, 'urban_suzhou_roofs', true);
+        addUrbanMesh(urbanBuckets.timber, uTimberMat, 'urban_suzhou_timber', false);
+        addUrbanMesh(urbanBuckets.window, uWinMat, 'urban_suzhou_windows', false);
+      }
+    }
+
+    const insideAnyHouse = (wx: number, wz: number): boolean => {
+      for (const f of houseFootprints) {
+        if (Math.abs(wx - f.cx) < f.hx && Math.abs(wz - f.cz) < f.hz) return true;
+      }
+      return false;
+    };
 
     interface TreePlacement {
       x: number;
@@ -3192,13 +3942,16 @@ export class GardenSceneEngine {
       isOuter: boolean,
       idxSeed: number,
     ) => {
-      if (placements.length >= 74) return;
-      if (isInLandmarkCorridor(x, z)) return;
+      if (placements.length >= 96) return;
+      // Keep a crisp ±9.2° framing window strictly for primary nearby pagodas (only skip outer taller trees inside window)
+      if (isOuter && isInAzimuthCorridor(x, z, primaryPagodaAzimuths, 0.16)) return;
+      if (!isOuter && isInAzimuthCorridor(x, z, primaryPagodaAzimuths, 0.12)) return;
+      if (insideAnyHouse(x, z)) return;
       // Avoid tight overlap with existing backdrop trunks
       for (const p of placements) {
         const dx = p.x - x;
         const dz = p.z - z;
-        if (dx * dx + dz * dz < 8.5) return;
+        if (dx * dx + dz * dz < 8.0) return;
       }
       const r0 = hash2(seedNum + idxSeed * 7.13, x * 0.37 + z * 0.51);
       const r1 = hash2(z * 0.43 - seedNum, idxSeed * 11.7 + x * 0.29);
@@ -3211,7 +3964,7 @@ export class GardenSceneEngine {
 
       placements.push({
         x,
-        y: -0.52,
+        y: -0.04,
         z,
         ry: r1 * Math.PI * 2,
         rx: (r0 - 0.5) * 0.06,
@@ -3226,7 +3979,7 @@ export class GardenSceneEngine {
 
     // Staggered dual forest ring outside all 4 perimeter walls (N, S, W, E)
     for (let side = 0; side < 4; side++) {
-      // Inner lush row hugging just beyond the garden perimeter wall (3.8..5.8m)
+      // Inner lush row hugging just beyond the garden perimeter wall (4.35..6.3m)
       for (let i = 0; i < innerPerSide; i++) {
         const frac = (i + 0.5) / innerPerSide;
         const jitterAlong = (hash2(seedNum + side * 31, i * 19.3) - 0.5) * (totalSpan / innerPerSide) * 0.42;
@@ -3238,12 +3991,15 @@ export class GardenSceneEngine {
         pushCandidate(wx, wz, false, side * 100 + i);
       }
 
-      // Outer towering crown tier (7.1..10.4m) filling all gaps between inner trees
+      // Outer towering crown tier (12.6..16.8m behind townhouses or 7.1..10.4m in mountain/gaps)
+      const hasUrbanRow = houseFootprints.length > 0 && !(bp.gardenId === 'suzhou-museum-garden' && side === 0);
       for (let i = 0; i < outerPerSide; i++) {
         const frac = (i + 0.15) / outerPerSide;
         const jitterAlong = (hash2(seedNum + side * 53 + 7, i * 29.1) - 0.5) * (totalSpan / outerPerSide) * 0.38;
         const along = -half - 2.2 + frac * (totalSpan + 4.4) + jitterAlong;
-        const out = half + 7.1 + hash2(i * 37.3 + side * 5, seedNum + 13.7) * 3.3;
+        const out = hasUrbanRow
+          ? half + 11.4 + hash2(i * 37.3 + side * 5, seedNum + 13.7) * 5.2
+          : half + 7.1 + hash2(i * 37.3 + side * 5, seedNum + 13.7) * 3.3;
 
         const wx = side === 0 || side === 1 ? along : side === 2 ? -out : out;
         const wz = side === 0 ? -out : side === 1 ? out : along;
@@ -3251,7 +4007,7 @@ export class GardenSceneEngine {
       }
     }
 
-    // 4 Corner anchor ancient camphors closing diagonal skyline gaps
+    // 4 Corner anchor clusters + outer diagonal wooded pockets closing panoramic skyline gaps
     const cornerSigns: Array<[number, number]> = [
       [-1, -1],
       [1, -1],
@@ -3263,9 +4019,15 @@ export class GardenSceneEngine {
       const cx = sxSign * (half + 4.6 + h * 1.9);
       const cz = szSign * (half + 4.6 + hash2(idx * 29.7, seedNum) * 1.9);
       pushCandidate(cx, cz, true, 900 + idx);
+      pushCandidate(sxSign * (half + 10.2 + h * 2.5), szSign * (half + 9.8 + (1 - h) * 2.4), true, 920 + idx);
     });
 
-    if (placements.length === 0) return;
+    if (placements.length === 0) {
+      this.setupMaterialForCsm(this.backdropForestGroup);
+      this.syncUrbanBackdropAtmosphere();
+      this.syncBackdropForestVisibility();
+      return;
+    }
 
     const pack = this.ensureFoliageEnhancementPack();
     const dummy = new THREE.Object3D();
@@ -3353,6 +4115,7 @@ export class GardenSceneEngine {
 
     this.setupMaterialForCsm(this.backdropForestGroup);
     this.syncFoliageEnhancementAtmosphere();
+    this.syncUrbanBackdropAtmosphere();
     this.syncBackdropForestVisibility();
   }
 
@@ -6021,6 +6784,8 @@ export class GardenSceneEngine {
       this.foliageEnhancementPack = null;
     }
     this.understorySignature = '';
+    this.urbanBackdropMats = [];
+    this.outerApronSpan = 0;
     if (this.csm) {
       for (const light of this.csm.lights) {
         this.stripDisposeListener(light.shadow.map);
