@@ -13,24 +13,18 @@ import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
 import {
   acquireCoupletTexture,
   acquirePlaqueTexture,
-  getBambooLeafSprayTexture,
-  getBananaLeafTexture,
   getBarkTextureSet,
   getLatticeTexture,
-  getLotusPadTexture,
-  getMapleLeafSprayTexture,
-  getPineNeedleTexture,
   getPlasterTextureSet,
   getQingStoneTextureSet,
-  getTaihuStoneTextureSet,
   getTileTextureSet,
   getTimberTextureSet,
-  getWillowFrondTexture,
-  getYellowStoneTextureSet,
   releaseCoupletTexture,
   releasePlaqueTexture,
   type BarkVariant,
 } from './proceduralTextures';
+import { buildRealisticFloraGroup } from './realisticFlora';
+import { buildVolumetricRockeryGroup } from './volumetricRockery';
 
 export type StructuralPartName = 'roof' | 'timber' | 'lattice' | 'foundation';
 
@@ -50,10 +44,10 @@ const TIMBER_HEX: Record<TimberFinish, number> = {
   nanmu: 0x997047,
 };
 
-function markWettable(
-  mat: THREE.MeshStandardMaterial,
+function markWettable<T extends THREE.MeshStandardMaterial>(
+  mat: T,
   wetDarken = 0.16,
-): THREE.MeshStandardMaterial {
+): T {
   mat.userData.wettable = true;
   mat.userData.baseRoughness = mat.roughness;
   mat.userData.baseColorHex = mat.color.getHex();
@@ -2934,134 +2928,6 @@ function buildWallOrGate(
 // Sculpted Taihu Karst (瘦皱漏透), Yellow-Stone Cliffs (斧劈皴) & Pei Sliced Stone
 // ============================================================================
 
-function seededNoise(x: number, y: number, z: number, seed: number): number {
-  const n = Math.sin(x * 2.13 + y * 3.71 + z * 1.97 + seed * 11.3) * 43758.5453;
-  return n - Math.floor(n);
-}
-
-/** Smoothly eroded karst stone geometry with organic lobes, pits, and waist narrowing */
-function createKarstStoneGeo(
-  radius: number,
-  detail: number,
-  scaleX: number,
-  scaleY: number,
-  scaleZ: number,
-  cragginess: number,
-  seed: number,
-): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(radius, detail);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n1 = Math.sin(v.x * 2.8 + seed) * Math.cos(v.y * 2.3 - seed) * Math.sin(v.z * 2.9 + seed * 0.7);
-    const n2 = Math.sin(v.x * 5.7 - seed * 1.3) * Math.cos(v.y * 4.9 + seed) * 0.45;
-    const n3 = (seededNoise(Math.round(v.x * 3), Math.round(v.y * 3), Math.round(v.z * 3), seed) - 0.5) * 0.35;
-    const disp = 1 + (n1 + n2) * cragginess + n3 * cragginess;
-    // Taihu aesthetic: slender pinched waist ("瘦") flaring toward dramatic top cloud crown
-    const ny = v.y / Math.max(0.01, radius);
-    const waistFactor = ny > -0.2 ? 0.85 + 0.32 * Math.max(0, ny) : 0.92;
-    pos.setXYZ(i, v.x * scaleX * disp * waistFactor, v.y * scaleY * disp, v.z * scaleZ * disp * waistFactor);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** Extruded perforated Taihu limestone body with genuine multiple through-cavities ("漏/透") */
-function createPerforatedKarstSlab(
-  width: number,
-  height: number,
-  depth: number,
-  seed: number,
-  holes: Array<{ x: number; y: number; rx: number; ry: number }>,
-): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const steps = 28;
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const ny = Math.sin(a);
-    // Slender lower stem flaring into asymmetrical overhanging top crown
-    const taper = ny > 0 ? 1.0 + ny * 0.34 : 0.74 + (1 + ny) * 0.16;
-    const crag = 1 + 0.18 * Math.sin(a * 5 + seed) + 0.1 * Math.cos(a * 9 - seed);
-    const px = Math.cos(a) * (width * 0.5) * taper * crag;
-    const py = (ny * 0.5 + 0.5) * height;
-    if (i === 0) shape.moveTo(px, py);
-    else shape.lineTo(px, py);
-  }
-  shape.closePath();
-
-  for (const h of holes) {
-    const hole = new THREE.Path();
-    const hSteps = 16;
-    for (let i = 0; i <= hSteps; i++) {
-      const a = -(i / hSteps) * Math.PI * 2;
-      const wobble = 1 + 0.2 * Math.sin(a * 3 + seed + h.x);
-      const px = h.x + Math.cos(a) * h.rx * wobble;
-      const py = h.y + Math.sin(a) * h.ry * wobble;
-      if (i === 0) hole.moveTo(px, py);
-      else hole.lineTo(px, py);
-    }
-    hole.closePath();
-    shape.holes.push(hole);
-  }
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: depth * 0.22,
-    bevelSize: 0.14,
-    bevelSegments: 3,
-    curveSegments: 12,
-  });
-  geo.translate(0, 0, -depth / 2);
-
-  // Displace vertices in 3D so extruded silhouette becomes organic weathered karst!
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const wX = Math.sin(y * 3.1 + z * 2.4 + seed) * 0.09;
-    const wZ = Math.cos(x * 2.8 + y * 2.5 - seed) * 0.14;
-    const wY = Math.sin(x * 3.4 + z * 3.2 + seed) * 0.06;
-    pos.setXYZ(i, x + wX, y + wY, z + wZ);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** Angular cleaved yellow-stone slab (斧劈皴) with flat planar fracture faces */
-function createCleavedSandstoneBlock(
-  w: number,
-  h: number,
-  d: number,
-  seed: number,
-): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  const hw = w / 2;
-  const hh = h / 2;
-  const jitter = (idx: number, amp: number) => Math.sin(seed * 3.1 + idx * 7.7) * amp;
-
-  shape.moveTo(-hw * 0.85, -hh);
-  shape.lineTo(hw * 0.92, -hh * 0.88);
-  shape.lineTo(hw + jitter(1, 0.12), hh * 0.22);
-  shape.lineTo(hw * 0.65 + jitter(2, 0.1), hh);
-  shape.lineTo(-hw * 0.58 + jitter(3, 0.12), hh * 0.88);
-  shape.lineTo(-hw + jitter(4, 0.1), -hh * 0.15);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: d,
-    bevelEnabled: true,
-    bevelThickness: Math.min(0.14, d * 0.18),
-    bevelSize: Math.min(0.12, w * 0.1),
-    bevelSegments: 1,
-  });
-  geo.translate(0, 0, -d / 2);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /** I.M. Pei Suzhou Museum Layered Sliced-Granite Rockery (片石假山) */
 function buildSuboSlicedStone(el: GardenElement): THREE.Group {
   const parts = createStructuralContainer();
@@ -3149,1028 +3015,23 @@ function buildRockery(
     return buildSuboSlicedStone(el);
   }
 
-  const parts = createStructuralContainer();
-  const isYellow = el.rockeryType === '黄石' || variant === 'yellow_hill';
-
-  let mainMat: THREE.MeshStandardMaterial;
-  let secMat: THREE.MeshStandardMaterial;
-  if (isYellow) {
-    const yellowTex = getYellowStoneTextureSet();
-    mainMat = markWettable(
-      new THREE.MeshStandardMaterial({
-        map: yellowTex.map,
-        normalMap: yellowTex.normalMap,
-        normalScale: new THREE.Vector2(1.2, 1.2),
-        roughnessMap: yellowTex.roughnessMap,
-        color: 0xe6d7be,
-        roughness: 0.9,
-        metalness: 0.02,
-        flatShading: true,
-      }),
-      0.2,
-    );
-    secMat = markWettable(
-      new THREE.MeshStandardMaterial({
-        map: yellowTex.map,
-        normalMap: yellowTex.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
-        roughnessMap: yellowTex.roughnessMap,
-        color: 0xb09976,
-        roughness: 0.94,
-        flatShading: true,
-      }),
-      0.22,
-    );
-  } else {
-    const taihuTex = getTaihuStoneTextureSet();
-    mainMat = markWettable(
-      new THREE.MeshStandardMaterial({
-        map: taihuTex.map,
-        normalMap: taihuTex.normalMap,
-        normalScale: new THREE.Vector2(1.2, 1.2),
-        roughnessMap: taihuTex.roughnessMap,
-        ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.62 } : {}),
-        color: 0xd0d6d8,
-        roughness: 0.86,
-        metalness: 0.03,
-      }),
-      0.2,
-    );
-    secMat = markWettable(
-      new THREE.MeshStandardMaterial({
-        map: taihuTex.map,
-        normalMap: taihuTex.normalMap,
-        normalScale: new THREE.Vector2(1.3, 1.3),
-        roughnessMap: taihuTex.roughnessMap,
-        ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.68 } : {}),
-        color: 0x9ca4a7,
-        roughness: 0.92,
-      }),
-      0.22,
-    );
-  }
-
-  const seed = el.x * 3.1 + el.z * 5.7 + el.id.length * 1.3;
-
-  if (variant === 'taihu_peak') {
-    const stoneMat = createStoneMaterial();
-    const snowMat = createSnowMaterial();
-    // Octagonal Xumi pedestal (须弥石座) with recessed waist molding
-    const pedBot = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.16, 0.22, 8), stoneMat);
-    pedBot.position.y = 0.11;
-    const pedWaist = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.14, 8), stoneMat);
-    pedWaist.position.y = 0.29;
-    const pedTop = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.94, 0.14, 8), stoneMat);
-    pedTop.position.y = 0.43;
-    parts.foundation.add(pedBot, pedWaist, pedTop);
-
-    // Multi-cavity sculpted karst limestone slab ("瘦、皱、漏、透", e.g. 冠云峰)
-    const primarySlab = new THREE.Mesh(
-      createPerforatedKarstSlab(1.85, 3.65, 0.72, seed, [
-        { x: -0.18, y: 1.25, rx: 0.26, ry: 0.34 },
-        { x: 0.22, y: 2.15, rx: 0.28, ry: 0.32 },
-        { x: -0.1, y: 2.85, rx: 0.19, ry: 0.24 },
-      ]),
-      mainMat,
-    );
-    primarySlab.position.set(0, 0.48, 0);
-    parts.timber.add(primarySlab);
-
-    // Interlocking perpendicular karst rib giving rich 3D volume from side angles too
-    const crossRib = new THREE.Mesh(
-      createPerforatedKarstSlab(1.25, 2.75, 0.56, seed + 3.4, [
-        { x: 0.04, y: 1.55, rx: 0.22, ry: 0.36 },
-      ]),
-      secMat,
-    );
-    crossRib.position.set(-0.08, 0.48, 0.05);
-    crossRib.rotation.y = Math.PI * 0.42;
-    parts.timber.add(crossRib);
-
-    // Sculpted flanking karst spurs & overhanging cloud crest
-    const crown = new THREE.Mesh(createKarstStoneGeo(0.68, 3, 1.32, 0.88, 0.85, 0.28, seed + 2.3), mainMat);
-    crown.position.set(0.18, 3.85, -0.04);
-    const spurL = new THREE.Mesh(createKarstStoneGeo(0.42, 2, 0.78, 1.35, 0.68, 0.3, seed + 4.1), secMat);
-    spurL.position.set(-0.68, 1.45, 0.24);
-    const spurR = new THREE.Mesh(createKarstStoneGeo(0.38, 2, 0.75, 1.15, 0.65, 0.28, seed + 6.7), mainMat);
-    spurR.position.set(0.66, 1.25, -0.18);
-    parts.timber.add(crown, spurL, spurR);
-
-    const snow = new THREE.Mesh(createKarstStoneGeo(0.55, 2, 1.25, 0.26, 0.82, 0.18, seed), snowMat);
-    snow.position.set(0.18, 4.32, -0.04);
-    snow.userData.winterSnow = true;
-    snow.visible = false;
-    parts.roof.add(snow);
-  } else if (variant === 'yellow_hill') {
-    const stoneMat = createStoneMaterial();
-    const snowMat = createSnowMaterial();
-    const mossMat = new THREE.MeshStandardMaterial({ color: 0x4f7545, roughness: 0.92 });
-    // Stratified angular sandstone cliffs (斧劈皴) with cohesive geological dip
-    const slabs: Array<{ x: number; y: number; z: number; w: number; h: number; d: number; rz: number; ry: number; alt?: boolean }> = [
-      { x: 0.0, y: 0.75, z: 0.0, w: 3.5, h: 1.55, d: 2.2, rz: 0.16, ry: 0.08 },
-      { x: -0.95, y: 1.85, z: -0.25, w: 2.2, h: 1.95, d: 1.65, rz: 0.22, ry: -0.18, alt: true },
-      { x: 0.98, y: 1.45, z: 0.35, w: 2.1, h: 1.45, d: 1.55, rz: 0.14, ry: 0.28 },
-      { x: -0.32, y: 2.95, z: -0.12, w: 1.75, h: 1.85, d: 1.28, rz: 0.2, ry: 0.12 },
-      { x: 0.68, y: 2.35, z: -0.35, w: 1.45, h: 1.35, d: 1.15, rz: 0.18, ry: -0.22, alt: true },
-      { x: -1.65, y: 0.68, z: 0.75, w: 1.45, h: 1.15, d: 1.15, rz: 0.12, ry: 0.32, alt: true },
-      { x: 1.58, y: 0.62, z: -0.58, w: 1.35, h: 1.05, d: 1.05, rz: 0.19, ry: -0.3 },
-      { x: -0.75, y: 1.15, z: 0.85, w: 1.25, h: 0.95, d: 0.95, rz: 0.15, ry: 0.15 },
-      { x: 0.25, y: 3.65, z: -0.05, w: 1.1, h: 1.15, d: 0.85, rz: 0.24, ry: 0.05, alt: true },
-    ];
-
-    slabs.forEach((s, idx) => {
-      const m = new THREE.Mesh(
-        createCleavedSandstoneBlock(s.w, s.h, s.d, seed + idx * 1.9),
-        s.alt ? secMat : mainMat,
-      );
-      m.position.set(s.x, s.y, s.z);
-      m.rotation.set(0.06, s.ry, s.rz);
-      parts.timber.add(m);
-    });
-
-    // Moss cushions nestled into cliff ledges
-    const mossSpots: [number, number, number, number][] = [
-      [-1.05, 1.52, 0.65, 0.38],
-      [0.85, 2.05, 0.35, 0.32],
-      [-0.45, 2.55, 0.45, 0.28],
-    ];
-    for (const [mx, my, mz, mr] of mossSpots) {
-      const moss = new THREE.Mesh(new THREE.SphereGeometry(mr, 8, 5), mossMat);
-      moss.scale.set(1.4, 0.32, 1.1);
-      moss.position.set(mx, my, mz);
-      moss.userData.foliageRole = 'evergreen';
-      parts.roof.add(moss);
-    }
-
-    // Winding stone steps carved into front slope
-    for (let s = 0; s < 5; s++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.42), stoneMat);
-      step.position.set(-0.2 + s * 0.22, 0.22 + s * 0.34, 1.55 - s * 0.24);
-      step.rotation.y = -0.25;
-      parts.foundation.add(step);
-    }
-
-    const snow = new THREE.Mesh(createKarstStoneGeo(0.75, 2, 1.35, 0.24, 0.95, 0.16, seed), snowMat);
-    snow.position.set(0.05, 4.22, -0.08);
-    snow.userData.winterSnow = true;
-    snow.visible = false;
-    parts.roof.add(snow);
-  } else if (variant === 'cave') {
-    const stoneMat = createStoneMaterial();
-
-    const leftPillar = new THREE.Mesh(
-      createPerforatedKarstSlab(1.45, 2.65, 1.45, seed + 1, [{ x: -0.1, y: 1.4, rx: 0.2, ry: 0.28 }]),
-      mainMat,
-    );
-    leftPillar.position.set(-1.38, 0, 0);
-    const rightPillar = new THREE.Mesh(
-      createPerforatedKarstSlab(1.5, 2.55, 1.4, seed + 2.5, [{ x: 0.1, y: 1.25, rx: 0.22, ry: 0.26 }]),
-      secMat,
-    );
-    rightPillar.position.set(1.38, 0, 0.08);
-
-    const archKeystone = new THREE.Mesh(
-      createPerforatedKarstSlab(3.4, 1.45, 1.35, seed + 4.1, [
-        { x: -0.55, y: 0.72, rx: 0.26, ry: 0.22 },
-        { x: 0.65, y: 0.68, rx: 0.24, ry: 0.2 },
-      ]),
-      mainMat,
-    );
-    archKeystone.position.set(0, 2.15, 0);
-
-    const topCrag = new THREE.Mesh(createKarstStoneGeo(0.72, 3, 1.35, 0.85, 0.92, 0.3, seed + 6), secMat);
-    topCrag.position.set(-0.42, 3.65, -0.08);
-
-    parts.timber.add(leftPillar, rightPillar, archKeystone, topCrag);
-
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 2.9), stoneMat);
-    floor.position.set(0, 0.07, 0);
-    parts.foundation.add(floor);
-  } else {
-    // Asymmetric grouping (散点置石) planted into earth with moss base
-    const specs: [number, number, number, number, number, number][] = [
-      [0, 0.58, 0, 1.05, 0.92, 0.86],
-      [0.98, 0.38, 0.45, 0.68, 0.58, 0.62],
-      [-0.88, 0.46, -0.35, 0.82, 0.76, 0.66],
-      [0.25, 0.26, -0.82, 0.58, 0.42, 0.52],
-      [-0.35, 0.24, 0.72, 0.48, 0.36, 0.46],
-    ];
-    specs.forEach(([x, y, z, sx, sy, sz], idx) => {
-      const geo = isYellow
-        ? createCleavedSandstoneBlock(sx * 1.4, sy * 1.4, sz * 1.4, seed + idx * 2.1)
-        : createKarstStoneGeo(0.68, 3, sx, sy, sz, 0.28, seed + idx * 2.1);
-      const rock = new THREE.Mesh(geo, idx % 2 === 1 ? secMat : mainMat);
-      rock.position.set(x, y, z);
-      rock.rotation.y = idx * 0.65;
-      parts.timber.add(rock);
-    });
-  }
-
-  enableShadows(parts.root);
-  return parts.root;
+  return buildVolumetricRockeryGroup(el, variant, {
+    createStoneMaterial,
+    createSnowMaterial,
+    markWettable,
+  });
 }
 
 // ============================================================================
-// Four-Season Flora, Botanical Sprays, Bare Winter Twigs & Lotus Pond with Koi
+// Four-Season Photorealistic Botanical Flora & Lotus Pond with Koi
 // ============================================================================
-
-function tagFoliage(mesh: THREE.Object3D, role: string) {
-  mesh.userData.foliageRole = role;
-  return mesh;
-}
-
-function tagWindSway(
-  obj: THREE.Object3D,
-  kind: 'willow_strand' | 'bamboo_sway' | 'canopy_sway' | 'banana_sway' | 'lotus_sway',
-  phase: number,
-  amp = 1.0,
-) {
-  obj.userData.windSway = {
-    kind,
-    phase,
-    amp,
-    baseRotX: obj.rotation.x,
-    baseRotZ: obj.rotation.z,
-    basePosY: obj.position.y,
-  };
-  return obj;
-}
-
-/** Smooth organic multi-lobe foliage volume (replaces faceted low-poly spheres) */
-function createOrganicCanopyGeo(radius: number, seed: number, sx = 1.0, sy = 0.7, sz = 1.0): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(radius, 2);
-  const pos = geo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const l1 = Math.sin(v.x * 2.7 + seed) * Math.cos(v.z * 2.5 - seed) * 0.16;
-    const l2 = Math.sin(v.y * 3.4 + seed * 1.3) * 0.11;
-    const d = 1 + l1 + l2;
-    pos.setXYZ(i, v.x * sx * d, v.y * sy * d, v.z * sz * d);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** Adds crossed alpha-tested leaf-spray cards around a canopy center for crisp botanical silhouette */
-function addLeafSprayCluster(
-  parent: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  size: number,
-  leafMat: THREE.Material,
-  role: string,
-  windKind: 'canopy_sway' | 'bamboo_sway',
-  seed: number,
-) {
-  const wrap = new THREE.Group();
-  wrap.position.set(x, y, z);
-  const cardGeo = new THREE.PlaneGeometry(size, size);
-  for (let i = 0; i < 3; i++) {
-    const card = new THREE.Mesh(cardGeo, leafMat);
-    card.rotation.set(
-      (i === 2 ? Math.PI * 0.38 : 0.22) + (i - 1) * 0.18,
-      (i / 3) * Math.PI + seed,
-      (i - 1) * 0.25,
-    );
-    wrap.add(card);
-  }
-  tagFoliage(wrap, role);
-  tagWindSway(wrap, windKind, seed, 1.0);
-  parent.add(wrap);
-}
-
-/** Adds a tapered branch tube between two 3D points */
-function addBranchSegment(
-  timberGroup: THREE.Group,
-  p0: THREE.Vector3,
-  p1: THREE.Vector3,
-  rBottom: number,
-  rTop: number,
-  barkMat: THREE.Material,
-  bend = 0.08,
-) {
-  const mid = p0.clone().lerp(p1, 0.5);
-  mid.y += bend;
-  const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
-  const segs = 6;
-  const geo = new THREE.TubeGeometry(curve, segs, (rBottom + rTop) * 0.5, 6, false);
-  const mesh = new THREE.Mesh(geo, barkMat);
-  timberGroup.add(mesh);
-}
-
-const BRANCH_UP_AXIS = new THREE.Vector3(0, 1, 0);
-
-/** Lightweight deterministic recursive L-system forked branch generator (capped <= 16 segments) */
-function buildRecursiveBranches(
-  parent: THREE.Group,
-  origin: THREE.Vector3,
-  dir: THREE.Vector3,
-  length: number,
-  radius: number,
-  depth: number,
-  maxDepth: number,
-  seed: number,
-  barkMat: THREE.Material,
-  budget: { count: number; max: number } = { count: 0, max: 16 },
-): void {
-  if (depth > maxDepth || budget.count >= budget.max || length < 0.14 || radius < 0.008) {
-    return;
-  }
-
-  const normDir = dir.clone().normalize();
-  const end = origin.clone().addScaledVector(normDir, length);
-  const limbGeo = new THREE.CylinderGeometry(radius * 0.68, radius, length, 6);
-  const limb = new THREE.Mesh(limbGeo, barkMat);
-  limb.position.copy(origin).addScaledVector(normDir, length * 0.5);
-  limb.quaternion.setFromUnitVectors(BRANCH_UP_AXIS, normDir);
-  parent.add(limb);
-  budget.count += 1;
-
-  if (depth >= maxDepth || budget.count >= budget.max) return;
-
-  const childCount = depth === 0 ? 3 : 2;
-  const ref = Math.abs(normDir.y) < 0.9 ? BRANCH_UP_AXIS : new THREE.Vector3(1, 0, 0);
-  const tangent = new THREE.Vector3().crossVectors(normDir, ref).normalize();
-  const bitangent = new THREE.Vector3().crossVectors(normDir, tangent).normalize();
-
-  for (let i = 0; i < childCount; i++) {
-    if (budget.count >= budget.max) break;
-    const h1 = seededNoise(depth * 3.7 + i * 5.3, seed, 1.9, seed);
-    const h2 = seededNoise(seed, depth * 4.1 + i * 7.9, 3.1, seed + 2.3);
-    const azimuth = (i / childCount) * Math.PI * 2 + (h1 - 0.5) * 0.9 + seed * 0.37;
-    const spread = 0.44 + h2 * 0.34;
-    const childDir = normDir
-      .clone()
-      .multiplyScalar(Math.cos(spread))
-      .addScaledVector(tangent, Math.cos(azimuth) * Math.sin(spread))
-      .addScaledVector(bitangent, Math.sin(azimuth) * Math.sin(spread))
-      .normalize();
-
-    buildRecursiveBranches(
-      parent,
-      end,
-      childDir,
-      length * (0.64 + h1 * 0.14),
-      radius * 0.66,
-      depth + 1,
-      maxDepth,
-      seed + i * 3.13 + depth * 1.7,
-      barkMat,
-      budget,
-    );
-  }
-}
-
-/** 5-petal plum blossom rosette cluster for twigs */
-function addPlumBlossomSprig(
-  roofGroup: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  petalMat: THREE.Material,
-  stamenMat: THREE.Material,
-  seed: number,
-) {
-  const sprig = new THREE.Group();
-  sprig.position.set(x, y, z);
-  const petalGeo = new THREE.CircleGeometry(0.058, 6);
-  const stamenGeo = new THREE.SphereGeometry(0.02, 5, 4);
-
-  for (let f = 0; f < 4; f++) {
-    const fx = Math.cos(f * 1.9 + seed) * 0.18;
-    const fy = Math.sin(f * 2.3 + seed) * 0.14;
-    const fz = Math.sin(f * 1.4 - seed) * 0.18;
-    const flower = new THREE.Group();
-    flower.position.set(fx, fy, fz);
-    flower.rotation.set(Math.sin(seed + f) * 0.7, f * 1.3, Math.cos(seed + f) * 0.6);
-
-    for (let p = 0; p < 5; p++) {
-      const a = (p / 5) * Math.PI * 2;
-      const petal = new THREE.Mesh(petalGeo, petalMat);
-      petal.position.set(Math.cos(a) * 0.048, Math.sin(a) * 0.048, 0.01);
-      flower.add(petal);
-    }
-    const core = new THREE.Mesh(stamenGeo, stamenMat);
-    core.position.z = 0.018;
-    flower.add(core);
-    sprig.add(flower);
-  }
-  tagFoliage(sprig, 'plum_blossom');
-  tagWindSway(sprig, 'canopy_sway', seed, 0.6);
-  roofGroup.add(sprig);
-}
-
-/** Upright chalice-shaped Yulan magnolia blossom */
-function addMagnoliaBlossomCup(
-  roofGroup: THREE.Group,
-  x: number,
-  y: number,
-  z: number,
-  petalMat: THREE.Material,
-  seed: number,
-) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  const petalGeo = new THREE.SphereGeometry(0.09, 6, 5, 0, Math.PI * 0.65, 0, Math.PI * 0.85);
-  for (let p = 0; p < 6; p++) {
-    const a = (p / 6) * Math.PI * 2 + seed;
-    const petal = new THREE.Mesh(petalGeo, petalMat);
-    petal.position.set(Math.cos(a) * 0.045, 0.05, Math.sin(a) * 0.045);
-    petal.rotation.y = -a;
-    petal.rotation.z = -0.28;
-    petal.scale.set(0.7, 1.45, 0.65);
-    g.add(petal);
-  }
-  tagFoliage(g, 'magnolia_blossom');
-  tagWindSway(g, 'canopy_sway', seed, 0.55);
-  roofGroup.add(g);
-}
-
-/** Sculpted realistic Koi fish (Lathe fusiform body + fins + waving tail) */
-function createRealisticKoi(colorHex: number, seed: number, idx: number): THREE.Group {
-  const koi = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    roughness: 0.28,
-    metalness: 0.08,
-  });
-  const finMat = new THREE.MeshStandardMaterial({
-    color: 0xf7efe4,
-    roughness: 0.4,
-    transparent: true,
-    opacity: 0.82,
-    side: THREE.DoubleSide,
-  });
-  finMat.userData.baseOpacity = 0.82;
-  finMat.userData.alwaysTransparent = true;
-
-  // Fusiform koi body profile along +Y then rotated to +Z forward
-  const profile = [
-    new THREE.Vector2(0.0, 0.24),   // snout
-    new THREE.Vector2(0.042, 0.18), // head
-    new THREE.Vector2(0.062, 0.08), // shoulders
-    new THREE.Vector2(0.056, -0.02),
-    new THREE.Vector2(0.036, -0.14),
-    new THREE.Vector2(0.014, -0.24), // tail peduncle
-  ];
-  const bodyGeo = new THREE.LatheGeometry(profile, 10);
-  bodyGeo.rotateX(Math.PI / 2);
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.scale.set(0.86, 1.05, 1.0);
-  koi.add(body);
-
-  // Dorsal & pectoral fins
-  const dorsal = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.16), finMat);
-  dorsal.rotation.y = Math.PI / 2;
-  dorsal.position.set(0, 0.055, 0.01);
-  koi.add(dorsal);
-
-  for (const sx of [-1, 1]) {
-    const pec = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.06), finMat);
-    pec.rotation.x = -Math.PI / 2;
-    pec.rotation.z = sx * 0.45;
-    pec.position.set(sx * 0.07, -0.01, 0.08);
-    koi.add(pec);
-  }
-
-  // Forked waving caudal tail fin
-  const tailShape = new THREE.Shape();
-  tailShape.moveTo(0, 0);
-  tailShape.lineTo(0.08, 0.11);
-  tailShape.lineTo(0.02, 0.06);
-  tailShape.lineTo(-0.02, 0.11);
-  tailShape.lineTo(-0.08, 0.11);
-  tailShape.closePath();
-  const tailGeo = new THREE.ShapeGeometry(tailShape);
-  tailGeo.rotateX(-Math.PI / 2);
-  tailGeo.rotateZ(Math.PI / 2);
-  const tail = new THREE.Mesh(tailGeo, bodyMat);
-  tail.position.set(0, 0, -0.23);
-  tail.userData.koiTail = { phase: seed + idx * 1.4 };
-  koi.add(tail);
-
-  koi.position.set(0, -0.08, 0);
-  koi.userData.koiSwim = {
-    radius: 0.68 + idx * 0.34,
-    speed: 0.42 + idx * 0.14,
-    phase: idx * 2.1 + seed,
-  };
-  return koi;
-}
 
 function buildFlora(el: GardenElement): THREE.Group {
-  const parts = createStructuralContainer();
-  const kind = el.kind;
-  const seed = el.x * 2.3 + el.z * 4.1 + el.id.length;
-  const snowMat = createSnowMaterial();
-
-  if (kind === 'tree_pine') {
-    const barkMat = createBarkMaterial('pine');
-    const needleMat = new THREE.MeshStandardMaterial({
-      color: 0x2d533d,
-      roughness: 0.86,
-    });
-    const needleCardMat = new THREE.MeshStandardMaterial({
-      map: getPineNeedleTexture(),
-      color: 0x2d533d,
-      transparent: true,
-      alphaTest: 0.32,
-      side: THREE.DoubleSide,
-      roughness: 0.82,
-    });
-
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0.28, 1.1, 0.12),
-      new THREE.Vector3(-0.18, 2.35, -0.08),
-      new THREE.Vector3(0.32, 3.55, 0.15),
-    ]);
-    parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 14, 0.16, 8, false), barkMat));
-    buildRecursiveBranches(
-      parts.timber,
-      new THREE.Vector3(0.06, 2.25, 0.04),
-      new THREE.Vector3(0.14, 1.0, 0.06),
-      0.92,
-      0.085,
-      0,
-      3,
-      seed + 1.1,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-
-    const pads: [number, number, number, number, number][] = [
-      [0.45, 3.7, 0.2, 1.42, 0.46],
-      [-0.82, 2.95, -0.25, 1.22, 0.42],
-      [1.08, 2.55, 0.45, 1.12, 0.38],
-      [-0.15, 4.18, -0.05, 1.02, 0.4],
-      [-0.58, 2.15, 0.72, 0.88, 0.34],
-    ];
-    pads.forEach(([x, y, z, r, h], idx) => {
-      const origin = new THREE.Vector3(x * 0.18, Math.max(1.2, y - 0.55), z * 0.18);
-      addBranchSegment(parts.timber, origin, new THREE.Vector3(x, y - 0.1, z), 0.075, 0.035, barkMat, 0.1);
-
-      const pad = new THREE.Mesh(createOrganicCanopyGeo(r * 0.84, seed + idx, 1.08, h / r, 0.94), needleMat);
-      pad.position.set(x, y, z);
-      tagFoliage(pad, 'evergreen');
-      tagWindSway(pad, 'canopy_sway', seed + idx, 0.45);
-      parts.roof.add(pad);
-
-      // Needle fan cards around cloud rim
-      for (let c = 0; c < 4; c++) {
-        const ca = (c / 4) * Math.PI * 2 + seed + idx;
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.1, r * 0.7), needleCardMat);
-        card.position.set(x + Math.cos(ca) * r * 0.55, y + 0.04, z + Math.sin(ca) * r * 0.55);
-        card.rotation.set(-0.35, -ca + Math.PI / 2, 0);
-        tagFoliage(card, 'evergreen');
-        parts.roof.add(card);
-      }
-
-      const snow = new THREE.Mesh(createOrganicCanopyGeo(r * 0.76, seed + idx, 1.05, 0.22, 0.9), snowMat);
-      snow.position.set(x, y + h * 0.46, z);
-      snow.userData.winterSnow = true;
-      snow.visible = false;
-      parts.roof.add(snow);
-    });
-  } else if (kind === 'tree_willow') {
-    const barkMat = createBarkMaterial('dark');
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0.22, 1.25, 0.25),
-      new THREE.Vector3(0.55, 2.75, 0.5),
-    ]);
-    parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.16, 8, false), barkMat));
-
-    // Arched primary limbs & bare winter twigs (visible in winter!)
-    const crownCenter = new THREE.Vector3(0.55, 2.75, 0.5);
-    buildRecursiveBranches(
-      parts.timber,
-      crownCenter,
-      new THREE.Vector3(0.08, 0.98, 0.06),
-      0.86,
-      0.088,
-      0,
-      3,
-      seed + 2.2,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-    const limbTargets: [number, number, number][] = [
-      [1.45, 3.65, 0.95],
-      [-0.35, 3.55, 0.85],
-      [0.85, 3.75, -0.35],
-      [-0.15, 3.35, -0.15],
-    ];
-    for (const [lx, ly, lz] of limbTargets) {
-      const tip = new THREE.Vector3(lx, ly, lz);
-      addBranchSegment(parts.timber, crownCenter, tip, 0.07, 0.025, barkMat, 0.16);
-      // Fine drooping winter twig shoots
-      for (let t = 0; t < 2; t++) {
-        const twEnd = new THREE.Vector3(
-          lx + (t === 0 ? 0.35 : -0.3),
-          ly - 0.85,
-          lz + (t === 0 ? 0.25 : -0.2),
-        );
-        addBranchSegment(parts.timber, tip, twEnd, 0.02, 0.008, barkMat, 0.08);
-      }
-    }
-
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x6b9454, roughness: 0.85 });
-    const crown = new THREE.Mesh(createOrganicCanopyGeo(1.18, seed, 1.2, 0.72, 1.18), canopyMat);
-    crown.position.set(0.55, 3.35, 0.5);
-    tagFoliage(crown, 'willow');
-    tagWindSway(crown, 'canopy_sway', seed, 0.6);
-    parts.roof.add(crown);
-
-    // 26 gently curved swaying willow frond curtains (柳丝)
-    const frondMat = new THREE.MeshStandardMaterial({
-      map: getWillowFrondTexture(),
-      color: 0x7aa85b,
-      transparent: true,
-      alphaTest: 0.3,
-      side: THREE.DoubleSide,
-      roughness: 0.8,
-    });
-    for (let i = 0; i < 26; i++) {
-      const ang = (i / 26) * Math.PI * 2 + seed * 0.2;
-      const rad = 0.65 + (i % 4) * 0.28;
-      const len = 1.85 + (i % 4) * 0.36;
-      const pivot = new THREE.Group();
-      pivot.position.set(0.55 + Math.cos(ang) * rad, 3.32, 0.5 + Math.sin(ang) * rad);
-      pivot.rotation.y = -ang + Math.PI / 2;
-
-      const strand = new THREE.Mesh(new THREE.PlaneGeometry(0.42, len), frondMat);
-      strand.position.y = -len * 0.5;
-      pivot.add(strand);
-
-      tagFoliage(pivot, 'willow');
-      tagWindSway(pivot, 'willow_strand', seed + i * 0.45, 1.0);
-      parts.roof.add(pivot);
-    }
-  } else if (kind === 'tree_maple') {
-    const barkMat = createBarkMaterial('dark');
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-0.12, 0.95, 0.08),
-      new THREE.Vector3(0.08, 1.78, -0.05),
-    ]);
-    parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 10, 0.13, 7, false), barkMat));
-
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0xb63d2b, roughness: 0.82 });
-    const sprayMat = new THREE.MeshStandardMaterial({
-      map: getMapleLeafSprayTexture(),
-      color: 0xb63d2b,
-      transparent: true,
-      alphaTest: 0.3,
-      side: THREE.DoubleSide,
-      roughness: 0.78,
-    });
-
-    const tiers: [number, number, number, number][] = [
-      [0, 3.0, 0, 1.15],
-      [-0.9, 2.38, 0.35, 0.95],
-      [0.92, 2.52, -0.25, 0.98],
-      [0.25, 2.15, 0.82, 0.82],
-      [-0.45, 3.38, -0.45, 0.85],
-    ];
-    const forkBase = new THREE.Vector3(0.06, 1.68, -0.04);
-    buildRecursiveBranches(
-      parts.timber,
-      forkBase,
-      new THREE.Vector3(0, 1, 0),
-      0.84,
-      0.082,
-      0,
-      3,
-      seed + 3.3,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-    tiers.forEach(([x, y, z, r], idx) => {
-      const tip = new THREE.Vector3(x, y - 0.05, z);
-      addBranchSegment(parts.timber, forkBase, tip, 0.065, 0.02, barkMat, 0.12);
-      // Secondary bare winter twigs
-      addBranchSegment(parts.timber, tip, new THREE.Vector3(x * 1.28, y + 0.25, z * 1.22), 0.02, 0.008, barkMat, 0.05);
-
-      const tuft = new THREE.Mesh(createOrganicCanopyGeo(r * 0.75, seed + idx, 1.22, 0.48, 1.14), leafMat);
-      tuft.position.set(x, y, z);
-      tagFoliage(tuft, 'maple');
-      tagWindSway(tuft, 'canopy_sway', seed + idx, 0.65);
-      parts.roof.add(tuft);
-
-      addLeafSprayCluster(parts.roof, x, y + 0.04, z, r * 1.45, sprayMat, 'maple', 'canopy_sway', seed + idx);
-    });
-  } else if (kind === 'bamboo_grove') {
-    const culmMat = createBarkMaterial('bamboo');
-    const sprayMat = new THREE.MeshStandardMaterial({
-      map: getBambooLeafSprayTexture(),
-      color: 0x4b7446,
-      transparent: true,
-      alphaTest: 0.3,
-      side: THREE.DoubleSide,
-      roughness: 0.76,
-    });
-
-    const culmCount = 13;
-    const nodeRingGeo = new THREE.TorusGeometry(0.044, 0.011, 5, 10);
-    nodeRingGeo.rotateX(Math.PI / 2);
-
-    for (let i = 0; i < culmCount; i++) {
-      const ang = (i / culmCount) * Math.PI * 2 + seed * 0.1;
-      const r = i === 0 ? 0 : 0.22 + (i % 4) * 0.2;
-      const h = 2.65 + (i % 4) * 0.65;
-      const bx = Math.cos(ang) * r;
-      const bz = Math.sin(ang) * r;
-
-      const culmGroup = new THREE.Group();
-      culmGroup.position.set(bx, 0, bz);
-      culmGroup.rotation.z = Math.sin(i * 2.1) * 0.08;
-      culmGroup.rotation.x = Math.cos(i * 1.7) * 0.07;
-
-      const culm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.046, h, 8), culmMat);
-      culm.position.y = h / 2;
-      culmGroup.add(culm);
-
-      // Visible 3D raised bamboo node rings (竹节)
-      const nodes = Math.floor(h / 0.55);
-      for (let n = 1; n <= nodes; n++) {
-        const ring = new THREE.Mesh(nodeRingGeo, culmMat);
-        ring.position.y = n * 0.52;
-        ring.scale.setScalar(1 - (n / (nodes + 2)) * 0.25);
-        culmGroup.add(ring);
-      }
-      parts.timber.add(culmGroup);
-
-      // Fanned bamboo leaf sprays at upper nodes
-      for (let l = 0; l < 2; l++) {
-        addLeafSprayCluster(
-          parts.roof,
-          bx + (l === 0 ? 0.18 : -0.16),
-          h - 0.32 - l * 0.58,
-          bz + 0.08,
-          0.92,
-          sprayMat,
-          'bamboo',
-          'bamboo_sway',
-          seed + i + l * 1.3,
-        );
-      }
-    }
-  } else if (kind === 'tree_plum') {
-    const barkMat = createBarkMaterial('dark');
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(-0.22, 0.95, 0.1),
-      new THREE.Vector3(0.32, 1.95, -0.12),
-      new THREE.Vector3(0.88, 2.58, 0.26),
-    ]);
-    parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.12, 7, false), barkMat));
-
-    const branch2 = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.05, 1.4, 0),
-      new THREE.Vector3(-0.68, 2.1, 0.35),
-      new THREE.Vector3(-1.18, 2.48, 0.55),
-    ]);
-    parts.timber.add(new THREE.Mesh(new THREE.TubeGeometry(branch2, 10, 0.075, 6, false), barkMat));
-    addBranchSegment(parts.timber, new THREE.Vector3(0.28, 1.92, -0.1), new THREE.Vector3(0.15, 2.9, 0.18), 0.05, 0.018, barkMat, 0.1);
-    buildRecursiveBranches(
-      parts.timber,
-      new THREE.Vector3(0.08, 1.45, -0.02),
-      new THREE.Vector3(0.18, 0.94, 0.1),
-      0.78,
-      0.075,
-      0,
-      3,
-      seed + 4.4,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-
-    const blosMat = new THREE.MeshStandardMaterial({ color: 0xd95674, roughness: 0.65, side: THREE.DoubleSide });
-    const stamenMat = new THREE.MeshStandardMaterial({ color: 0xf4d36c, roughness: 0.5 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f7848, roughness: 0.84 });
-
-    const clusters: [number, number, number, number][] = [
-      [0.85, 2.6, 0.25, 0.66],
-      [0.25, 2.25, -0.2, 0.62],
-      [-0.75, 2.25, 0.38, 0.68],
-      [-1.12, 2.5, 0.55, 0.54],
-      [0.15, 2.85, 0.18, 0.6],
-    ];
-    clusters.forEach(([x, y, z, r], idx) => {
-      addPlumBlossomSprig(parts.roof, x, y, z, blosMat, stamenMat, seed + idx);
-      addPlumBlossomSprig(parts.roof, x + 0.18, y + 0.14, z - 0.12, blosMat, stamenMat, seed + idx + 5);
-
-      const leaf = new THREE.Mesh(createOrganicCanopyGeo(r * 0.82, seed + idx, 1.1, 0.65, 1.0), leafMat);
-      leaf.position.set(x, y + 0.04, z);
-      tagFoliage(leaf, 'plum_leaf');
-      tagWindSway(leaf, 'canopy_sway', seed + idx, 0.55);
-      parts.roof.add(leaf);
-    });
-  } else if (kind === 'tree_magnolia') {
-    const barkMat = createBarkMaterial('magnolia');
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 2.05, 9), barkMat);
-    trunk.position.y = 1.02;
-    parts.timber.add(trunk);
-
-    const spots: [number, number, number, number][] = [
-      [0, 3.2, 0, 1.05],
-      [-0.78, 2.55, 0.3, 0.85],
-      [0.82, 2.65, -0.2, 0.88],
-      [0.15, 2.45, 0.75, 0.8],
-    ];
-    const forkBase = new THREE.Vector3(0, 1.95, 0);
-    buildRecursiveBranches(
-      parts.timber,
-      forkBase,
-      new THREE.Vector3(0, 1, 0),
-      0.82,
-      0.08,
-      0,
-      3,
-      seed + 5.5,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f7a4b, roughness: 0.82 });
-    const blosMat = new THREE.MeshStandardMaterial({ color: 0xfbf6ec, roughness: 0.52, side: THREE.DoubleSide });
-
-    spots.forEach(([x, y, z, r], idx) => {
-      addBranchSegment(parts.timber, forkBase, new THREE.Vector3(x, y - 0.1, z), 0.06, 0.02, barkMat, 0.14);
-
-      const leaf = new THREE.Mesh(createOrganicCanopyGeo(r * 0.84, seed + idx, 1.08, 0.72, 1.06), leafMat);
-      leaf.position.set(x, y, z);
-      tagFoliage(leaf, 'magnolia_leaf');
-      tagWindSway(leaf, 'canopy_sway', seed + idx, 0.55);
-      parts.roof.add(leaf);
-
-      // Multiple upright chalice magnolia blossoms per branch cluster
-      for (let b = 0; b < 3; b++) {
-        const ba = (b / 3) * Math.PI * 2 + seed + idx;
-        addMagnoliaBlossomCup(
-          parts.roof,
-          x + Math.cos(ba) * r * 0.42,
-          y + 0.16 + (b % 2) * 0.12,
-          z + Math.sin(ba) * r * 0.42,
-          blosMat,
-          seed + idx + b,
-        );
-      }
-    });
-  } else if (kind === 'tree_osmanthus') {
-    const barkMat = createBarkMaterial('pine');
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 1.65, 9), barkMat);
-    trunk.position.y = 0.82;
-    parts.timber.add(trunk);
-    buildRecursiveBranches(
-      parts.timber,
-      new THREE.Vector3(0, 1.42, 0),
-      new THREE.Vector3(0, 1, 0),
-      0.74,
-      0.078,
-      0,
-      3,
-      seed + 6.6,
-      barkMat,
-      { count: 0, max: 16 },
-    );
-
-    const spots: [number, number, number, number][] = [
-      [0, 2.65, 0, 1.15],
-      [-0.72, 2.15, 0.32, 0.88],
-      [0.75, 2.25, -0.25, 0.88],
-      [0.12, 2.05, -0.68, 0.78],
-    ];
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.82 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8b238, roughness: 0.68 });
-
-    spots.forEach(([x, y, z, r], idx) => {
-      addBranchSegment(parts.timber, new THREE.Vector3(0, 1.45, 0), new THREE.Vector3(x, y - 0.1, z), 0.06, 0.025, barkMat, 0.1);
-
-      const leaf = new THREE.Mesh(createOrganicCanopyGeo(r * 0.88, seed + idx, 1.08, 0.85, 1.05), leafMat);
-      leaf.position.set(x, y, z);
-      tagFoliage(leaf, 'osmanthus_leaf');
-      tagWindSway(leaf, 'canopy_sway', seed + idx, 0.45);
-      parts.roof.add(leaf);
-
-      // Scattered tiny golden osmanthus clusters
-      for (let g = 0; g < 5; g++) {
-        const ga = (g / 5) * Math.PI * 2 + seed + idx;
-        const gold = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), goldMat);
-        gold.position.set(x + Math.cos(ga) * r * 0.62, y + 0.14 + (g % 2) * 0.15, z + Math.sin(ga) * r * 0.62);
-        tagFoliage(gold, 'osmanthus_blossom');
-        parts.roof.add(gold);
-      }
-    });
-  } else if (kind === 'plant_banana') {
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c7d42, roughness: 0.78 });
-    const leafMat = new THREE.MeshStandardMaterial({
-      map: getBananaLeafTexture(),
-      color: 0x4b7d3b,
-      transparent: true,
-      alphaTest: 0.3,
-      roughness: 0.64,
-      side: THREE.DoubleSide,
-    });
-    const stems: [number, number, number][] = [
-      [0, 0, 1.15],
-      [0.36, 0.2, 0.88],
-      [-0.32, -0.18, 0.95],
-    ];
-    for (const [sx, sz, sh] of stems) {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, sh, 8), stemMat);
-      stem.position.set(sx, sh / 2, sz);
-      parts.timber.add(stem);
-
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2 + sx * 2;
-        const bladeGeo = new THREE.PlaneGeometry(0.56, 1.38, 2, 6);
-        const pos = bladeGeo.attributes.position;
-        for (let k = 0; k < pos.count; k++) {
-          const y = pos.getY(k);
-          const t = (y + 0.69) / 1.38;
-          pos.setZ(k, -Math.pow(t, 2.1) * 0.45);
-        }
-        bladeGeo.computeVertexNormals();
-        const blade = new THREE.Mesh(bladeGeo, leafMat);
-        const pivot = new THREE.Group();
-        pivot.position.set(sx, sh, sz);
-        pivot.rotation.y = ang;
-        blade.position.set(0, 0.5, 0.16);
-        blade.rotation.x = 0.68;
-        tagFoliage(blade, 'banana');
-        tagWindSway(blade, 'banana_sway', seed + i + sx, 1.0);
-        pivot.add(blade);
-        parts.roof.add(pivot);
-      }
-    }
-  } else {
-    // Lotus pond with veined notched lily pads, layered curved-petal lotus flowers, and sculpted Koi!
-    const padMat = new THREE.MeshStandardMaterial({
-      map: getLotusPadTexture(),
-      color: 0x49824e,
-      transparent: true,
-      alphaTest: 0.32,
-      roughness: 0.68,
-      side: THREE.DoubleSide,
-    });
-    const petalMat = new THREE.MeshStandardMaterial({ color: 0xf498b0, roughness: 0.52, side: THREE.DoubleSide });
-    const lotusCenterMat = new THREE.MeshStandardMaterial({ color: 0xf2cd5c, roughness: 0.58 });
-
-    // Curved cupped lotus petal geometry
-    const petalGeo = new THREE.SphereGeometry(0.075, 6, 5, 0, Math.PI * 0.65, 0, Math.PI * 0.85);
-
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2 + seed;
-      const dist = 0.32 + (i % 4) * 0.42;
-      const rad = 0.46 + (i % 3) * 0.14;
-      const pad = new THREE.Mesh(new THREE.PlaneGeometry(rad, rad), padMat);
-      pad.rotation.x = -Math.PI / 2 + Math.sin(i * 1.7) * 0.04;
-      pad.rotation.z = ang;
-      pad.position.set(Math.cos(ang) * dist, 0.025 + (i % 3) * 0.018, Math.sin(ang) * dist);
-      tagFoliage(pad, 'lotus_pad');
-      tagWindSway(pad, 'lotus_sway', seed + i, 1.0);
-      parts.roof.add(pad);
-
-      if (i % 3 === 0) {
-        const flower = new THREE.Group();
-        flower.position.set(Math.cos(ang) * (dist * 0.88), 0.24 + (i % 2) * 0.06, Math.sin(ang) * (dist * 0.88));
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.28, 6), padMat);
-        stem.position.y = -0.14;
-        flower.add(stem);
-
-        // Outer & inner lotus petal rings
-        for (let ring = 0; ring < 2; ring++) {
-          const count = ring === 0 ? 7 : 5;
-          for (let p = 0; p < count; p++) {
-            const pa = (p / count) * Math.PI * 2 + ring * 0.4;
-            const petal = new THREE.Mesh(petalGeo, petalMat);
-            petal.position.set(Math.cos(pa) * (0.065 - ring * 0.025), 0.03 + ring * 0.03, Math.sin(pa) * (0.065 - ring * 0.025));
-            petal.rotation.y = -pa;
-            petal.rotation.z = -(0.55 - ring * 0.28);
-            petal.scale.set(0.68, 1.35, 0.68);
-            flower.add(petal);
-          }
-        }
-        const core = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.025, 0.05, 8), lotusCenterMat);
-        core.position.y = 0.04;
-        flower.add(core);
-        tagFoliage(flower, 'lotus_flower');
-        tagWindSway(flower, 'lotus_sway', seed + i + 2, 1.2);
-        parts.roof.add(flower);
-      }
-    }
-
-    const koiColors = [0xdf4826, 0xf4ede0, 0xe88b26, 0xd43a24];
-    for (let k = 0; k < 4; k++) {
-      parts.foundation.add(createRealisticKoi(koiColors[k], seed, k));
-    }
-  }
-
-  enableShadows(parts.root);
-  return parts.root;
+  return buildRealisticFloraGroup(el, {
+    createBarkMaterial,
+    createSnowMaterial,
+    markWettable,
+  });
 }
 
 /** Garden Ornaments: Stone Lantern (古石灯笼) & Stone Table + Stools (青石桌凳) */
@@ -4461,7 +3322,7 @@ function mergeContainerStaticMeshes(container: THREE.Object3D, skipStructuralChi
     }
   });
   for (const oldG of oldGeometries) {
-    if (!survivingGeoms.has(oldG)) {
+    if (!survivingGeoms.has(oldG) && !oldG.userData?.sharedGeometry) {
       oldG.dispose();
     }
   }
@@ -4653,47 +3514,52 @@ const SEASON_COLORS: Record<
     lotusPad: number;
     plumBlossom: number;
     deciduousLeaf: number;
+    osmanthusLeaf: number;
   }
 > = {
   spring: {
-    evergreen: 0x356444,
-    willow: 0x91bf5e,
-    maple: 0x6ca14d,
-    bamboo: 0x52804a,
-    banana: 0x5f9645,
-    lotusPad: 0x5a9152,
-    plumBlossom: 0xe67c95,
-    deciduousLeaf: 0x5d8d4a,
+    evergreen: 0x2b4735,
+    willow: 0x8aa862,
+    maple: 0x617d45,
+    bamboo: 0x4e7045,
+    banana: 0x567841,
+    lotusPad: 0x51784a,
+    plumBlossom: 0xd96b82,
+    deciduousLeaf: 0x567545,
+    osmanthusLeaf: 0x3b593a,
   },
   summer: {
-    evergreen: 0x295239,
-    willow: 0x578846,
-    maple: 0x45743c,
-    bamboo: 0x3e6b3d,
-    banana: 0x457836,
-    lotusPad: 0x3a7343,
-    plumBlossom: 0xd95674,
-    deciduousLeaf: 0x467342,
+    evergreen: 0x254030,
+    willow: 0x587544,
+    maple: 0x436239,
+    bamboo: 0x42613b,
+    banana: 0x456938,
+    lotusPad: 0x3d6640,
+    plumBlossom: 0xc9526b,
+    deciduousLeaf: 0x44633c,
+    osmanthusLeaf: 0x324e32,
   },
   autumn: {
-    evergreen: 0x2f533c,
-    willow: 0xb09f4c,
-    maple: 0xc83724,
-    bamboo: 0x4c6e45,
-    banana: 0x7a8543,
-    lotusPad: 0x6b5d3c,
-    plumBlossom: 0xd95674,
-    deciduousLeaf: 0xa6833c,
+    evergreen: 0x2b4534,
+    willow: 0xa89950,
+    maple: 0x9e3226,
+    bamboo: 0x4a6642,
+    banana: 0x737844,
+    lotusPad: 0x675b3e,
+    plumBlossom: 0xc9526b,
+    deciduousLeaf: 0x99793d,
+    osmanthusLeaf: 0x375235,
   },
   winter: {
-    evergreen: 0x274736,
-    willow: 0x7c7668,
-    maple: 0x6d584b,
-    bamboo: 0x3c5b40,
-    banana: 0x6d6e52,
-    lotusPad: 0x594a34,
-    plumBlossom: 0xcf2f4c,
-    deciduousLeaf: 0x6e604b,
+    evergreen: 0x243d2e,
+    willow: 0x756f62,
+    maple: 0x665448,
+    bamboo: 0x3c543b,
+    banana: 0x66664e,
+    lotusPad: 0x564834,
+    plumBlossom: 0xc22f4b,
+    deciduousLeaf: 0x685b48,
+    osmanthusLeaf: 0x2e452e,
   },
 };
 
@@ -4796,8 +3662,10 @@ export function applyAtmosphereToElementGroup(
       } else if (role === 'lotus_flower') {
         obj.visible = season === 'summer';
       } else if (role === 'lotus_pad') {
-        // Withered lotus pads (残荷) remain visible year-round and shift to bronze/olive in autumn/winter
-        obj.visible = true;
+        // Lush lotus pads spring–autumn; winter transitions to sculpted withered stalks (残荷)
+        obj.visible = season !== 'winter';
+      } else if (role === 'withered_lotus') {
+        obj.visible = season === 'autumn' || season === 'winter';
       } else if (role === 'willow' || role === 'maple' || role === 'banana') {
         // Deciduous trees reveal bare sculpted branch/twig silhouettes in winter!
         obj.visible = season !== 'winter';
@@ -4817,8 +3685,12 @@ export function applyAtmosphereToElementGroup(
         else if (role === 'banana') m.color.setHex(palette.banana);
         else if (role === 'lotus_pad') m.color.setHex(palette.lotusPad);
         else if (role === 'plum_blossom') m.color.setHex(palette.plumBlossom);
+        else if (role === 'osmanthus_leaf') m.color.setHex(palette.osmanthusLeaf);
         else if (role === 'plum_leaf' || role === 'magnolia_leaf') {
           m.color.setHex(palette.deciduousLeaf);
+        }
+        if (role && m.userData.wettable) {
+          m.userData.baseColorHex = m.color.getHex();
         }
 
         if (m.userData.nightGlow) {
@@ -4865,10 +3737,14 @@ export function disposeElementGroup(group: THREE.Object3D): void {
     }
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) geos.add(mesh.geometry);
+      if (mesh.geometry && !mesh.geometry.userData?.sharedGeometry) {
+        geos.add(mesh.geometry);
+      }
       const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mList) {
-        if (m) mats.add(m);
+        if (m && !m.userData?.sharedMaterial) {
+          mats.add(m);
+        }
       }
     }
   });

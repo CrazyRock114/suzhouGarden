@@ -35,6 +35,9 @@ import {
   worldToGrid,
 } from './blueprintGenerator';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
+import { getQingStoneTextureSet, getTaihuStoneTextureSet } from './proceduralTextures';
+import { createShorelineGroundcoverPack } from './realisticFlora';
+import { getVolumetricShorelineBoulderGeometry } from './volumetricRockery';
 
 export interface SceneCallbacks {
   onSelectElement?: (elementId: string | null) => void;
@@ -515,10 +518,48 @@ function releaseCsmShaderChunks() {
   }
 }
 
-// Deterministic hash helper for organic procedural terrain painting
+// Deterministic hash & fast continuous FBM noise helpers for photographic terrain
 function hash2(x: number, y: number): number {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
   return n - Math.floor(n);
+}
+
+function fastHashInt(ix: number, iy: number): number {
+  let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function smoothNoise2D(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const n00 = fastHashInt(ix, iy);
+  const n10 = fastHashInt(ix + 1, iy);
+  const n01 = fastHashInt(ix, iy + 1);
+  const n11 = fastHashInt(ix + 1, iy + 1);
+  const nx0 = n00 + (n10 - n00) * sx;
+  const nx1 = n01 + (n11 - n01) * sx;
+  return nx0 + (nx1 - nx0) * sy;
+}
+
+function fbm2D(x: number, y: number, octaves = 3): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let fx = x;
+  let fy = y;
+  for (let i = 0; i < octaves; i++) {
+    sum += smoothNoise2D(fx, fy) * amp;
+    norm += amp;
+    amp *= 0.5;
+    fx = fx * 2.03 + 17.3;
+    fy = fy * 2.01 - 11.7;
+  }
+  return sum / norm;
 }
 
 // ============================================================================
@@ -591,6 +632,7 @@ export class GardenSceneEngine {
   private terrainRoughnessTex: THREE.CanvasTexture | null = null;
   private shoreDepthTex: THREE.DataTexture | null = null;
   private shorelineGroup: THREE.Group;
+  private groundcoverPack: ReturnType<typeof createShorelineGroundcoverPack> | null = null;
   private waterMesh: THREE.Mesh | null = null;
   private reflector: Reflector;
   private reflectorGeo: THREE.PlaneGeometry;
@@ -1133,6 +1175,10 @@ export class GardenSceneEngine {
     }
 
     this.disposeTerrainResources();
+    if (this.groundcoverPack) {
+      this.groundcoverPack.dispose();
+      this.groundcoverPack = null;
+    }
 
     if (this.gridHelper) {
       this.scene.remove(this.gridHelper);
@@ -1460,13 +1506,17 @@ export class GardenSceneEngine {
       if ((obj as THREE.InstancedMesh).isInstancedMesh) {
         (obj as THREE.InstancedMesh).dispose();
       }
-      if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+      if (
+        mesh.geometry &&
+        !mesh.geometry.userData?.sharedGeometry &&
+        !disposedGeos.has(mesh.geometry)
+      ) {
         disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
-        if (m && !disposedMats.has(m)) {
+        if (m && !m.userData?.sharedMaterial && !disposedMats.has(m)) {
           disposedMats.add(m);
           m.dispose();
         }
@@ -1596,12 +1646,13 @@ export class GardenSceneEngine {
     this.shoreDepthTex = shoreTex;
     this.waterUniforms.tShoreDepth.value = shoreTex;
 
-    // 2. High-res organic Jiangnan terrain diffuse + bump + roughness canvases
+    // 2. High-res photographic Jiangnan terrain diffuse + bump + roughness canvases
     const texSize = Math.min(2048, Math.max(1024, bp.gridSize * 40));
     const step = texSize / bp.gridSize;
     const hasSnow = this.atmosphere.weather === 'snow';
     const isAutumn = this.atmosphere.season === 'autumn';
     const isSpring = this.atmosphere.season === 'spring';
+    const isWinter = this.atmosphere.season === 'winter';
 
     const diffuseCanvas = document.createElement('canvas');
     diffuseCanvas.width = texSize;
@@ -1619,93 +1670,229 @@ export class GardenSceneEngine {
     const rCtx = roughCanvas.getContext('2d');
 
     if (ctx && bCtx && rCtx) {
-      // Base organic ground wash
-      ctx.fillStyle = isAutumn ? '#b7aa90' : '#bfb49c';
-      ctx.fillRect(0, 0, texSize, texSize);
-      bCtx.fillStyle = '#808080';
-      bCtx.fillRect(0, 0, texSize, texSize);
-      rCtx.fillStyle = '#dedede';
-      rCtx.fillRect(0, 0, texSize, texSize);
+      // Pass 1: Continuous per-pixel domain-warped FBM organic soil/moss/mound/waterbed
+      // (Zero repeating grid circles or polka-dot artifacts!)
+      const fbmRes = 512;
+      const baseDiff = document.createElement('canvas');
+      baseDiff.width = fbmRes;
+      baseDiff.height = fbmRes;
+      const bdCtx = baseDiff.getContext('2d');
 
-      // Pass 1: Soft organic ground, moss, mound & pond-bed blends (overlapping feathered dabs eliminate grid edges)
-      for (let r = 0; r < bp.gridSize; r++) {
-        for (let c = 0; c < bp.gridSize; c++) {
-          const cell = bp.terrain[r][c];
-          const cx = (c + 0.5) * step;
-          const cy = (r + 0.5) * step;
+      const baseBump = document.createElement('canvas');
+      baseBump.width = fbmRes;
+      baseBump.height = fbmRes;
+      const bbCtx = baseBump.getContext('2d');
 
-          if (cell === 'water') {
-            const g = ctx.createRadialGradient(cx, cy, step * 0.1, cx, cy, step * 0.9);
-            g.addColorStop(0, '#1a3235');
-            g.addColorStop(1, 'rgba(34, 58, 60, 0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(cx - step, cy - step, step * 2, step * 2);
+      const baseRough = document.createElement('canvas');
+      baseRough.width = fbmRes;
+      baseRough.height = fbmRes;
+      const brCtx = baseRough.getContext('2d');
 
-            // Submerged river pebbles on basin bed
-            for (let p = 0; p < 5; p++) {
-              const px = cx + (hash2(c * 7 + p, r * 11) - 0.5) * step * 0.75;
-              const py = cy + (hash2(r * 13, c * 5 + p) - 0.5) * step * 0.75;
-              ctx.fillStyle = p % 2 === 0 ? 'rgba(66, 84, 80, 0.35)' : 'rgba(22, 34, 36, 0.42)';
-              ctx.beginPath();
-              ctx.ellipse(px, py, step * 0.08, step * 0.055, hash2(p, r) * Math.PI, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            rCtx.fillStyle = '#505050';
-            rCtx.fillRect(c * step, r * step, step + 1, step + 1);
-          } else if (cell === 'moss' || cell === 'mound' || cell === 'ground') {
-            const baseCol =
-              cell === 'ground'
-                ? isAutumn
-                  ? 'rgba(182, 168, 138, 0.86)'
-                  : 'rgba(193, 182, 158, 0.85)'
-                : cell === 'moss'
-                  ? isAutumn
-                    ? 'rgba(116, 120, 74, 0.92)'
-                    : isSpring
-                      ? 'rgba(84, 122, 74, 0.92)'
-                      : 'rgba(72, 108, 68, 0.92)'
-                  : isAutumn
-                    ? 'rgba(124, 114, 72, 0.94)'
-                    : 'rgba(78, 106, 68, 0.94)';
+      if (bdCtx && bbCtx && brCtx) {
+        const dImg = bdCtx.createImageData(fbmRes, fbmRes);
+        const bImg = bbCtx.createImageData(fbmRes, fbmRes);
+        const rImg = brCtx.createImageData(fbmRes, fbmRes);
+        const dData = dImg.data;
+        const bData = bImg.data;
+        const rData = rImg.data;
 
-            const rad = step * (0.82 + hash2(c, r) * 0.25);
-            const grad = ctx.createRadialGradient(cx, cy, step * 0.14, cx, cy, rad);
-            grad.addColorStop(0, baseCol);
-            grad.addColorStop(0.68, baseCol);
-            grad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-            ctx.fill();
+        const gSize = bp.gridSize;
+        const cellSz = bp.cellSize;
 
-            // Subtle dappled moss & earth texture
-            const specks = cell === 'ground' ? 6 : 10;
-            for (let s = 0; s < specks; s++) {
-              const sx = cx + (hash2(c * 17 + s, r * 19) - 0.5) * step * 0.95;
-              const sy = cy + (hash2(r * 23, c * 13 + s) - 0.5) * step * 0.95;
-              const sr = step * (0.06 + hash2(s, r + c) * 0.12);
-              if (cell === 'ground') {
-                ctx.fillStyle = s % 2 === 0 ? 'rgba(148, 136, 112, 0.24)' : 'rgba(214, 204, 182, 0.22)';
-              } else if (isAutumn && s % 3 === 0) {
-                // Subtle autumn fallen leaves on moss
-                ctx.fillStyle = s % 2 === 0 ? 'rgba(186, 114, 52, 0.36)' : 'rgba(162, 68, 44, 0.3)';
-              } else {
-                ctx.fillStyle = s % 2 === 0 ? 'rgba(114, 152, 90, 0.24)' : 'rgba(54, 78, 48, 0.22)';
-              }
-              ctx.beginPath();
-              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-              ctx.fill();
+        // Desaturated photographic Jiangnan seasonal botanical greens (RGB)
+        const mossDeep = isAutumn
+          ? [86, 90, 56]
+          : isWinter
+            ? [76, 84, 62]
+            : isSpring
+              ? [68, 88, 54]
+              : [58, 78, 49];
+        const mossSun = isAutumn
+          ? [122, 114, 72]
+          : isWinter
+            ? [106, 104, 79]
+            : isSpring
+              ? [102, 119, 77]
+              : [88, 108, 69];
+        const humus = [66, 61, 46];
+        const groundLoam = isAutumn ? [174, 162, 138] : [182, 173, 152];
+        const groundDark = isAutumn ? [146, 135, 114] : [154, 146, 128];
+        const pondDeep = [22, 41, 43];
+        const pondSilt = [44, 62, 58];
 
-              bCtx.fillStyle = s % 2 === 0 ? 'rgba(155, 155, 155, 0.35)' : 'rgba(105, 105, 105, 0.35)';
-              bCtx.beginPath();
-              bCtx.arc(sx, sy, sr, 0, Math.PI * 2);
-              bCtx.fill();
-            }
+        // Pre-encode terrain grid into flat numeric codes for fast bilinear FBM sampling
+        // 0=ground, 1=water, 2=moss, 3=mound (paving/path overlaid crisply in Pass 2)
+        const cellCode = new Uint8Array(gSize * gSize);
+        for (let r = 0; r < gSize; r++) {
+          for (let c = 0; c < gSize; c++) {
+            const t = bp.terrain[r][c];
+            cellCode[r * gSize + c] =
+              t === 'water' ? 1 : t === 'moss' ? 2 : t === 'mound' ? 3 : 0;
           }
         }
+
+        for (let py = 0; py < fbmRes; py++) {
+          const v = (py + 0.5) / fbmRes;
+          const wz = (v - 0.5) * totalSpan;
+          for (let px = 0; px < fbmRes; px++) {
+            const u = (px + 0.5) / fbmRes;
+            const wx = (u - 0.5) * totalSpan;
+
+            // Multi-scale domain warp to organically meander grass/moss/soil transitions
+            const warpX = (fbm2D(wx * 0.14 + 3.1, wz * 0.14 - 5.4, 2) - 0.5) * 1.45;
+            const warpZ = (fbm2D(wx * 0.14 - 8.2, wz * 0.14 + 4.7, 2) - 0.5) * 1.45;
+            const gu = Math.max(0, Math.min(gSize - 1.001, (wx + warpX + half) / cellSz - 0.5));
+            const gv = Math.max(0, Math.min(gSize - 1.001, (wz + warpZ + half) / cellSz - 0.5));
+
+            const c0 = Math.floor(gu);
+            const r0 = Math.floor(gv);
+            const c1 = Math.min(gSize - 1, c0 + 1);
+            const r1 = Math.min(gSize - 1, r0 + 1);
+            const tx = gu - c0;
+            const tz = gv - r0;
+
+            const k00 = cellCode[r0 * gSize + c0];
+            const k10 = cellCode[r0 * gSize + c1];
+            const k01 = cellCode[r1 * gSize + c0];
+            const k11 = cellCode[r1 * gSize + c1];
+
+            const w00 = (1 - tx) * (1 - tz);
+            const w10 = tx * (1 - tz);
+            const w01 = (1 - tx) * tz;
+            const w11 = tx * tz;
+
+            let waterW = 0;
+            let mossW = 0;
+            let moundW = 0;
+            let groundW = 0;
+            const addW = (k: number, w: number) => {
+              if (k === 1) waterW += w;
+              else if (k === 2) mossW += w;
+              else if (k === 3) moundW += w;
+              else groundW += w;
+            };
+            addW(k00, w00);
+            addW(k10, w10);
+            addW(k01, w01);
+            addW(k11, w11);
+
+            // Multi-scale continuous organic noise fields
+            const macro = fbm2D(wx * 0.085 + 11.2, wz * 0.085 + 2.7, 3);
+            const mid = fbm2D(wx * 0.34 - 4.5, wz * 0.34 + 9.1, 3);
+            const fine = smoothNoise2D(wx * 1.75 + 19.3, wz * 1.75 - 7.4);
+
+            // Organic mossy meadow color
+            const grassMix = Math.max(0, Math.min(1, macro * 0.65 + mid * 0.35));
+            let mR = mossDeep[0] + (mossSun[0] - mossDeep[0]) * grassMix;
+            let mG = mossDeep[1] + (mossSun[1] - mossDeep[1]) * grassMix;
+            let mB = mossDeep[2] + (mossSun[2] - mossDeep[2]) * grassMix;
+
+            // Blend subtle rich damp humus earth patches into shaded/mound slopes
+            const earthPatch = Math.max(0, Math.min(1, (0.38 - mid) * 2.1 + moundW * 0.24));
+            mR = mR + (humus[0] - mR) * earthPatch * 0.52;
+            mG = mG + (humus[1] - mG) * earthPatch * 0.52;
+            mB = mB + (humus[2] - mB) * earthPatch * 0.52;
+
+            // Subtle autumn fallen leaves on mossy ground
+            if (isAutumn && fine > 0.74 && mid > 0.42) {
+              const leafT = (fine - 0.74) / 0.26;
+              mR = mR + (164 - mR) * leafT * 0.48;
+              mG = mG + (96 - mG) * leafT * 0.48;
+              mB = mB + (48 - mB) * leafT * 0.48;
+            }
+
+            // Ground courtyard loam
+            const gMix = macro * 0.55 + fine * 0.45;
+            const gR = groundDark[0] + (groundLoam[0] - groundDark[0]) * gMix;
+            const gG = groundDark[1] + (groundLoam[1] - groundDark[1]) * gMix;
+            const gB = groundDark[2] + (groundLoam[2] - groundDark[2]) * gMix;
+
+            // Pond bed mineral silt & submerged pebbles
+            const pMix = mid * 0.65 + fine * 0.35;
+            const pR = pondDeep[0] + (pondSilt[0] - pondDeep[0]) * pMix;
+            const pG = pondDeep[1] + (pondSilt[1] - pondDeep[1]) * pMix;
+            const pB = pondDeep[2] + (pondSilt[2] - pondDeep[2]) * pMix;
+
+            const vegW = mossW + moundW;
+            const landW = Math.max(0.0001, vegW + groundW);
+            let rCol = (mR * vegW + gR * groundW) / landW;
+            let gCol = (mG * vegW + gG * groundW) / landW;
+            let bCol = (mB * vegW + gB * groundW) / landW;
+
+            // Micro blade/soil contrast
+            const grain = (fine - 0.5) * 16;
+            rCol += grain;
+            gCol += grain;
+            bCol += grain * 0.8;
+
+            // Capillary damp shoreline darkening around water margins
+            const shoreDamp =
+              waterW > 0.03 && waterW < 0.72
+                ? Math.sin(Math.min(1, waterW / 0.72) * Math.PI) * 0.34
+                : 0;
+            rCol *= 1 - shoreDamp;
+            gCol *= 1 - shoreDamp * 0.92;
+            bCol *= 1 - shoreDamp * 0.84;
+
+            // Blend into deep water bed
+            const wBlend = Math.max(0, Math.min(1, (waterW - 0.32) * 2.4));
+            rCol = rCol + (pR - rCol) * wBlend;
+            gCol = gCol + (pG - gCol) * wBlend;
+            bCol = bCol + (pB - bCol) * wBlend;
+
+            let bumpVal = 124 + (mid - 0.5) * 46 + (fine - 0.5) * 34;
+            let roughVal =
+              wBlend > 0.5
+                ? 86
+                : Math.round(218 - shoreDamp * 95 + (fine - 0.5) * 24 - groundW * 12);
+
+            // Continuous wind-swept FBM snow drifts ONLY when weather === 'snow'
+            if (hasSnow && wBlend < 0.55) {
+              const snowField = fbm2D(wx * 0.16 + 5.7, wz * 0.16 - 3.3, 3);
+              const snowCov = Math.max(0, Math.min(1, (0.76 + (snowField - 0.5) * 0.55) * (1 - wBlend * 1.4)));
+              const sR = 236 + (snowField - 0.5) * 18;
+              const sG = 241 + (snowField - 0.5) * 14;
+              const sB = 247 + (snowField - 0.5) * 10;
+              rCol = rCol + (sR - rCol) * snowCov;
+              gCol = gCol + (sG - gCol) * snowCov;
+              bCol = bCol + (sB - bCol) * snowCov;
+              bumpVal = bumpVal + (192 - bumpVal) * snowCov * 0.65;
+              roughVal = roughVal + (226 - roughVal) * snowCov;
+            }
+
+            const idx = (py * fbmRes + px) * 4;
+            dData[idx] = Math.max(0, Math.min(255, Math.round(rCol)));
+            dData[idx + 1] = Math.max(0, Math.min(255, Math.round(gCol)));
+            dData[idx + 2] = Math.max(0, Math.min(255, Math.round(bCol)));
+            dData[idx + 3] = 255;
+
+            const bv = Math.max(0, Math.min(255, Math.round(bumpVal)));
+            bData[idx] = bv;
+            bData[idx + 1] = bv;
+            bData[idx + 2] = bv;
+            bData[idx + 3] = 255;
+
+            const rv = Math.max(40, Math.min(250, Math.round(roughVal)));
+            rData[idx] = rv;
+            rData[idx + 1] = rv;
+            rData[idx + 2] = rv;
+            rData[idx + 3] = 255;
+          }
+        }
+
+        bdCtx.putImageData(dImg, 0, 0);
+        bbCtx.putImageData(bImg, 0, 0);
+        brCtx.putImageData(rImg, 0, 0);
+
+        ctx.imageSmoothingEnabled = true;
+        bCtx.imageSmoothingEnabled = true;
+        rCtx.imageSmoothingEnabled = true;
+        ctx.drawImage(baseDiff, 0, 0, texSize, texSize);
+        bCtx.drawImage(baseBump, 0, 0, texSize, texSize);
+        rCtx.drawImage(baseRough, 0, 0, texSize, texSize);
       }
 
-      // Pass 2: Crisp architectural stone paving (花街铺地) & slate garden paths (青石小径)
+      // Pass 2: Crisp traditional Suzhou stone paving (花街铺地) & damp weathered Qing-stone paths (青石板路)
       for (let r = 0; r < bp.gridSize; r++) {
         for (let c = 0; c < bp.gridSize; c++) {
           const cell = bp.terrain[r][c];
@@ -1714,126 +1901,136 @@ export class GardenSceneEngine {
 
           if (cell === 'paving') {
             const tone = Math.round((hash2(c * 3, r * 5) - 0.5) * 14);
-            ctx.fillStyle = `rgb(${186 + tone}, ${179 + tone}, ${163 + tone})`;
+            // Warm weathered Xuan-mortar bed
+            ctx.fillStyle = `rgb(${168 + tone}, ${161 + tone}, ${147 + tone})`;
             ctx.fillRect(px - 0.5, py - 0.5, step + 1, step + 1);
 
-            // Outer stone border & floral pebble diamond (花街铺地)
-            ctx.strokeStyle = 'rgba(78, 73, 64, 0.34)';
-            ctx.lineWidth = Math.max(1.2, step * 0.045);
-            ctx.strokeRect(px + step * 0.06, py + step * 0.06, step * 0.88, step * 0.88);
+            // Traditional dark grey clay tile strips (青瓦立嵌花街边界)
+            ctx.strokeStyle = 'rgba(62, 62, 58, 0.52)';
+            ctx.lineWidth = Math.max(1.4, step * 0.048);
+            ctx.strokeRect(px + step * 0.05, py + step * 0.05, step * 0.9, step * 0.9);
 
-            ctx.beginPath();
-            ctx.moveTo(px + step * 0.5, py + step * 0.1);
-            ctx.lineTo(px + step * 0.9, py + step * 0.5);
-            ctx.lineTo(px + step * 0.5, py + step * 0.9);
-            ctx.lineTo(px + step * 0.1, py + step * 0.5);
-            ctx.closePath();
-            ctx.fillStyle = `rgba(${162 + tone}, ${156 + tone}, ${144 + tone}, 0.55)`;
-            ctx.fill();
-            ctx.stroke();
-
-            // Inner four-petal plum pebble rosette
-            const pr = step * 0.07;
-            ctx.fillStyle = 'rgba(116, 110, 98, 0.5)';
-            for (const [dx, dy] of [
-              [0, -1],
-              [1, 0],
-              [0, 1],
-              [-1, 0],
-            ]) {
+            // Alternating classic Suzhou Huajie motifs: diamond-begonia & ice-crack tile mosaic
+            if ((r + c) % 2 === 0) {
               ctx.beginPath();
-              ctx.arc(px + step * 0.5 + dx * step * 0.11, py + step * 0.5 + dy * step * 0.11, pr, 0, Math.PI * 2);
+              ctx.moveTo(px + step * 0.5, py + step * 0.08);
+              ctx.lineTo(px + step * 0.92, py + step * 0.5);
+              ctx.lineTo(px + step * 0.5, py + step * 0.92);
+              ctx.lineTo(px + step * 0.08, py + step * 0.5);
+              ctx.closePath();
+              ctx.fillStyle = `rgba(${150 + tone}, ${145 + tone}, ${135 + tone}, 0.58)`;
               ctx.fill();
+              ctx.stroke();
+
+              // Hand-set oval river pebbles (卵石拼花)
+              const pebbles: Array<[number, number, number, string]> = [
+                [0.5, 0.34, 0, '#78756e'],
+                [0.66, 0.5, Math.PI / 2, '#91897c'],
+                [0.5, 0.66, 0, '#6e6d68'],
+                [0.34, 0.5, Math.PI / 2, '#8b8377'],
+                [0.5, 0.5, 0.4, '#b8ae9c'],
+              ];
+              for (const [ox, oy, ang, col] of pebbles) {
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.ellipse(px + ox * step, py + oy * step, step * 0.075, step * 0.052, ang, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            } else {
+              // Subtle ice-crack stone-and-pebble paving (冰裂纹花街)
+              ctx.beginPath();
+              ctx.moveTo(px + step * 0.05, py + step * 0.38);
+              ctx.lineTo(px + step * 0.48, py + step * 0.54);
+              ctx.lineTo(px + step * 0.95, py + step * 0.28);
+              ctx.moveTo(px + step * 0.48, py + step * 0.54);
+              ctx.lineTo(px + step * 0.62, py + step * 0.95);
+              ctx.moveTo(px + step * 0.48, py + step * 0.54);
+              ctx.lineTo(px + step * 0.24, py + step * 0.95);
+              ctx.stroke();
+
+              // Scattered fine pebbles tucked into mortar pockets
+              for (let p = 0; p < 6; p++) {
+                const ox = 0.16 + hash2(c * 13 + p, r * 17) * 0.68;
+                const oy = 0.16 + hash2(r * 19, c * 11 + p) * 0.68;
+                ctx.fillStyle = p % 2 === 0 ? 'rgba(104, 100, 92, 0.52)' : 'rgba(134, 128, 118, 0.46)';
+                ctx.beginPath();
+                ctx.ellipse(px + ox * step, py + oy * step, step * 0.055, step * 0.038, p * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
 
-            bCtx.fillStyle = '#bcbcbc';
-            bCtx.fillRect(px, py, step, step);
-            bCtx.strokeStyle = '#555555';
-            bCtx.lineWidth = Math.max(1.5, step * 0.055);
-            bCtx.strokeRect(px + step * 0.06, py + step * 0.06, step * 0.88, step * 0.88);
+            // Subtle mossy weathering along paving joints
+            ctx.fillStyle = 'rgba(68, 86, 56, 0.16)';
+            ctx.fillRect(px + step * 0.04, py + step * 0.04, step * 0.92, step * 0.06);
 
-            rCtx.fillStyle = '#9a9a9a';
+            bCtx.fillStyle = '#bababa';
+            bCtx.fillRect(px, py, step, step);
+            bCtx.strokeStyle = '#505050';
+            bCtx.lineWidth = Math.max(1.5, step * 0.055);
+            bCtx.strokeRect(px + step * 0.05, py + step * 0.05, step * 0.9, step * 0.9);
+
+            rCtx.fillStyle = '#9c9c9c';
             rCtx.fillRect(px, py, step, step);
+
+            if (hasSnow) {
+              const sA = 0.36 + hash2(c * 7, r * 9) * 0.22;
+              ctx.fillStyle = `rgba(238, 244, 250, ${sA})`;
+              ctx.fillRect(px, py, step, step);
+            }
           } else if (cell === 'path') {
-            // Staggered Qing-stone flagstones (青石板路)
-            ctx.fillStyle = '#7b858b';
+            // Damp weathered Jinshan Qing-stone flagstones (青石板路) with mossy stone crevices
+            ctx.fillStyle = '#4e5a54';
             ctx.fillRect(px - 0.5, py - 0.5, step + 1, step + 1);
 
             const slabs: Array<[number, number, number, number]> =
               (r + c) % 2 === 0
                 ? [
-                    [0.05, 0.05, 0.56, 0.42],
-                    [0.65, 0.05, 0.3, 0.42],
-                    [0.05, 0.52, 0.36, 0.43],
-                    [0.45, 0.52, 0.5, 0.43],
+                    [0.04, 0.04, 0.56, 0.43],
+                    [0.64, 0.04, 0.32, 0.43],
+                    [0.04, 0.51, 0.36, 0.44],
+                    [0.44, 0.51, 0.52, 0.44],
                   ]
                 : [
-                    [0.05, 0.05, 0.44, 0.44],
-                    [0.53, 0.05, 0.42, 0.44],
-                    [0.05, 0.53, 0.6, 0.42],
-                    [0.69, 0.53, 0.26, 0.42],
+                    [0.04, 0.04, 0.44, 0.44],
+                    [0.52, 0.04, 0.44, 0.44],
+                    [0.04, 0.52, 0.6, 0.43],
+                    [0.68, 0.52, 0.28, 0.43],
                   ];
 
             slabs.forEach(([sx, sy, sw, sh], idx) => {
-              const j = Math.round((hash2(c * 11 + idx, r * 7) - 0.5) * 16);
-              ctx.fillStyle = `rgb(${132 + j}, ${142 + j}, ${147 + j})`;
+              const j = Math.round((hash2(c * 11 + idx, r * 7) - 0.5) * 18);
+              ctx.fillStyle = `rgb(${120 + j}, ${129 + j}, ${133 + j})`;
               ctx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
-              ctx.strokeStyle = 'rgba(42, 52, 46, 0.48)';
-              ctx.lineWidth = Math.max(1, step * 0.04);
+
+              // Subtle worn sheen / stone patina inside each flagstone
+              ctx.fillStyle =
+                idx % 2 === 0 ? 'rgba(205, 212, 214, 0.14)' : 'rgba(58, 66, 62, 0.15)';
+              ctx.fillRect(
+                px + (sx + 0.06) * step,
+                py + (sy + 0.06) * step,
+                Math.max(1, (sw - 0.12) * step),
+                Math.max(1, (sh - 0.12) * step),
+              );
+
+              ctx.strokeStyle = 'rgba(46, 58, 46, 0.62)';
+              ctx.lineWidth = Math.max(1.1, step * 0.042);
               ctx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
 
-              bCtx.fillStyle = '#b4b4b4';
+              bCtx.fillStyle = '#b6b6b6';
               bCtx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
-              bCtx.strokeStyle = '#484848';
+              bCtx.strokeStyle = '#444444';
               bCtx.lineWidth = Math.max(1.2, step * 0.045);
               bCtx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
+
+              const rTone = 128 + ((c * 7 + r * 5 + idx * 13) % 28);
+              rCtx.fillStyle = `rgb(${rTone}, ${rTone}, ${rTone})`;
+              rCtx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
             });
 
-            rCtx.fillStyle = '#8e8e8e';
-            rCtx.fillRect(px, py, step, step);
-          }
-        }
-      }
-
-      // Pass 3: Soft radial snow blanket drifts ONLY when weather === 'snow' (never stipple dots!)
-      if (hasSnow) {
-        for (let r = 0; r < bp.gridSize; r++) {
-          for (let c = 0; c < bp.gridSize; c++) {
-            const cell = bp.terrain[r][c];
-            if (cell === 'water') continue;
-            const cx = (c + 0.5) * step;
-            const cy = (r + 0.5) * step;
-
-            const isHardstone = cell === 'paving' || cell === 'path';
-            const centerAlpha = isHardstone ? 0.54 : 0.88;
-            const edgeAlpha = isHardstone ? 0.14 : 0.58;
-            const rad = step * (isHardstone ? 0.82 : 1.05);
-
-            const snowGrad = ctx.createRadialGradient(cx, cy, step * 0.08, cx, cy, rad);
-            snowGrad.addColorStop(0, `rgba(244, 248, 252, ${centerAlpha})`);
-            snowGrad.addColorStop(0.65, `rgba(226, 236, 245, ${edgeAlpha})`);
-            snowGrad.addColorStop(1, 'rgba(220, 232, 242, 0)');
-            ctx.fillStyle = snowGrad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-            ctx.fill();
-
-            if (!isHardstone) {
-              // Gentle wind-swept shadow drift across snow mounds
-              const driftGrad = ctx.createLinearGradient(cx - step * 0.6, cy - step * 0.3, cx + step * 0.6, cy + step * 0.3);
-              driftGrad.addColorStop(0, 'rgba(196, 212, 228, 0.24)');
-              driftGrad.addColorStop(0.5, 'rgba(250, 252, 255, 0.26)');
-              driftGrad.addColorStop(1, 'rgba(204, 218, 232, 0.12)');
-              ctx.fillStyle = driftGrad;
-              ctx.fillRect(c * step - step * 0.2, r * step - step * 0.2, step * 1.4, step * 1.4);
-
-              bCtx.fillStyle = 'rgba(205, 205, 205, 0.55)';
-              bCtx.beginPath();
-              bCtx.arc(cx, cy, step * 0.85, 0, Math.PI * 2);
-              bCtx.fill();
-
-              rCtx.fillStyle = 'rgba(220, 220, 220, 0.7)';
-              rCtx.fillRect(c * step, r * step, step, step);
+            if (hasSnow) {
+              const sA = 0.28 + hash2(c * 5, r * 11) * 0.2;
+              ctx.fillStyle = `rgba(236, 242, 248, ${sA})`;
+              ctx.fillRect(px, py, step, step);
             }
           }
         }
@@ -1913,21 +2110,40 @@ export class GardenSceneEngine {
     this.setupMaterialForCsm(this.shorelineGroup);
   }
 
+  private ensureGroundcoverPack(): ReturnType<typeof createShorelineGroundcoverPack> {
+    if (!this.groundcoverPack) {
+      const pack = createShorelineGroundcoverPack();
+      pack.reedMaterial.userData.sharedMaterial = true;
+      pack.fernMaterial.userData.sharedMaterial = true;
+      pack.shrubMaterial.userData.sharedMaterial = true;
+      this.groundcoverPack = pack;
+    }
+    return this.groundcoverPack;
+  }
+
   private buildShorelineCoping(bp: GardenBlueprint, hasSnow: boolean) {
     interface CopingTransform {
       x: number;
       y: number;
       z: number;
+      rx: number;
       ry: number;
+      rz: number;
       sx: number;
       sy: number;
       sz: number;
     }
 
     const blocks: CopingTransform[] = [];
-    const boulders: CopingTransform[] = [];
-    const cell = bp.cellSize;
+    const boulderBuckets: CopingTransform[][] = Array.from({ length: 6 }, () => []);
+    const reeds: CopingTransform[] = [];
+    const ferns: CopingTransform[] = [];
+    const shrubs: CopingTransform[] = [];
 
+    const cell = bp.cellSize;
+    const isRain = this.atmosphere.weather === 'rain';
+
+    // 1. Walk pond/land boundary cells for dressed granite curbs, volumetric boulders & pondside reeds
     for (let r = 0; r < bp.gridSize; r++) {
       for (let c = 0; c < bp.gridSize; c++) {
         const cur = bp.terrain[r][c];
@@ -1946,58 +2162,266 @@ export class GardenSceneEngine {
           if (nr < 0 || nr >= bp.gridSize || nc < 0 || nc >= bp.gridSize) continue;
           if (bp.terrain[nr][nc] !== 'water') continue;
 
-          const edgeX = center.x + d.dc * (cell * 0.46);
-          const edgeZ = center.z + d.dr * (cell * 0.46);
-          const jitter = (hash2(r * 13 + d.dr, c * 17 + d.dc) - 0.5) * 0.08;
+          const edgeX = center.x + d.dc * (cell * 0.45);
+          const edgeZ = center.z + d.dr * (cell * 0.45);
+          const h0 = hash2(r * 13 + d.dr * 3, c * 17 + d.dc * 5);
+          const jitter = (h0 - 0.5) * 0.08;
 
           if (cur === 'paving' || cur === 'path') {
-            // Dressed granite coping slabs (青石条石驳岸)
+            // Dressed Jinshan Qing-stone embankment slabs (青石条石驳岸)
             blocks.push({
               x: edgeX,
               y: -0.02,
               z: edgeZ,
-              ry: d.ry + jitter * 0.5,
-              sx: cell * 0.92,
+              rx: 0,
+              ry: d.ry + jitter * 0.4,
+              rz: 0,
+              sx: cell * 0.94,
               sy: 0.24,
-              sz: 0.26,
+              sz: 0.28,
             });
           } else {
-            // Natural lakeside granite boulders (湖石自然驳岸)
-            for (let k = -1; k <= 1; k += 2) {
-              const offset = k * cell * 0.25;
-              const bx = edgeX + (d.dc === 0 ? offset : 0);
-              const bz = edgeZ + (d.dr === 0 ? offset : 0);
-              const s = 0.72 + hash2(r + k, c - k) * 0.46;
-              boulders.push({
+            // Organic lakeside volumetric stone revetment (湖石自然驳岸 — varied clusters & open reedy banks!)
+            const h1 = hash2(r * 29 + d.dc * 7, c * 31 + d.dr * 11);
+            const h2 = hash2(r * 41 - d.dr, c * 43 + d.dc);
+
+            // Leave ~22% of natural grassy edges soft/un-bouldered so reeds wade straight into water
+            if (h0 > 0.22) {
+              const tang = (h1 - 0.5) * cell * 0.42;
+              const normShift = (h2 - 0.42) * 0.26;
+              const bx = edgeX + (d.dc === 0 ? tang : d.dc * normShift);
+              const bz = edgeZ + (d.dr === 0 ? tang : d.dr * normShift);
+              const sc = 0.44 + h1 * 0.36;
+              const variantIdx = Math.floor(hash2(bx * 3.1, bz * 4.7) * 6) % 6;
+              boulderBuckets[variantIdx].push({
                 x: bx,
-                y: -0.04 + (s - 0.8) * 0.06,
+                y: -0.1 + (sc - 0.55) * 0.14,
                 z: bz,
-                ry: hash2(bx, bz) * Math.PI * 2,
-                sx: 0.34 * s,
-                sy: 0.24 * s,
-                sz: 0.28 * s,
+                rx: (h0 - 0.5) * 0.26,
+                ry: h2 * Math.PI * 2,
+                rz: (h1 - 0.5) * 0.24,
+                sx: sc * (0.95 + h0 * 0.45),
+                sy: sc * (0.58 + h2 * 0.34),
+                sz: sc * (0.82 + h1 * 0.42),
               });
+
+              // Secondary half-submerged flank rock nestled beside larger bank stone
+              if (h1 > 0.46) {
+                const subTang = tang + (h2 > 0.5 ? 1 : -1) * (0.34 + h0 * 0.26);
+                const sx2 = edgeX + (d.dc === 0 ? subTang : d.dc * 0.24);
+                const sz2 = edgeZ + (d.dr === 0 ? subTang : d.dr * 0.24);
+                const sc2 = 0.28 + h2 * 0.24;
+                const v2 = (variantIdx + 2) % 6;
+                boulderBuckets[v2].push({
+                  x: sx2,
+                  y: -0.14 + (sc2 - 0.35) * 0.1,
+                  z: sz2,
+                  rx: (h2 - 0.5) * 0.3,
+                  ry: h0 * Math.PI * 2,
+                  rz: (h0 - 0.5) * 0.28,
+                  sx: sc2 * 1.12,
+                  sy: sc2 * 0.52,
+                  sz: sc2 * 0.92,
+                });
+              }
+            }
+
+            // Pondside sweet-flag & reed tussocks (菖蒲/芦苇) growing naturally along water banks!
+            if (h2 > 0.44 && reeds.length < 160) {
+              const clumpCount = h1 > 0.72 ? 2 : 1;
+              for (let k = 0; k < clumpCount; k++) {
+                const rt = (hash2(r * 19 + k * 7, c * 23) - 0.5) * cell * 0.76;
+                const rn = 0.12 + hash2(c * 11 + k, r * 37) * 0.22;
+                const rxPos = edgeX + (d.dc === 0 ? rt : d.dc * rn);
+                const rzPos = edgeZ + (d.dr === 0 ? rt : d.dr * rn);
+                const rScale = 0.68 + hash2(rxPos * 5.3, rzPos * 6.1) * 0.52;
+                reeds.push({
+                  x: rxPos,
+                  y: -0.1,
+                  z: rzPos,
+                  rx: (h0 - 0.5) * 0.12,
+                  ry: hash2(rxPos, rzPos) * Math.PI * 2,
+                  rz: (h1 - 0.5) * 0.12,
+                  sx: rScale,
+                  sy: rScale * (0.85 + h2 * 0.35),
+                  sz: rScale,
+                });
+              }
             }
           }
+        }
+
+        // Occasional mossy mound woodland ferns & low groundcover shrubs
+        if (cur === 'mound' && shrubs.length < 110) {
+          const hm = hash2(r * 53 + 3, c * 59 + 7);
+          if (hm > 0.78) {
+            const jx = center.x + (hm - 0.5) * cell * 0.6;
+            const jz = center.z + (hash2(c * 61, r * 67) - 0.5) * cell * 0.6;
+            const gy = sampleTerrainElevation(bp.terrain, bp.gridSize, cell, jx, jz);
+            const sc = 0.72 + hm * 0.45;
+            shrubs.push({
+              x: jx,
+              y: gy - 0.03,
+              z: jz,
+              rx: 0,
+              ry: hm * Math.PI * 2,
+              rz: 0,
+              sx: sc * 1.1,
+              sy: sc * 0.85,
+              sz: sc,
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Scatter ferns, reeds & soft groundcover around rockeries, tree bases, and bridge abutments
+    const isSoftLand = (wx: number, wz: number): boolean => {
+      const { row, col } = worldToGrid(wx, wz, bp.gridSize, cell);
+      const t = bp.terrain[row]?.[col];
+      return t === 'moss' || t === 'mound' || t === 'ground';
+    };
+
+    for (const el of bp.elements) {
+      const baseSeed = el.x * 3.7 + el.z * 5.3;
+
+      if (
+        el.kind === 'rock_taihu_peak' ||
+        el.kind === 'rock_yellow_hill' ||
+        el.kind === 'rock_cave' ||
+        el.kind === 'rock_scatter'
+      ) {
+        const ringRad =
+          el.kind === 'rock_yellow_hill'
+            ? 2.1 * el.scale
+            : el.kind === 'rock_cave'
+              ? 1.9 * el.scale
+              : 1.25 * el.scale;
+        const count = el.kind === 'rock_scatter' ? 3 : 5;
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + hash2(baseSeed, i * 11) * 0.9;
+          const dist = ringRad * (0.78 + hash2(i * 7, baseSeed) * 0.34);
+          const fx = el.x + Math.cos(ang) * dist;
+          const fz = el.z + Math.sin(ang) * dist;
+          if (!isSoftLand(fx, fz)) continue;
+          const gy = sampleTerrainElevation(bp.terrain, bp.gridSize, cell, fx, fz);
+          const sc = 0.68 + hash2(fx, fz) * 0.52;
+          if (i % 2 === 0 && ferns.length < 180) {
+            ferns.push({
+              x: fx,
+              y: gy - 0.02,
+              z: fz,
+              rx: 0,
+              ry: ang + 1.1,
+              rz: 0,
+              sx: sc,
+              sy: sc * 0.9,
+              sz: sc,
+            });
+          } else if (shrubs.length < 140) {
+            shrubs.push({
+              x: fx,
+              y: gy - 0.03,
+              z: fz,
+              rx: 0,
+              ry: ang,
+              rz: 0,
+              sx: sc * 1.05,
+              sy: sc * 0.82,
+              sz: sc * 1.05,
+            });
+          }
+        }
+      } else if (
+        el.kind === 'tree_pine' ||
+        el.kind === 'tree_willow' ||
+        el.kind === 'tree_maple' ||
+        el.kind === 'tree_osmanthus' ||
+        el.kind === 'tree_plum' ||
+        el.kind === 'bamboo_grove'
+      ) {
+        for (let i = 0; i < 2; i++) {
+          const ang = i * 2.9 + hash2(baseSeed, i * 17) * 1.4;
+          const dist = 0.65 + hash2(i * 13, baseSeed) * 0.55;
+          const fx = el.x + Math.cos(ang) * dist;
+          const fz = el.z + Math.sin(ang) * dist;
+          if (!isSoftLand(fx, fz)) continue;
+          const gy = sampleTerrainElevation(bp.terrain, bp.gridSize, cell, fx, fz);
+          const sc = 0.62 + hash2(fx * 2, fz * 2) * 0.45;
+          if (i === 0 && ferns.length < 180) {
+            ferns.push({
+              x: fx,
+              y: gy - 0.02,
+              z: fz,
+              rx: 0,
+              ry: ang,
+              rz: 0,
+              sx: sc,
+              sy: sc * 0.85,
+              sz: sc,
+            });
+          } else if (shrubs.length < 140) {
+            shrubs.push({
+              x: fx,
+              y: gy - 0.03,
+              z: fz,
+              rx: 0,
+              ry: ang + 0.7,
+              rz: 0,
+              sx: sc * 0.95,
+              sy: sc * 0.78,
+              sz: sc * 0.95,
+            });
+          }
+        }
+      } else if (
+        (el.kind === 'bridge_arch' ||
+          el.kind === 'bridge_zigzag' ||
+          el.kind === 'waterside_lounge') &&
+        reeds.length < 180
+      ) {
+        // Tuck subtle reeds at bridge & waterside lounge abutments
+        const rad = (el.rotation * Math.PI) / 180;
+        for (const side of [-1, 1]) {
+          const rxPos = el.x + Math.cos(rad) * 2.3 * side + Math.sin(rad) * 0.95 * side;
+          const rzPos = el.z - Math.sin(rad) * 2.3 * side + Math.cos(rad) * 0.95 * side;
+          const sc = 0.78 + hash2(rxPos, rzPos) * 0.36;
+          reeds.push({
+            x: rxPos,
+            y: -0.1,
+            z: rzPos,
+            rx: 0,
+            ry: hash2(rxPos * 3, rzPos * 3) * Math.PI * 2,
+            rz: 0,
+            sx: sc,
+            sy: sc,
+            sz: sc,
+          });
         }
       }
     }
 
     const dummy = new THREE.Object3D();
 
+    // Dressed Qing-stone courtyard curbs
     if (blocks.length > 0) {
+      const qingTex = getQingStoneTextureSet();
       const slabGeo = new THREE.BoxGeometry(1, 1, 1);
       const slabMat = new THREE.MeshStandardMaterial({
-        color: hasSnow ? 0xbcc4ca : 0x767d80,
-        roughness: 0.76,
-        metalness: 0.04,
+        map: qingTex.map,
+        normalMap: qingTex.normalMap,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: qingTex.roughnessMap,
+        color: hasSnow ? 0xc8d0d6 : 0xb2b8ba,
+        roughness: isRain ? 0.34 : 0.82,
+        metalness: 0.03,
       });
       const inst = new THREE.InstancedMesh(slabGeo, slabMat, blocks.length);
       inst.castShadow = true;
       inst.receiveShadow = true;
       blocks.forEach((b, i) => {
         dummy.position.set(b.x, b.y, b.z);
-        dummy.rotation.set(0, b.ry, 0);
+        dummy.rotation.set(b.rx, b.ry, b.rz);
         dummy.scale.set(b.sx, b.sy, b.sz);
         dummy.updateMatrix();
         inst.setMatrixAt(i, dummy.matrix);
@@ -2006,26 +2430,98 @@ export class GardenSceneEngine {
       this.shorelineGroup.add(inst);
     }
 
-    if (boulders.length > 0) {
-      const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+    // 6 Volumetric Water-Eroded Shoreline Boulder Variants (zero egg-spheres!)
+    const totalBoulders = boulderBuckets.reduce((acc, arr) => acc + arr.length, 0);
+    if (totalBoulders > 0) {
+      const taihuTex = getTaihuStoneTextureSet();
       const rockMat = new THREE.MeshStandardMaterial({
-        color: hasSnow ? 0xaab4bc : 0x69706e,
-        roughness: 0.84,
+        map: taihuTex.map,
+        normalMap: taihuTex.normalMap,
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        roughnessMap: taihuTex.roughnessMap,
+        vertexColors: true,
+        color: hasSnow ? 0xdde5ec : 0xe4e6e2,
+        roughness: isRain ? 0.36 : 0.86,
         metalness: 0.02,
       });
-      const inst = new THREE.InstancedMesh(rockGeo, rockMat, boulders.length);
-      inst.castShadow = true;
+
+      boulderBuckets.forEach((bucket, variantIdx) => {
+        if (bucket.length === 0) return;
+        const boulderGeo = getVolumetricShorelineBoulderGeometry(variantIdx);
+        const inst = new THREE.InstancedMesh(boulderGeo, rockMat, bucket.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        bucket.forEach((b, i) => {
+          dummy.position.set(b.x, b.y, b.z);
+          dummy.rotation.set(b.rx, b.ry, b.rz);
+          dummy.scale.set(b.sx, b.sy, b.sz);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        this.shorelineGroup.add(inst);
+      });
+    }
+
+    // Instanced Botanical Shoreline Reeds, Rock-Crevice Ferns & Mossy Groundcover Shrubs
+    const pack = this.ensureGroundcoverPack();
+    const mountGroundcoverInst = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.MeshStandardMaterial,
+      items: CopingTransform[],
+      castShadow: boolean,
+    ) => {
+      if (items.length === 0) return;
+      const inst = new THREE.InstancedMesh(geo, mat, items.length);
+      inst.castShadow = castShadow;
       inst.receiveShadow = true;
-      boulders.forEach((b, i) => {
+      items.forEach((b, i) => {
         dummy.position.set(b.x, b.y, b.z);
-        dummy.rotation.set(0.08, b.ry, 0.05);
+        dummy.rotation.set(b.rx, b.ry, b.rz);
         dummy.scale.set(b.sx, b.sy, b.sz);
         dummy.updateMatrix();
         inst.setMatrixAt(i, dummy.matrix);
       });
       inst.instanceMatrix.needsUpdate = true;
       this.shorelineGroup.add(inst);
+    };
+
+    mountGroundcoverInst(pack.reedGeometry, pack.reedMaterial, reeds, true);
+    mountGroundcoverInst(pack.fernGeometry, pack.fernMaterial, ferns, false);
+    mountGroundcoverInst(pack.shrubGeometry, pack.shrubMaterial, shrubs, true);
+    this.syncGroundcoverAtmosphere();
+  }
+
+  private syncGroundcoverAtmosphere() {
+    if (!this.groundcoverPack) return;
+    const { season, weather } = this.atmosphere;
+    const isRain = weather === 'rain';
+    const isSnow = weather === 'snow';
+    const { reedMaterial, fernMaterial, shrubMaterial } = this.groundcoverPack;
+
+    if (season === 'spring') {
+      reedMaterial.color.setHex(0xdfe8cc);
+      fernMaterial.color.setHex(0xd6e6c8);
+      shrubMaterial.color.setHex(0xd4e2c6);
+    } else if (season === 'summer') {
+      reedMaterial.color.setHex(0xc8dcc0);
+      fernMaterial.color.setHex(0xc2d8ba);
+      shrubMaterial.color.setHex(0xbfd4b8);
+    } else if (season === 'autumn') {
+      reedMaterial.color.setHex(0xd8c28a);
+      fernMaterial.color.setHex(0xc4b47c);
+      shrubMaterial.color.setHex(0xc8ba8c);
+    } else {
+      // Winter (clear or snow)
+      reedMaterial.color.setHex(isSnow ? 0xc2c6be : 0xa89b7c);
+      fernMaterial.color.setHex(isSnow ? 0xacb6aa : 0x8e967c);
+      shrubMaterial.color.setHex(isSnow ? 0xb4c0b8 : 0x8a9c84);
     }
+
+    const wetRough = isRain ? 0.42 : 0.76;
+    reedMaterial.roughness = wetRough;
+    fernMaterial.roughness = isRain ? 0.38 : 0.72;
+    shrubMaterial.roughness = isRain ? 0.44 : 0.78;
   }
 
   // ==========================================================================
@@ -2619,73 +3115,73 @@ export class GardenSceneEngine {
     const isRain = weather === 'rain';
     const isMist = weather === 'mist';
 
-    let zenithHex = 0x7ba8c7;
-    let horizonHex = 0xdbe8ec;
-    let groundHex = 0x828c7d;
-    let fogDensity = 0.0075;
-    let sunHex = 0xfff5e0;
-    let sunGlowHex = 0xfff2cf;
-    let sunGlowStrength = 0.55;
-    let sunIntensity = 1.55;
-    let sunPos: [number, number, number] = [26, 36, 20];
-    let hemiSky = 0xeaf4f7;
-    let hemiGround = 0x7a7666;
-    let hemiInt = 0.82;
+    let zenithHex = 0x719bb8;
+    let horizonHex = 0xd6e3e6;
+    let groundHex = 0x6f7a68;
+    let fogDensity = 0.0068;
+    let sunHex = 0xfff0d6;
+    let sunGlowHex = 0xffedc6;
+    let sunGlowStrength = 0.58;
+    let sunIntensity = 1.72;
+    let sunPos: [number, number, number] = [28, 34, 20];
+    let hemiSky = 0xd4e6f0;
+    let hemiGround = 0x5c5c4e;
+    let hemiInt = 0.7;
     let nightLightInt = 0;
-    let exposure = 1.08;
-    let envIntensity = 0.72;
-    let mistFactor = 0.22;
+    let exposure = 1.02;
+    let envIntensity = 0.68;
+    let mistFactor = 0.2;
 
     if (timeOfDay === 'morning') {
-      zenithHex = 0x8ab4c4;
-      horizonHex = 0xd8e8e6;
-      groundHex = 0x7c8678;
-      fogDensity = 0.011;
-      sunHex = 0xffe4b8;
-      sunGlowHex = 0xffe6ba;
-      sunGlowStrength = 0.75;
-      sunIntensity = 1.35;
+      zenithHex = 0x7da6b8;
+      horizonHex = 0xd5e4e1;
+      groundHex = 0x6b7565;
+      fogDensity = 0.0095;
+      sunHex = 0xffdfa8;
+      sunGlowHex = 0xffe2b0;
+      sunGlowStrength = 0.78;
+      sunIntensity = 1.52;
       sunPos = [34, 18, 16];
-      hemiSky = 0xdcf0ee;
-      hemiGround = 0x767f73;
-      hemiInt = 0.86;
-      exposure = 1.04;
-      envIntensity = 0.75;
-      mistFactor = 0.36;
+      hemiSky = 0xd0e6e5;
+      hemiGround = 0x5f685a;
+      hemiInt = 0.74;
+      exposure = 0.99;
+      envIntensity = 0.7;
+      mistFactor = 0.34;
     } else if (timeOfDay === 'sunset') {
-      zenithHex = 0x5d6d8c;
-      horizonHex = 0xdfb194;
-      groundHex = 0x5c4c47;
-      fogDensity = 0.01;
-      sunHex = 0xff9d60;
-      sunGlowHex = 0xffa468;
-      sunGlowStrength = 1.05;
-      sunIntensity = 1.5;
+      zenithHex = 0x4f607e;
+      horizonHex = 0xdca98a;
+      groundHex = 0x50423d;
+      fogDensity = 0.0092;
+      sunHex = 0xff9454;
+      sunGlowHex = 0xff9f62;
+      sunGlowStrength = 1.08;
+      sunIntensity = 1.66;
       sunPos = [-36, 14, 18];
-      hemiSky = 0xf2c2a2;
-      hemiGround = 0x5c4b47;
-      hemiInt = 0.72;
-      nightLightInt = 3.2;
-      exposure = 1.02;
-      envIntensity = 0.68;
-      mistFactor = 0.3;
+      hemiSky = 0xe8b99b;
+      hemiGround = 0x4d3f3a;
+      hemiInt = 0.62;
+      nightLightInt = 3.4;
+      exposure = 0.98;
+      envIntensity = 0.64;
+      mistFactor = 0.28;
     } else if (timeOfDay === 'night') {
       zenithHex = 0x0a111f;
       horizonHex = 0x162338;
       groundHex = 0x0c1118;
-      fogDensity = 0.011;
-      sunHex = 0x8eb2dc;
+      fogDensity = 0.0105;
+      sunHex = 0x8ab0de;
       sunGlowHex = 0x9cc0ec;
-      sunGlowStrength = 0.4;
-      sunIntensity = 0.54;
+      sunGlowStrength = 0.42;
+      sunIntensity = 0.56;
       sunPos = [-22, 32, -18];
-      hemiSky = 0x263856;
-      hemiGround = 0x151921;
-      hemiInt = 0.42;
-      nightLightInt = 11.5;
-      exposure = 1.15;
-      envIntensity = 0.38;
-      mistFactor = 0.28;
+      hemiSky = 0x243654;
+      hemiGround = 0x141820;
+      hemiInt = 0.4;
+      nightLightInt = 12.0;
+      exposure = 1.12;
+      envIntensity = 0.36;
+      mistFactor = 0.26;
     }
 
     if (isRain) {
@@ -2788,6 +3284,7 @@ export class GardenSceneEngine {
     }
     this.syncSeasonalParticles(false);
     this.syncRainEavesVisibility();
+    this.syncGroundcoverAtmosphere();
     this.syncComposerAtmosphere();
   }
 
@@ -3685,13 +4182,17 @@ export class GardenSceneEngine {
           if ((obj as THREE.InstancedMesh).isInstancedMesh) {
             (obj as THREE.InstancedMesh).dispose();
           }
-          if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+          if (
+            mesh.geometry &&
+            !mesh.geometry.userData?.sharedGeometry &&
+            !disposedGeos.has(mesh.geometry)
+          ) {
             disposedGeos.add(mesh.geometry);
             mesh.geometry.dispose();
           }
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           mats.forEach((m) => {
-            if (m && !disposedMats.has(m)) {
+            if (m && !m.userData?.sharedMaterial && !disposedMats.has(m)) {
               disposedMats.add(m);
               m.dispose();
             }
@@ -4839,6 +5340,15 @@ export class GardenSceneEngine {
     this.stripDisposeListener(this.snowTex);
     this.stripDisposeListener(this.mistTex);
     this.stripDisposeListener(this.seasonalTex);
+    if (this.groundcoverPack) {
+      this.stripDisposeListener(this.groundcoverPack.reedGeometry);
+      this.stripDisposeListener(this.groundcoverPack.reedMaterial);
+      this.stripDisposeListener(this.groundcoverPack.fernGeometry);
+      this.stripDisposeListener(this.groundcoverPack.fernMaterial);
+      this.stripDisposeListener(this.groundcoverPack.shrubGeometry);
+      this.stripDisposeListener(this.groundcoverPack.shrubMaterial);
+      this.groundcoverPack = null;
+    }
     if (this.csm) {
       for (const light of this.csm.lights) {
         this.stripDisposeListener(light.shadow.map);
