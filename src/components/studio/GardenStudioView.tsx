@@ -1212,7 +1212,7 @@ export const GardenStudioView: React.FC = () => {
           name: `${garden.name} · 改建稿`,
         }));
         setSelectedElementId(null);
-        showToast(`已还原至「${garden.name}」原始格局（可按 ⌘Z 撤销）`, 'info');
+        showToast(`已重置至「${garden.name}」初始缩尺蓝本（可按 ⌘Z 撤销）`, 'info');
         return;
       }
     }
@@ -1310,7 +1310,7 @@ export const GardenStudioView: React.FC = () => {
                 名录 108 园同步中…
               </p>
               <p className="text-xs leading-6 text-[#F6F2E9]/75">
-                正在载入指定名录园林的测绘蓝本与空间构件至造园工坊，请稍候。
+                正在载入指定名录园林的程序化缩尺蓝本与空间构件至造园工坊，请稍候。
               </p>
             </>
           )}
@@ -1380,7 +1380,7 @@ export const GardenStudioView: React.FC = () => {
         </div>
 
         {/* Center: Instant 3-Mode Switcher (Build / Walk Inside / Inspect Structure) */}
-        <div className="flex shrink-0 items-center rounded-xl border border-[#2E3A42]/15 bg-[#EFE9DC] p-1">
+        <div className="flex max-w-full shrink-0 items-center overflow-x-auto rounded-xl border border-[#2E3A42]/15 bg-[#EFE9DC] p-1">
           {[
             {
               id: 'build' as const,
@@ -1404,6 +1404,8 @@ export const GardenStudioView: React.FC = () => {
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={active}
+                title={`切换至${m.label}模式`}
                 onClick={() => {
                   setStudioMode(m.id);
                   if (m.id === 'dissect') {
@@ -1435,6 +1437,7 @@ export const GardenStudioView: React.FC = () => {
               type="button"
               onClick={handleUndo}
               disabled={history.past.length === 0}
+              aria-label={`撤销上一步操作，剩余 ${history.past.length} 步`}
               title={`撤销 (⌘Z) · 剩余 ${history.past.length} 步`}
               className="rounded-md p-1.5 text-[#2E3A42] transition-colors hover:bg-[#EFE9DC] disabled:opacity-35"
             >
@@ -1444,6 +1447,7 @@ export const GardenStudioView: React.FC = () => {
               type="button"
               onClick={handleRedo}
               disabled={history.future.length === 0}
+              aria-label={`重做下一步操作，剩余 ${history.future.length} 步`}
               title={`重做 (⌘⇧Z) · 剩余 ${history.future.length} 步`}
               className="rounded-md p-1.5 text-[#2E3A42] transition-colors hover:bg-[#EFE9DC] disabled:opacity-35"
             >
@@ -1466,6 +1470,7 @@ export const GardenStudioView: React.FC = () => {
           <button
             type="button"
             onClick={() => setHighQuality(!highQuality)}
+            aria-label={highQuality ? '关闭高画质后处理' : '开启高画质后处理'}
             aria-pressed={highQuality}
             title="高画质后处理（SSAO 接触阴影 + 夜景辉光）"
             className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -1488,12 +1493,12 @@ export const GardenStudioView: React.FC = () => {
             onClick={handleResetToBase}
             aria-label={
               baseGardenName
-                ? `还原至「${baseGardenName}」原始状态`
+                ? `重置至「${baseGardenName}」初始蓝本`
                 : '重置为初始地形'
             }
             title={
               baseGardenName
-                ? `还原至「${baseGardenName}」原始状态`
+                ? `重置至「${baseGardenName}」初始蓝本`
                 : '重置为初始地形'
             }
             className="inline-flex rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#A9382C]/40 hover:text-[#A9382C]"
@@ -1608,6 +1613,7 @@ export const GardenStudioView: React.FC = () => {
                     onClick={() => setMobileDrawer('none')}
                     className="rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
                     aria-label="关闭拆解图层面板"
+                    title="关闭拆解图层面板"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1646,6 +1652,7 @@ export const GardenStudioView: React.FC = () => {
               <div className="mt-2.5 flex gap-1.5">
                 <button
                   type="button"
+                  aria-pressed={studioDeconstruct.showSightlines}
                   onClick={() =>
                     setStudioDeconstruct((prev) => ({
                       ...prev,
@@ -1662,6 +1669,7 @@ export const GardenStudioView: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={studioDeconstruct.showTourPath}
                   onClick={() =>
                     setStudioDeconstruct((prev) => ({
                       ...prev,
@@ -1704,6 +1712,8 @@ export const GardenStudioView: React.FC = () => {
                       </div>
                       <button
                         type="button"
+                        aria-label={visible ? `隐藏${layerMeta.label}图层` : `显示${layerMeta.label}图层`}
+                        aria-pressed={visible}
                         onClick={() =>
                           setStudioDeconstruct((prev) => ({
                             ...prev,
@@ -1718,7 +1728,7 @@ export const GardenStudioView: React.FC = () => {
                             ? 'text-[#181F26] hover:bg-[#EFE9DC]'
                             : 'text-[#6E787B]/50 hover:bg-[#EFE9DC]'
                         }`}
-                        title={visible ? '隐藏图层' : '显示图层'}
+                        title={visible ? `隐藏${layerMeta.label}图层` : `显示${layerMeta.label}图层`}
                       >
                         {visible ? (
                           <Eye className="h-3.5 w-3.5" />
@@ -1811,6 +1821,8 @@ export const GardenStudioView: React.FC = () => {
                         <button
                           key={part.key}
                           type="button"
+                          aria-pressed={on}
+                          title={on ? `隐藏${part.label}` : `显示${part.label}`}
                           onClick={() =>
                             setStudioDeconstruct((prev) => ({
                               ...prev,
@@ -1876,7 +1888,7 @@ export const GardenStudioView: React.FC = () => {
           {studioMode === 'build' && (
             <>
               {/* Top-left subtle active tool indicator */}
-              <div className="hud-ink-panel pointer-events-none absolute top-3 left-3 flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs">
+              <div className="hud-ink-panel pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full px-3.5 py-1.5 text-xs">
                 <span className="h-2 w-2 rounded-full bg-[#E5B977]" />
                 {studioTool === 'select' && (
                   <span>点选建筑调整参数，拖曳可直接移动位置</span>
@@ -1900,7 +1912,7 @@ export const GardenStudioView: React.FC = () => {
               </div>
 
               {/* Bottom-center quick build camera switcher */}
-              <div className="hud-ink-panel absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full p-1">
+              <div className="hud-ink-panel absolute bottom-4 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-full p-1">
                 {(
                   [
                     { id: 'orbit', label: '自由轨道' },
@@ -1911,6 +1923,7 @@ export const GardenStudioView: React.FC = () => {
                   <button
                     key={cam.id}
                     type="button"
+                    aria-pressed={buildCameraMode === cam.id}
                     onClick={() => setBuildCameraMode(cam.id)}
                     className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                       buildCameraMode === cam.id
@@ -1928,7 +1941,7 @@ export const GardenStudioView: React.FC = () => {
           {/* WALK INSIDE MODE HUD (First-person strolling + 4-season & night-lantern switcher!) */}
           {studioMode === 'walk' && (
             <>
-              <div className="hud-ink-panel absolute top-4 left-4 flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs">
+              <div className="hud-ink-panel absolute top-4 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs sm:left-4 sm:px-4">
                 <Footprints className="h-4 w-4 text-[#E5B977]" />
                 <div>
                   <div className="font-serif-sc font-semibold text-[#F6F2E9]">
@@ -1968,6 +1981,9 @@ export const GardenStudioView: React.FC = () => {
                     <button
                       key={cm.id}
                       type="button"
+                      aria-label={`漫步视角：${cm.label}`}
+                      title={`切换漫步视角：${cm.label}`}
+                      aria-pressed={walkCameraMode === cm.id}
                       onClick={() => setWalkCameraMode(cm.id)}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         walkCameraMode === cm.id
@@ -2008,6 +2024,9 @@ export const GardenStudioView: React.FC = () => {
                     <button
                       key={s.id}
                       type="button"
+                      aria-label={`季节：${s.label}`}
+                      title={`切换季节：${s.label}`}
+                      aria-pressed={atmosphere.season === s.id}
                       onClick={() => setSeason(s.id)}
                       className={`rounded-md px-2 py-1 font-serif-sc text-[11px] transition-colors ${
                         atmosphere.season === s.id
@@ -2028,6 +2047,9 @@ export const GardenStudioView: React.FC = () => {
                       <button
                         key={t.id}
                         type="button"
+                        aria-label={`时段：${t.label}`}
+                        title={`切换时段：${t.label}`}
+                        aria-pressed={atmosphere.timeOfDay === t.id}
                         onClick={() => setTimeOfDay(t.id)}
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                           atmosphere.timeOfDay === t.id
@@ -2050,6 +2072,9 @@ export const GardenStudioView: React.FC = () => {
                       <button
                         key={w.id}
                         type="button"
+                        aria-label={`天气：${w.label}`}
+                        title={`切换天气：${w.label}`}
+                        aria-pressed={atmosphere.weather === w.id}
                         onClick={() => setWeather(w.id)}
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                           atmosphere.weather === w.id
@@ -2072,6 +2097,8 @@ export const GardenStudioView: React.FC = () => {
             <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex items-center justify-between lg:hidden">
               <button
                 type="button"
+                aria-expanded={mobileDrawer === 'left'}
+                aria-label={studioMode === 'dissect' ? '展开拆解图层面板' : '展开苏作构件库面板'}
                 onClick={() =>
                   setMobileDrawer((d) => (d === 'left' ? 'none' : 'left'))
                 }
@@ -2091,6 +2118,8 @@ export const GardenStudioView: React.FC = () => {
               </button>
               <button
                 type="button"
+                aria-expanded={mobileDrawer === 'right'}
+                aria-label="展开属性与园冶评析面板"
                 onClick={() =>
                   setMobileDrawer((d) => (d === 'right' ? 'none' : 'right'))
                 }

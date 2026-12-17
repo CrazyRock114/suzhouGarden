@@ -20,6 +20,7 @@ import {
   PanelRightOpen,
   Pause,
   Play,
+  Ruler,
   Search,
   Snowflake,
   Sparkles,
@@ -53,6 +54,31 @@ import { EncyclopediaDossier } from './EncyclopediaDossier';
 
 const formatEra = (era: GardenEra) =>
   ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
+
+const SCALE_DISCLOSURE_TOOLTIP =
+  '本场景为基于香山帮营造法式的程序化缩尺三维模型（非 1:1 实测点云），聚焦呈现核心池山格局与代表性亭台构筑。';
+
+function computeModelScaleBadge(
+  officialAreaSqm: number,
+  gridSize: number,
+  cellSize: number,
+) {
+  const modelAreaSqm = Math.round((gridSize * cellSize) ** 2);
+  const safeOfficial = Math.max(1, officialAreaSqm);
+  const isExpandedGrid = modelAreaSqm > safeOfficial;
+  const scaleRatioPct = Math.min(
+    100,
+    Math.max(0.1, Math.round((modelAreaSqm / safeOfficial) * 1000) / 10),
+  );
+  const ratioSuffix = isExpandedGrid ? '1:1+ 展陈格网' : `${scaleRatioPct}%`;
+  return {
+    modelAreaSqm,
+    isExpandedGrid,
+    scaleRatioPct,
+    fullText: `缩尺营造 · 模型 ${modelAreaSqm.toLocaleString()}㎡ / 实园 ${safeOfficial.toLocaleString()}㎡ (${ratioSuffix})`,
+    shortText: `缩尺 ${modelAreaSqm.toLocaleString()}㎡ (${ratioSuffix})`,
+  };
+}
 
 const CAMERA_MODES: Array<{
   id: CameraMode;
@@ -474,7 +500,7 @@ export const GardenExperienceView: React.FC = () => {
                   : '正在加载园林三维数据……'}
               </p>
               <p className="text-xs leading-6 text-[#6E787B]">
-                正在调取《苏州园林名录》测绘档案与三维空间蓝本，请稍候片刻。
+                正在调取《苏州园林名录》档案与程序化三维缩尺蓝本，请稍候片刻。
               </p>
             </>
           )}
@@ -484,17 +510,26 @@ export const GardenExperienceView: React.FC = () => {
   }
 
   const favorited = isFavoriteGarden(garden.id);
+  const modelScale = computeModelScaleBadge(
+    garden.areaSqm,
+    blueprint.gridSize,
+    blueprint.cellSize,
+  );
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#F6F2E9]">
       {/* Sub-Header Bar: 108-Garden Instant Switcher + Mode Tabs + DIY CTA */}
-      <div className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-[#2E3A42]/14 bg-[#FBF9F4]/95 px-3 py-2 backdrop-blur-md sm:px-5">
-        {/* Left: Instant 108-Garden Switcher + Metadata */}
-        <div className="flex items-center gap-2.5">
+      <div className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#2E3A42]/14 bg-[#FBF9F4]/95 px-3 py-2 backdrop-blur-md sm:gap-2.5 sm:px-5">
+        {/* Left: Instant 108-Garden Switcher + Metadata + Scale Transparency Pill */}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div ref={switcherRef} className="relative">
             <button
               type="button"
               onClick={() => setSwitcherOpen((o) => !o)}
+              aria-label={`切换园林，当前：${garden.name}`}
+              aria-expanded={switcherOpen}
+              aria-haspopup="dialog"
+              title={`切换全部 108 座苏州园林（当前：${garden.name}）`}
               className="flex items-center gap-2 rounded-xl border border-[#2E3A42]/18 bg-[#F6F2E9] px-3 py-1.5 text-left transition-colors hover:border-[#A9382C]"
             >
               {garden.isWorldHeritage ? (
@@ -616,15 +651,24 @@ export const GardenExperienceView: React.FC = () => {
             <span>{formatEra(garden.era)}</span>
             <span>·</span>
             <span>{garden.district}</span>
-            <span>·</span>
-            <span className="max-w-[200px] truncate font-serif-sc text-[#A9382C]">
-              {garden.tagline}
-            </span>
           </div>
+
+          {/* Model Scale & Fidelity Transparency Badge */}
+          <span
+            title={SCALE_DISCLOSURE_TOOLTIP}
+            aria-label={`${modelScale.fullText}。${SCALE_DISCLOSURE_TOOLTIP}`}
+            className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#B88B4A]/35 bg-[#B88B4A]/10 px-2.5 py-1 text-[11px] font-medium text-[#7A5620]"
+          >
+            <Ruler className="h-3 w-3 shrink-0 text-[#B88B4A]" />
+            <span className="hidden truncate 2xl:inline">{modelScale.fullText}</span>
+            <span className="truncate 2xl:hidden">{modelScale.shortText}</span>
+          </span>
 
           <button
             type="button"
             onClick={() => toggleFavoriteGarden(garden.id)}
+            aria-label={favorited ? `取消收藏${garden.name}` : `收藏${garden.name}`}
+            aria-pressed={favorited}
             className={`rounded-lg border p-1.5 transition-colors ${
               favorited
                 ? 'border-[#A9382C] bg-[#A9382C]/10 text-[#A9382C]'
@@ -655,8 +699,10 @@ export const GardenExperienceView: React.FC = () => {
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={active}
+                title={`切换至${m.label}模式`}
                 onClick={() => handleSwitchMode(m.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all sm:px-3 ${
                   active
                     ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
                     : 'text-[#2E3A42] hover:bg-[#FBF9F4]'
@@ -679,12 +725,14 @@ export const GardenExperienceView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSplitDossierOpen((v) => !v)}
+              aria-label={splitDossierOpen ? '收起对照图志抽屉' : '展开对照图志抽屉'}
+              aria-pressed={splitDossierOpen}
               className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
                 splitDossierOpen
                   ? 'border-[#181F26] bg-[#181F26] text-[#F6F2E9]'
                   : 'border-[#2E3A42]/18 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]'
               }`}
-              title="在三维场景旁同步展开八维图志对照阅读"
+              title="在三维园林模型旁同步展开八维博物图志对照阅读"
             >
               {splitDossierOpen ? (
                 <PanelRightClose className="h-3.5 w-3.5 text-[#E5B977]" />
@@ -698,7 +746,9 @@ export const GardenExperienceView: React.FC = () => {
           <button
             type="button"
             onClick={() => openGardenInStudio(garden.id)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4D6E59] px-3.5 py-1.5 text-xs font-semibold text-[#F6F2E9] shadow-xs transition-colors hover:bg-[#3A5745]"
+            aria-label={`以${garden.name}为蓝本 DIY 改建`}
+            title={`以${garden.name}缩尺蓝本进入造园工坊改建`}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4D6E59] px-3 py-1.5 text-xs font-semibold text-[#F6F2E9] shadow-xs transition-colors hover:bg-[#3A5745] sm:px-3.5"
           >
             <Hammer className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">以此园为蓝本 DIY 改建</span>
@@ -747,7 +797,7 @@ export const GardenExperienceView: React.FC = () => {
             <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 {/* Camera Perspective Switcher */}
-                <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-2xl p-1.5 hud-ink-panel">
+                <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-2xl p-1.5 hud-ink-panel">
                   {CAMERA_MODES.map((cm) => {
                     const Icon = cm.icon;
                     const active = cameraMode === cm.id;
@@ -757,11 +807,13 @@ export const GardenExperienceView: React.FC = () => {
                       <button
                         key={cm.id}
                         type="button"
+                        aria-label={`视角：${cm.label}`}
+                        aria-pressed={active}
                         onClick={() => {
                           setAutoTourPlaying(false);
                           setCameraMode(cm.id);
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition-all ${
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-all sm:px-2.5 ${
                           active
                             ? 'bg-[#A9382C] text-[#F6F2E9] shadow-xs'
                             : 'text-[#F6F2E9]/82 hover:bg-[#F6F2E9]/12'
@@ -783,13 +835,16 @@ export const GardenExperienceView: React.FC = () => {
                 </div>
 
                 {/* Atmosphere Bar (Season / Time / Weather / Soundscape) */}
-                <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl p-1.5 hud-ink-panel">
+                <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl p-1.5 hud-ink-panel">
                   {/* Season */}
                   <div className="flex items-center gap-0.5">
                     {SEASONS.map((s) => (
                       <button
                         key={s.id}
                         type="button"
+                        aria-label={`季节：${s.label}`}
+                        title={`切换季节：${s.label}`}
+                        aria-pressed={atmosphere.season === s.id}
                         onClick={() => setSeason(s.id)}
                         className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                           atmosphere.season === s.id
@@ -812,6 +867,9 @@ export const GardenExperienceView: React.FC = () => {
                         <button
                           key={t.id}
                           type="button"
+                          aria-label={`时段：${t.label}`}
+                          title={`切换时段：${t.label}`}
+                          aria-pressed={atmosphere.timeOfDay === t.id}
                           onClick={() => setTimeOfDay(t.id)}
                           className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                             atmosphere.timeOfDay === t.id
@@ -836,6 +894,9 @@ export const GardenExperienceView: React.FC = () => {
                         <button
                           key={w.id}
                           type="button"
+                          aria-label={`天气：${w.label}`}
+                          title={`切换天气：${w.label}`}
+                          aria-pressed={atmosphere.weather === w.id}
                           onClick={() => setWeather(w.id)}
                           className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                             atmosphere.weather === w.id
@@ -856,6 +917,8 @@ export const GardenExperienceView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleToggleSound}
+                    aria-label={soundEnabled ? '关闭古琴水声声景' : '开启古琴水声声景'}
+                    aria-pressed={soundEnabled}
                     className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       soundEnabled
                         ? 'bg-[#A9382C] text-[#F6F2E9]'
@@ -877,6 +940,7 @@ export const GardenExperienceView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setHighQuality(!highQuality)}
+                    aria-label={highQuality ? '关闭高画质后处理' : '开启高画质后处理'}
                     aria-pressed={highQuality}
                     title="高画质后处理（SSAO 接触阴影 + 夜景辉光）"
                     className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
@@ -1031,12 +1095,15 @@ export const GardenExperienceView: React.FC = () => {
                       }
                       className="rounded-lg bg-white/10 p-1.5 text-[#F6F2E9] hover:bg-white/20"
                       aria-label="上一个景位"
+                      title="上一个景位"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={handleToggleAutoTour}
+                      aria-pressed={autoTourPlaying}
+                      title={autoTourPlaying ? '暂停自动景位导览' : '开启自动景位导览'}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                         autoTourPlaying
                           ? 'bg-[#A9382C] text-white'
@@ -1064,6 +1131,7 @@ export const GardenExperienceView: React.FC = () => {
                       }
                       className="rounded-lg bg-white/10 p-1.5 text-[#F6F2E9] hover:bg-white/20"
                       aria-label="下一个景位"
+                      title="下一个景位"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1141,6 +1209,8 @@ export const GardenExperienceView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSplitDossierOpen(false)}
+                  aria-label="关闭对照图志抽屉"
+                  title="关闭对照图志抽屉"
                   className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
                 >
                   <X className="h-4 w-4" />

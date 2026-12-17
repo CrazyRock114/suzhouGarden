@@ -9,8 +9,22 @@ import type {
 } from '../types/garden';
 import { HERITAGE_NINE_RECORDS, loadClassicFlagshipRecords } from './gardensHeritage';
 import { loadRegistryGardens } from './gardensRegistry';
+import {
+  OFFICIAL_UNESCO9_LANDMARKS,
+  VERIFIED_PHOTO_REFS,
+  type OfficialGardenLandmarks,
+  type OfficialLandmarkItem,
+  type VerifiedPhotoRef,
+} from './officialLandmarks';
 
-export { HERITAGE_NINE_RECORDS, loadClassicFlagshipRecords, loadRegistryGardens };
+export {
+  HERITAGE_NINE_RECORDS,
+  loadClassicFlagshipRecords,
+  loadRegistryGardens,
+  OFFICIAL_UNESCO9_LANDMARKS,
+  VERIFIED_PHOTO_REFS,
+};
+export type { OfficialGardenLandmarks, OfficialLandmarkItem, VerifiedPhotoRef };
 
 const ERA_ORDER: Record<GardenEra, number> = {
   宋: 1,

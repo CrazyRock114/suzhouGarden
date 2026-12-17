@@ -10,6 +10,7 @@ import {
   Layers,
   MapPin,
   Mountain,
+  Ruler,
   ScrollText,
   ShieldCheck,
   Sparkles,
@@ -21,6 +22,9 @@ import type { GardenDossier, GardenEra, GardenRecord } from '../../types/garden'
 
 const formatEra = (era: GardenEra) =>
   ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
+
+const DOSSIER_SCALE_TOOLTIP =
+  '本场景为基于香山帮营造法式的程序化缩尺三维模型（非 1:1 实测点云），聚焦呈现核心池山格局与代表性亭台构筑。';
 
 export interface EncyclopediaDossierProps {
   garden: GardenRecord;
@@ -186,6 +190,24 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
     readAllMode || activeChapter === chapterId;
 
   const { dossier } = garden;
+  const modelScaleInfo = blueprint
+    ? (() => {
+        const modelAreaSqm = Math.round(
+          (blueprint.gridSize * blueprint.cellSize) ** 2,
+        );
+        const safeOfficial = Math.max(1, garden.areaSqm);
+        const isExpandedGrid = modelAreaSqm > safeOfficial;
+        const scaleRatioPct = Math.min(
+          100,
+          Math.max(0.1, Math.round((modelAreaSqm / safeOfficial) * 1000) / 10),
+        );
+        const suffix = isExpandedGrid ? '1:1+ 展陈格网' : `${scaleRatioPct}%`;
+        return {
+          modelAreaSqm,
+          label: `缩尺营造 · 模型 ${modelAreaSqm.toLocaleString()}㎡ / 实园 ${safeOfficial.toLocaleString()}㎡ (${suffix})`,
+        };
+      })()
+    : null;
 
   return (
     <div className={compact ? 'space-y-4' : 'mx-auto max-w-[1260px] space-y-6'}>
@@ -239,6 +261,21 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
             <p className="max-w-3xl text-sm leading-7 text-[#2E3A42]/90">
               {garden.summary}
             </p>
+
+            {/* Transparent Scale & Craft Fidelity Disclosure Pill */}
+            <div className="pt-0.5">
+              <span
+                title={DOSSIER_SCALE_TOOLTIP}
+                className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-[#B88B4A]/35 bg-[#B88B4A]/10 px-2.5 py-1 text-[11px] font-medium text-[#7A5620]"
+              >
+                <Ruler className="h-3.5 w-3.5 shrink-0 text-[#B88B4A]" />
+                <span>
+                  {modelScaleInfo
+                    ? modelScaleInfo.label
+                    : `三维展陈：香山帮程序化缩尺营造模型 · 实园占地 ${garden.areaSqm.toLocaleString()}㎡（非 1:1 实测点云）`}
+                </span>
+              </span>
+            </div>
           </div>
 
           {/* Quick Actions & Metadata */}
@@ -311,6 +348,8 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
                 <button
                   key={ch.id}
                   type="button"
+                  aria-pressed={isActive}
+                  title={`跳转至第${ch.numeral}章：${ch.label}`}
                   onClick={() => handleSelectChapter(ch.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition-all ${
                     isActive
@@ -1036,6 +1075,7 @@ export const DossierSlideOver: React.FC = () => {
                 onClick={closeDossier}
                 className="rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:bg-[#181F26] hover:text-white"
                 aria-label="关闭图志抽屉"
+                title="关闭图志抽屉"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1106,6 +1146,9 @@ export const DossierSlideOver: React.FC = () => {
             <button
               type="button"
               onClick={() => toggleFavoriteGarden(garden.id)}
+              aria-label={favorited ? `取消收藏${garden.name}` : `收藏${garden.name}`}
+              aria-pressed={favorited}
+              title={favorited ? '取消藏园' : '收入藏园'}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                 favorited
                   ? 'border-[#A9382C] bg-[#A9382C]/10 text-[#A9382C]'
@@ -1120,6 +1163,7 @@ export const DossierSlideOver: React.FC = () => {
               onClick={closeDossier}
               className="rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:bg-[#181F26] hover:text-white"
               aria-label="关闭图志抽屉"
+              title="关闭图志抽屉"
             >
               <X className="h-4 w-4" />
             </button>

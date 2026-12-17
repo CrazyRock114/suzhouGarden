@@ -45,7 +45,7 @@ const HeroViewportPlaceholder: React.FC<{ gardenName?: string }> = ({
     <div className="flex flex-col items-center gap-3 text-center text-[#F6F2E9]/70">
       <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#E5B977]/20 border-t-[#E5B977]" />
       <span className="font-serif-sc text-xs tracking-[0.2em]">
-        {gardenName ? `正在点亮「${gardenName}」实时三维实景…` : '三维实景载入中…'}
+        {gardenName ? `正在点亮「${gardenName}」程序化三维缩尺模型…` : '三维园林模型载入中…'}
       </span>
     </div>
   </div>
@@ -94,7 +94,7 @@ class ViewportErrorBoundary extends React.Component<
             <span className="seal-stamp px-2.5 py-1 text-xs">三维展厅</span>
             <p className="font-serif-sc text-xl font-bold">{this.props.fallbackTitle}</p>
             <p className="text-xs text-[#F6F2E9]/70">
-              当前三维实景加载受阻或浏览器环境未启用 WebGL 硬件渲染，可重试载入或继续浏览百园百科与营造图谱。
+              当前三维园林模型加载受阻或浏览器环境未启用 WebGL 硬件渲染，可重试载入或继续浏览百园百科与营造图谱。
             </p>
             {this.props.onRetry && (
               <button
@@ -103,7 +103,7 @@ class ViewportErrorBoundary extends React.Component<
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-[#F6F2E9]/25 bg-[#F6F2E9]/10 px-3.5 py-1.5 text-xs font-medium text-[#F6F2E9] transition-colors hover:bg-[#F6F2E9]/20"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>重新载入三维实景</span>
+                <span>重新载入三维模型</span>
               </button>
             )}
           </div>
@@ -208,7 +208,7 @@ export const MuseumHome: React.FC = () => {
   return (
     <div className="pb-16">
       {/* 1. Dramatic Full-Bleed 3D Hero Pavilion */}
-      <section className="relative h-[80vh] min-h-[580px] max-h-[820px] w-full overflow-hidden bg-[#181F26]">
+      <section className="relative min-h-[620px] w-full overflow-hidden bg-[#181F26] lg:h-[80vh] lg:max-h-[820px]">
         {/* Live Auto-Orbiting 3D Suzhou Garden Canvas */}
         <div className="absolute inset-0">
           {heroBlueprint && (
@@ -239,22 +239,28 @@ export const MuseumHome: React.FC = () => {
         {/* Hero Foreground Editorial Content */}
         <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-[1520px] flex-col justify-between px-5 py-8 sm:px-8 lg:py-11">
           {/* Top Row: Museum Seal + Live 3D Atmosphere Switcher */}
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-[#F6F2E9]/20 bg-[#181F26]/70 px-3.5 py-1.5 backdrop-blur-md">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div
+              className="pointer-events-auto inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#F6F2E9]/20 bg-[#181F26]/70 px-3.5 py-1.5 backdrop-blur-md sm:rounded-full"
+              title="基于香山帮营造法式的程序化缩尺三维模型（非 1:1 实测点云），聚焦呈现核心池山格局与代表性亭台构筑。"
+            >
               <span className="seal-stamp px-2 py-0.5 text-[11px]">
                 江南百园 · 世遗典藏
               </span>
               <span className="text-xs tracking-wider text-[#F6F2E9]/85">
-                实时三维 WebGL 实景 · 当前呈展：{heroGarden?.name}
+                程序化三维缩尺营造 · 当前呈展：{heroGarden?.name}
               </span>
             </div>
 
             {/* Live Hero Season & Time Switcher */}
-            <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#F6F2E9]/18 bg-[#181F26]/72 p-1.5 backdrop-blur-md">
+            <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-[#F6F2E9]/18 bg-[#181F26]/72 p-1.5 backdrop-blur-md">
               {HERO_SEASONS.map((s) => (
                 <button
                   key={s.id}
                   type="button"
+                  aria-label={`切换序厅季节：${s.label}`}
+                  title={`切换序厅季节：${s.label}`}
+                  aria-pressed={heroAtmosphere.season === s.id}
                   onClick={() =>
                     setHeroAtmosphere((prev) => ({
                       ...prev,
@@ -271,11 +277,14 @@ export const MuseumHome: React.FC = () => {
                   {s.label}
                 </button>
               ))}
-              <span className="mx-0.5 h-4 w-px bg-[#F6F2E9]/20" />
+              <span className="mx-0.5 hidden h-4 w-px bg-[#F6F2E9]/20 sm:inline-block" />
               {HERO_TIMES.map((t) => (
                 <button
                   key={t.id}
                   type="button"
+                  aria-label={`切换序厅时段：${t.label}`}
+                  title={`切换序厅时段：${t.label}`}
+                  aria-pressed={heroAtmosphere.timeOfDay === t.id}
                   onClick={() =>
                     setHeroAtmosphere((prev) => ({ ...prev, timeOfDay: t.id }))
                   }
@@ -306,8 +315,8 @@ export const MuseumHome: React.FC = () => {
               </div>
 
               <div className="space-y-3">
-                <p className="text-xs font-medium tracking-[0.26em] text-[#E5B977] uppercase">
-                  Suzhou Classical Gardens Digital Museum &amp; Architectural Lab
+                <p className="text-xs font-medium tracking-[0.2em] text-[#E5B977]">
+                  {TOTAL_OFFICIAL_GARDENS} 座官方名录园林 · 程序化三维缩尺营造与六层建筑拆解
                 </p>
                 <h1 className="font-serif-sc text-4xl font-bold tracking-[0.12em] text-[#F6F2E9] drop-shadow-sm sm:text-5xl lg:text-6xl">
                   苏州园林博览馆
@@ -315,7 +324,7 @@ export const MuseumHome: React.FC = () => {
                 <p className="max-w-xl text-sm leading-7 text-[#F6F2E9]/88 sm:text-base">
                   收录四批《苏州园林名录》全部{' '}
                   <strong className="text-[#F1D59B]">{TOTAL_OFFICIAL_GARDENS} 座园林</strong>
-                  与九大世界文化遗产——可第一人称穿廊步游、六层立体拆解苏作营造、以任意名园为蓝本 DIY 改建，亦可从零营建您的江南私园。
+                  与九大世界文化遗产——以香山帮营造法式构筑交互式三维缩尺园林空间（非 1:1 激光点云扫描），支持第一人称漫步、六层建筑拆解、以任意名园为蓝本 DIY 改建及从零造园。
                 </p>
               </div>
             </div>
@@ -341,7 +350,7 @@ export const MuseumHome: React.FC = () => {
                 种苏作营造构件
               </span>
               <span className="text-[#F6F2E9]/30">·</span>
-              <span>四时八维全息图志</span>
+              <span>四时八维博物图志</span>
             </div>
 
             {/* 4 Primary CTAs */}
@@ -386,10 +395,10 @@ export const MuseumHome: React.FC = () => {
           </div>
 
           {/* Bottom Row: Live Featured UNESCO Garden Switcher right on Hero */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="pointer-events-auto mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1">
               <span className="mr-1 shrink-0 text-[11px] text-[#F6F2E9]/70">
-                切换序厅实景：
+                切换序厅展园：
               </span>
               {HERITAGE_NINE.map((g) => {
                 const active = heroGarden?.id === g.id;
@@ -397,6 +406,7 @@ export const MuseumHome: React.FC = () => {
                   <button
                     key={g.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setHeroGardenId(g.id)}
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all ${
                       active
@@ -450,6 +460,7 @@ export const MuseumHome: React.FC = () => {
                 onClick={() => scrollHeritage(-1)}
                 className="rounded-full border border-[#2E3A42]/18 bg-[#FBF9F4] p-2 text-[#181F26] hover:border-[#A9382C] hover:text-[#A9382C]"
                 aria-label="向左滑动世遗名园"
+                title="向左滑动世遗名园"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -458,6 +469,7 @@ export const MuseumHome: React.FC = () => {
                 onClick={() => scrollHeritage(1)}
                 className="rounded-full border border-[#2E3A42]/18 bg-[#FBF9F4] p-2 text-[#181F26] hover:border-[#A9382C] hover:text-[#A9382C]"
                 aria-label="向右滑动世遗名园"
+                title="向右滑动世遗名园"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

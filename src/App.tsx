@@ -48,7 +48,7 @@ const MuseumRouteSkeleton: React.FC<{
               正在启幕「{routeLabel}」
             </p>
             <p className="text-xs tracking-wider text-[#F6F2E9]/70">
-              {subtitle} · 正在按需装配三维空间引擎与园林蓝本……
+              {subtitle} · 正在按需装配程序化三维园林引擎与缩尺蓝本……
             </p>
           </div>
         </div>
@@ -236,14 +236,16 @@ const App: React.FC = () => {
   }, [activeTab]);
 
   return (
-    <div className="xuan-surface flex min-h-screen flex-col text-[#181F26]">
+    <div className="xuan-surface flex min-h-screen flex-col overflow-x-clip text-[#181F26]">
       {/* Song-Ming Museum Top Navigation Shell */}
       <header className="sticky top-0 z-40 border-b border-[#2E3A42]/12 bg-[#F6F2E9]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
           {/* Brand Seal & Title */}
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
+            aria-label="返回苏州园林博览馆博物总览"
+            title="返回博物总览首页"
             className="group flex shrink-0 items-center gap-3 text-left transition-opacity hover:opacity-90"
           >
             <span className="seal-stamp h-9 w-9 text-base transition-transform group-hover:scale-105">
@@ -267,7 +269,7 @@ const App: React.FC = () => {
           {/* Primary Museum Route Tabs */}
           <nav
             aria-label="主导航"
-            className="flex items-center gap-1 overflow-x-auto py-1 sm:gap-1.5"
+            className="flex min-w-0 items-center gap-1 overflow-x-auto py-1 sm:gap-1.5"
           >
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -277,6 +279,8 @@ const App: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={`${tab.label} · ${tab.subtitle}`}
                   className={`group relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-all ${
                     isActive
                       ? 'bg-[#181F26] text-[#F6F2E9] shadow-sm'
@@ -314,6 +318,7 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => openGardenInImmerse(selectedGardenId, true)}
+              aria-label="进入六层建筑拆解实验室"
               className="flex items-center gap-1.5 rounded-full border border-[#4D6E59]/30 bg-[#4D6E59]/8 px-3 py-1.5 text-xs font-medium text-[#375542] transition-colors hover:bg-[#4D6E59]/15"
               title="直接进入当前园林六层建筑拆解实验室"
             >
@@ -323,6 +328,7 @@ const App: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('atlas')}
+              aria-label={`查看百园全录与收藏园林，当前已藏 ${favoriteGardenIds.length} 座`}
               className="flex items-center gap-1.5 rounded-full border border-[#2E3A42]/15 bg-[#FBF9F4] px-3 py-1.5 text-xs text-[#2E3A42] transition-colors hover:border-[#A9382C]/35"
               title="查看百园全录与收藏园林"
             >
@@ -377,11 +383,11 @@ const App: React.FC = () => {
                 姑苏百园
               </span>
               <span className="font-serif-sc text-[#2E3A42]">
-                苏州园林博览馆 · 四批《苏州园林名录》全部108座古典与现代园林数字典藏
+                苏州园林博览馆 · 四批《苏州园林名录》全部108座古典与现代园林图志与三维缩尺营造
               </span>
             </div>
             <p className="tracking-wider text-[#6E787B]">
-              虽由人作，宛自天开 · 计成《园冶》数字营造实验室
+              虽由人作，宛自天开 · 计成《园冶》程序化三维缩尺营造实验室（非 1:1 实测点云）
             </p>
           </div>
         </footer>
