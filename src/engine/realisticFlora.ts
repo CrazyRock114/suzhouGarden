@@ -374,82 +374,133 @@ function drawWoodTwig(
   ctx.restore();
 }
 
-/** 1. willow_crown_512: Airy arching twigs packed with delicate narrow curved willow leaves */
+/**
+ * Shared botanical weeping-willow shoot renderer used by BOTH willow textures so
+ * upper-bough shoots and cascading fountain arches speak the EXACT same slender
+ * Salix babylonica leaf language (identical leaf scale, curvature, stem color & luminance).
+ */
+function paintWillowShoot(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<[number, number]>,
+  opts: {
+    stemWStart: number;
+    stemWEnd: number;
+    stemColor: string;
+    leafCount: number;
+    lenMin: number;
+    lenMax: number;
+    widthMin: number;
+    widthMax: number;
+    lum: number;
+    warm: number;
+    rng: () => number;
+    sparseBottom?: boolean;
+    droopBias?: number;
+  },
+): void {
+  drawWoodTwig(ctx, pts, opts.stemWStart, opts.stemWEnd, opts.stemColor);
+  const droopBias = opts.droopBias ?? 0.72;
+  for (let i = 0; i < opts.leafCount; i++) {
+    const t = (i + 0.35) / opts.leafCount;
+    if (opts.sparseBottom && t > 0.84 && opts.rng() < 0.28) continue;
+
+    const f = t * (pts.length - 1);
+    const idx = Math.min(pts.length - 2, Math.floor(f));
+    const sub = f - idx;
+    const bx = lerp(pts[idx][0], pts[idx + 1][0], sub);
+    const by = lerp(pts[idx][1], pts[idx + 1][1], sub);
+    const dirAng = Math.atan2(pts[idx + 1][1] - pts[idx][1], pts[idx + 1][0] - pts[idx][0]);
+
+    const side = i % 2 === 0 ? 1 : -1;
+    const tangentLeafAng = dirAng + side * (0.34 + opts.rng() * 0.34);
+    const hangAng = Math.PI * 0.5 + side * (0.22 + opts.rng() * 0.38);
+    const leafAng = lerp(tangentLeafAng, hangAng, droopBias);
+
+    const taper = lerp(1.04, 0.66, t);
+    const len = lerp(opts.lenMin, opts.lenMax, opts.rng()) * taper;
+    const width = lerp(opts.widthMin, opts.widthMax, opts.rng()) * lerp(1.04, 0.74, t);
+    const bend = -side * (6 + opts.rng() * 10);
+
+    drawLanceolateLeaf(
+      ctx,
+      bx,
+      by,
+      leafAng,
+      len,
+      width,
+      bend,
+      opts.lum + (opts.rng() - 0.5) * 0.055,
+      opts.warm + (opts.rng() - 0.5) * 0.2,
+    );
+  }
+}
+
+/**
+ * 1. willow_crown_512: Airy, feathery drooping narrow-leaf willow twiglets for subtle
+ * inner-bough accents ONLY — matches willow_drape_512 leaf proportions & luminance 1:1
+ * (zero chunky broadleaf bush look!).
+ */
 function getWillowCrownTexture(): THREE.CanvasTexture {
   return getOrPaintFloraTexture('willow_crown_512', 512, 512, (ctx, w, h) => {
-    const rng = createRng(101.7);
+    const rng = createRng(109.4);
 
-    // 10 arched primary willow twigs radiating out & gently drooping from lower-center
-    const twigs: Array<{ pts: Array<[number, number]>; layer: number }> = [];
-    for (let b = 0; b < 10; b++) {
-      const side = (b / 9) * 2 - 1;
-      const sx = w * (0.5 + side * 0.06);
-      const sy = h * (0.80 - Math.abs(side) * 0.06);
-      const reachX = side * w * (0.28 + rng() * 0.17);
-      const riseY = -h * (0.36 + (1 - Math.abs(side) * 0.4) * 0.34 + rng() * 0.08);
-      const droopY = Math.abs(side) * h * 0.15 + rng() * h * 0.08;
+    // 6 graceful arching-over willow twiglets fanning gently from upper-center & drooping cleanly
+    const shoots: Array<{ pts: Array<[number, number]>; pass: number }> = [];
+    for (let s = 0; s < 6; s++) {
+      const side = (s / 5) * 2 - 1; // -1 .. +1
+      const sx = w * (0.5 + side * 0.08 + (rng() - 0.5) * 0.04);
+      const sy = h * (0.18 + Math.abs(side) * 0.07 + rng() * 0.04);
+      const reachX = side * w * (0.28 + rng() * 0.14);
+      const riseY = -h * (0.08 + (1 - Math.abs(side)) * 0.07);
+      const dropY = h * (0.52 + (1 - Math.abs(side) * 0.45) * 0.24 + rng() * 0.06);
       const pts: Array<[number, number]> = [];
-      const steps = 10;
-      for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const px = sx + reachX * t + Math.sin(t * Math.PI) * side * 14;
-        const py = sy + riseY * Math.sin(t * Math.PI * 0.62) + droopY * t * t;
+      const steps = 12;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = sx + reachX * Math.pow(t, 0.72) + Math.sin(t * Math.PI * 1.5 + s) * 8;
+        const py = sy + riseY * Math.sin(t * Math.PI * 0.75) + dropY * Math.pow(t, 1.35);
         pts.push([px, py]);
       }
-      twigs.push({ pts, layer: b % 3 });
+      shoots.push({ pts, pass: s % 3 });
     }
 
-    // Paint in 3 botanical depth layers (back shadow -> mid -> sunlit front)
     for (let pass = 0; pass < 3; pass++) {
-      const baseLum = pass === 0 ? 0.74 : pass === 1 ? 0.85 : 0.94;
-      const warm = pass === 0 ? -0.35 : pass === 1 ? 0.05 : 0.45;
-
-      // Subtle woody twigs visible between leaf layers
-      if (pass === 1) {
-        for (const tw of twigs) {
-          drawWoodTwig(ctx, tw.pts, 4.8, 1.5, 'rgb(124, 114, 96)');
-        }
-      }
-
-      for (const tw of twigs) {
-        const pts = tw.pts;
-        const leafCount = pass === 1 ? 22 : 17;
-        for (let i = 1; i <= leafCount; i++) {
-          const f = (i / (leafCount + 1)) * (pts.length - 1);
-          const idx = Math.min(pts.length - 2, Math.floor(f));
-          const frac = f - idx;
-          const x = lerp(pts[idx][0], pts[idx + 1][0], frac) + (rng() - 0.5) * 16;
-          const y = lerp(pts[idx][1], pts[idx + 1][1], frac) + (rng() - 0.5) * 16;
-          const dirAng = Math.atan2(pts[idx + 1][1] - pts[idx][1], pts[idx + 1][0] - pts[idx][0]);
-          const altSide = i % 2 === 0 ? 1 : -1;
-          const leafAng = lerp(dirAng + altSide * (0.55 + rng() * 0.45), Math.PI * 0.5 + altSide * 0.45, 0.40);
-          const len = (40 + rng() * 34) * (1.0 - (i / leafCount) * 0.18);
-          const width = 8.8 + rng() * 4.4;
-          const bend = (rng() - 0.3) * 13;
-          drawLanceolateLeaf(
-            ctx,
-            x,
-            y,
-            leafAng,
-            len,
-            width,
-            bend,
-            baseLum + (rng() - 0.5) * 0.06,
-            warm + (rng() - 0.5) * 0.25,
-          );
-        }
+      const lum = pass === 0 ? 0.80 : pass === 1 ? 0.89 : 0.96;
+      const warm = pass === 0 ? -0.22 : pass === 1 ? 0.08 : 0.34;
+      const stemColor = pass === 0 ? 'rgb(138,144,108)' : pass === 1 ? 'rgb(164,172,128)' : 'rgb(188,196,150)';
+      for (const sh of shoots) {
+        if (sh.pass !== pass) continue;
+        paintWillowShoot(ctx, sh.pts, {
+          stemWStart: 3.4,
+          stemWEnd: 1.1,
+          stemColor,
+          leafCount: 18,
+          lenMin: 40,
+          lenMax: 64,
+          widthMin: 9.5,
+          widthMax: 13.5,
+          lum,
+          warm,
+          rng,
+          sparseBottom: true,
+          droopBias: 0.65,
+        });
       }
     }
   });
 }
 
-/** 2. willow_drape_512 (512×1024 aspect-true vertical curtain): Graceful cascading weeping willow whips */
+/**
+ * 2. willow_drape_512 (512×1024 aspect-true vertical fountain curtain):
+ * Lush, luminous, airy cascading Salix babylonica weeping willow shoots with feathery
+ * arch-crest foliage at top and organically staggered wispy trailing tips below.
+ */
 function getWillowDrapeTexture(): THREE.CanvasTexture {
   return getOrPaintFloraTexture('willow_drape_512', 512, 1024, (ctx, w, h) => {
-    const rng = createRng(203.9);
+    const rng = createRng(211.7);
 
-    // 9 delicate cascading weeping shoots fanning gently from upper twig cluster (no flat top bar!)
-    const shootCount = 9;
+    // 10 delicate cascading weeping shoots emerging smoothly near arch crest & fanning down
+    const shootCount = 10;
     interface ShootSpec {
       pts: Array<[number, number]>;
       depth: number;
@@ -461,15 +512,14 @@ function getWillowDrapeTexture(): THREE.CanvasTexture {
     for (let s = 0; s < shootCount; s++) {
       const frac = (s + 0.5) / shootCount;
       const distCenter = Math.abs(frac - 0.5) * 2; // 0 center .. 1 outer
-      // Natural branchlet gathering near top, fanning smoothly outward into cascading veil
-      const topX = w * (0.34 + frac * 0.32 + (rng() - 0.5) * 0.04);
-      const startY = h * (0.005 + distCenter * 0.055 + rng() * 0.02);
-      const spreadX = (frac - 0.5) * w * 0.68 + (rng() - 0.5) * 26;
+      const topX = w * (0.28 + frac * 0.44 + (rng() - 0.5) * 0.04);
+      const startY = h * (0.015 + distCenter * 0.065 + rng() * 0.025);
+      const spreadX = (frac - 0.5) * w * 0.62 + (rng() - 0.5) * 24;
       // Staggered organic hanging lengths (feathery ragged tips — NEVER a straight cutoff!)
-      const centerBoost = 1 - distCenter * 0.72;
-      const endY = h * (0.62 + centerBoost * 0.29 + rng() * 0.08);
-      const waveAmp = 10 + rng() * 16;
-      const waveFreq = 1.4 + rng() * 1.3;
+      const centerBoost = 1 - distCenter * 0.66;
+      const endY = h * (0.60 + centerBoost * 0.30 + rng() * 0.08);
+      const waveAmp = 10 + rng() * 14;
+      const waveFreq = 1.3 + rng() * 1.1;
       const wavePhase = rng() * Math.PI * 2;
 
       const pts: Array<[number, number]> = [];
@@ -478,7 +528,7 @@ function getWillowDrapeTexture(): THREE.CanvasTexture {
         const t = i / steps;
         const px =
           topX +
-          spreadX * Math.pow(t, 0.55) +
+          spreadX * Math.pow(t, 0.58) +
           Math.sin(t * Math.PI * waveFreq + wavePhase) * waveAmp * t;
         const py = lerp(startY, endY, t);
         pts.push([px, py]);
@@ -486,79 +536,57 @@ function getWillowDrapeTexture(): THREE.CanvasTexture {
       shoots.push({ pts, depth: s % 3, startY, endY });
     }
 
-    // Draw back-to-front depth passes for lush layered translucency & crisp mipmap survival
+    // Draw back-to-front in identical luminous range (0.80–0.96) as willow_crown_512!
     for (let pass = 0; pass < 3; pass++) {
-      const lum = pass === 0 ? 0.74 : pass === 1 ? 0.85 : 0.95;
-      const warm = pass === 0 ? -0.35 : pass === 1 ? 0.08 : 0.45;
-      const stemColor = pass === 0 ? 'rgb(122,126,98)' : pass === 1 ? 'rgb(156,164,124)' : 'rgb(188,196,148)';
+      const lum = pass === 0 ? 0.80 : pass === 1 ? 0.89 : 0.96;
+      const warm = pass === 0 ? -0.22 : pass === 1 ? 0.08 : 0.34;
+      const stemColor = pass === 0 ? 'rgb(138,144,108)' : pass === 1 ? 'rgb(164,172,128)' : 'rgb(188,196,150)';
 
       for (const shoot of shoots) {
         if (shoot.depth !== pass) continue;
-        drawWoodTwig(ctx, shoot.pts, 4.4, 1.3, stemColor);
-
-        const pts = shoot.pts;
         const spanRatio = (shoot.endY - shoot.startY) / h;
-        const leafCount = Math.floor(34 + spanRatio * 24);
-        for (let i = 0; i < leafCount; i++) {
-          const t = (i + 0.3) / leafCount;
-          // Feathery sparse tips near very bottom
-          if (t > 0.82 && rng() < 0.24) continue;
+        const leafCount = Math.floor(38 + spanRatio * 24);
+        paintWillowShoot(ctx, shoot.pts, {
+          stemWStart: 4.0,
+          stemWEnd: 1.2,
+          stemColor,
+          leafCount,
+          lenMin: 46,
+          lenMax: 78,
+          widthMin: 11.5,
+          widthMax: 16.5,
+          lum,
+          warm,
+          rng,
+          sparseBottom: true,
+          droopBias: 0.76,
+        });
 
-          const f = t * (pts.length - 1);
-          const idx = Math.min(pts.length - 2, Math.floor(f));
-          const sub = f - idx;
-          const bx = lerp(pts[idx][0], pts[idx + 1][0], sub);
-          const by = lerp(pts[idx][1], pts[idx + 1][1], sub);
-
-          const side = i % 2 === 0 ? 1 : -1;
-          const hangAngle = Math.PI * 0.5 + side * (0.24 + rng() * 0.44);
-          const sizeTaper = lerp(1.06, 0.64, t);
-          // Aspect-true willow leaves (~1.6–2.3cm wide × 9–14cm long in world space!)
-          const len = (40 + rng() * 34) * sizeTaper;
-          const width = (11.5 + rng() * 6.5) * lerp(1.05, 0.72, t);
-          const bend = -side * (6 + rng() * 11);
-
-          drawLanceolateLeaf(
-            ctx,
-            bx,
-            by,
-            hangAngle,
-            len,
-            width,
-            bend,
-            lum + (rng() - 0.5) * 0.06,
-            warm + (rng() - 0.5) * 0.22,
-          );
-        }
-
-        // Delicate secondary weeping spur off mid-upper section
+        // Delicate secondary weeping spur off mid-upper arch for airy horizontal bridging
         if (pass !== 0) {
-          const spurIdx = Math.floor(pts.length * (0.20 + rng() * 0.24));
-          const [sx, sy] = pts[spurIdx];
+          const spurIdx = Math.floor(shoot.pts.length * (0.14 + rng() * 0.22));
+          const [sx, sy] = shoot.pts[spurIdx];
           const sSide = rng() < 0.5 ? -1 : 1;
           const spurPts: Array<[number, number]> = [
             [sx, sy],
-            [sx + sSide * 22, sy + 92],
-            [sx + sSide * 30, sy + 210],
+            [sx + sSide * 26, sy + 88],
+            [sx + sSide * 34, sy + 215],
           ];
-          drawWoodTwig(ctx, spurPts, 2.6, 1.0, stemColor);
-          for (let j = 1; j <= 11; j++) {
-            const st = j / 11;
-            const lx = lerp(spurPts[0][0], spurPts[2][0], st);
-            const ly = lerp(spurPts[0][1], spurPts[2][1], st);
-            const ls = j % 2 === 0 ? 1 : -1;
-            drawLanceolateLeaf(
-              ctx,
-              lx,
-              ly,
-              Math.PI * 0.5 + ls * (0.26 + rng() * 0.36),
-              34 + rng() * 24,
-              10.5 + rng() * 5.0,
-              -ls * 7,
-              lum + (rng() - 0.5) * 0.05,
-              warm,
-            );
-          }
+          paintWillowShoot(ctx, spurPts, {
+            stemWStart: 2.5,
+            stemWEnd: 1.0,
+            stemColor,
+            leafCount: 13,
+            lenMin: 38,
+            lenMax: 60,
+            widthMin: 10.0,
+            widthMax: 14.5,
+            lum,
+            warm,
+            rng,
+            sparseBottom: true,
+            droopBias: 0.72,
+          });
         }
       }
     }
@@ -1938,24 +1966,82 @@ function populateEllipsoidFoliageCloud(
 }
 
 /**
- * Builds a single 3D curved arched drooping willow drape (3×8 V-folded / cupped mesh +
- * optional intersecting cross-veil) arching outward from a branch tip before cascading
- * under gravity. ZERO flat 1×1 paper strips!
+ * ONE continuous 3D dome-normal + sunlight/core-AO field shared by EVERY willow foliage
+ * vertex (top apex fountain arches, mid shoulder arches, outer curtains, AND inner twigs)
+ * so the entire weeping willow shades as ONE seamless, unified botanical crown!
+ */
+interface UnifiedWillowField {
+  center: THREE.Vector3;
+  bottomY: number;
+  topY: number;
+  radiusXZ: number;
+}
+
+function sampleUnifiedWillowShading(
+  wx: number,
+  wy: number,
+  wz: number,
+  field: UnifiedWillowField,
+  contourBias: THREE.Vector3,
+  tintR: number,
+  tintG: number,
+  tintB: number,
+  outN: [number, number, number],
+  outC: [number, number, number],
+): void {
+  const dx = wx - field.center.x;
+  const dy = wy - (field.center.y - 0.35);
+  const dz = wz - field.center.z;
+
+  const hNorm = clamp((wy - field.bottomY) / Math.max(0.5, field.topY - field.bottomY), 0, 1);
+  const rXZ = Math.hypot(dx, dz) / Math.max(0.5, field.radiusXZ);
+  const yNormFromCenter = Math.max(0, (wy - field.center.y) / Math.max(0.5, field.topY - field.center.y));
+
+  // Continuous smooth dome-transferred normal from crown center (zero tier seam!)
+  let nx = dx * 0.85 + contourBias.x * 0.14;
+  let ny = Math.max(0.22, dy * 0.72 + lerp(0.32, 0.96, hNorm)) + contourBias.y * 0.08;
+  let nz = dz * 0.85 + contourBias.z * 0.14;
+  const nLen = Math.hypot(nx, ny, nz) || 1;
+  outN[0] = nx / nLen;
+  outN[1] = ny / nLen;
+  outN[2] = nz / nLen;
+
+  // Continuous 3D core-to-shell AO + top-to-bottom sunlit fountain gradient:
+  // Inner core near dark trunk/limbs (~0.62–0.70) -> sunlit outer fountain crests (~1.03)
+  // -> smooth luminous mid waterfall (~0.90–0.98) -> softly backlit tapered tips (~0.80–0.88).
+  const shellFactor = Math.min(1.12, Math.hypot(rXZ * 0.92, yNormFromCenter * 1.05));
+  const coreAo = lerp(0.62, 1.0, Math.pow(clamp(shellFactor / 0.82, 0, 1), 0.72));
+  const heightLight = lerp(0.83, 1.05, Math.pow(hNorm, 0.75));
+  const shade = coreAo * heightLight;
+
+  // Subtle sunlit warm tender-willow lift smoothly toward the upper outer fountain crests
+  const sunWarm = Math.max(0, hNorm - 0.45) * clamp(shellFactor, 0, 1) * 0.09;
+  outC[0] = shade * (tintR + sunWarm * 0.55);
+  outC[1] = shade * (tintG + sunWarm * 0.25);
+  outC[2] = shade * Math.max(0.5, tintB - sunWarm * 0.48);
+}
+
+/**
+ * Builds a single 3D curved parabolic fountain-arch weeping willow drape (3×9 cupped V-fold
+ * mesh + optional angled cross-veil) that rises gracefully from its branch anchor, crests
+ * outward in a smooth parabolic arch, and cascades downward under gravity.
+ * Used identically across Apex, Mid-Crown, and Outer Perimeter tiers!
  */
 function buildWillowDrapeGeometry(
   attachPos: THREE.Vector3,
   outDir: THREE.Vector3,
   pivotPos: THREE.Vector3,
-  treeCenter: THREE.Vector3,
+  field: UnifiedWillowField,
   length: number,
   width: number,
+  archRise: number,
   archOut: number,
   breezeCurl: number,
   addCrossVeil: boolean,
   rng: () => number,
 ): THREE.BufferGeometry {
   const segsU = 3;
-  const segsV = 8;
+  const segsV = 9;
   const cols = segsU + 1;
   const rows = segsV + 1;
 
@@ -1974,19 +2060,22 @@ function buildWillowDrapeGeometry(
   const colors = new Float32Array(panels * vertsPerPanel * 3);
   const indices = new Uint32Array(panels * idxPerPanel);
 
-  // Subtle botanical tint variation per drape
-  const tintShift = (rng() - 0.5) * 0.12;
-  const tintR = 1 + tintShift * 0.65;
-  const tintG = 1 + tintShift * 0.25;
-  const tintB = 1 - tintShift * 0.55;
+  // Subtle natural botanical tint variation per fountain cascade
+  const tintShift = (rng() - 0.5) * 0.08;
+  const tintR = 1 + tintShift * 0.55;
+  const tintG = 1 + tintShift * 0.22;
+  const tintB = 1 - tintShift * 0.45;
+
+  const tmpN: [number, number, number] = [0, 1, 0];
+  const tmpC: [number, number, number] = [1, 1, 1];
+  const contourBias = new THREE.Vector3();
 
   let vCur = 0;
   let iCur = 0;
 
   for (let p = 0; p < panels; p++) {
     const baseV = vCur;
-    // Secondary cross-veil angled ~58° so the drape has genuine 3D fullness from every viewing angle
-    const yawOffset = p === 0 ? (rng() - 0.5) * 0.28 : (rng() < 0.5 ? 1 : -1) * (0.92 + rng() * 0.25);
+    const yawOffset = p === 0 ? (rng() - 0.5) * 0.24 : (rng() < 0.5 ? 1 : -1) * (0.88 + rng() * 0.26);
     const cosY = Math.cos(yawOffset);
     const sinY = Math.sin(yawOffset);
     const pSide = new THREE.Vector3(
@@ -2000,25 +2089,30 @@ function buildWillowDrapeGeometry(
       outward.z * cosY - side.z * sinY,
     );
 
-    const panelLen = p === 0 ? length : length * (0.78 + rng() * 0.16);
-    const panelW = p === 0 ? width : width * 0.84;
-    const cupDepth = panelW * (0.24 + rng() * 0.08);
+    const panelLen = p === 0 ? length : length * (0.82 + rng() * 0.14);
+    const panelW = p === 0 ? width : width * 0.86;
+    const cupDepth = panelW * (0.22 + rng() * 0.08);
 
     for (let r = 0; r < rows; r++) {
-      const vt = r / segsV; // 0 at top branch tip -> 1 at hanging bottom tip
-      // Smooth outward gravity arch: arcs outward cleanly from branch tip, then drops vertically with gentle breeze trail
-      const outReach = Math.sin(Math.min(1, vt * 1.45) * Math.PI * 0.5) * archOut + Math.pow(vt, 2.4) * breezeCurl;
-      const dropY = -Math.pow(vt, 1.12) * panelLen;
-      // Gently widens in upper-mid curtain, then tapers naturally toward feathery tips
-      const widthEnvelope = lerp(0.82, 1.12, Math.sin(vt * Math.PI * 0.72)) * lerp(1.0, 0.72, Math.pow(vt, 1.8));
+      const vt = r / segsV; // 0 at branch anchor -> 1 at trailing wispy tip
+      // True Salix babylonica parabolic fountain profile:
+      // rises upward into a lush sunlit dome crest (vt 0.15–0.32), arches outward, then cascades down!
+      const riseEnv = Math.sin(Math.min(1, vt * 1.9) * Math.PI) * Math.max(0, 1 - vt * 0.9);
+      const outReach =
+        Math.sin(Math.min(1, vt * 1.35) * Math.PI * 0.5) * archOut +
+        Math.pow(vt, 2.3) * breezeCurl;
+      const dropY = riseEnv * archRise - Math.pow(vt, 1.55) * panelLen;
+
+      // Natural feathery silhouette: gentle shoulder fullness tapering cleanly to airy lower tips
+      const widthEnvelope =
+        lerp(0.76, 1.14, Math.sin(vt * Math.PI * 0.72)) * lerp(1.0, 0.72, Math.pow(vt, 1.75));
       const curW = panelW * widthEnvelope;
-      const flutter = Math.sin(vt * Math.PI * 1.6 + p * 1.9) * 0.045 * vt;
+      const flutter = Math.sin(vt * Math.PI * 1.5 + p * 1.8) * 0.042 * vt;
 
       for (let c = 0; c < cols; c++) {
-        const u = c / segsU; // 0 .. 1
-        const uCentered = u - 0.5; // -0.5 .. 0.5
-        // Curved V-fold / rounded arch cross-section (real 3D curtain volume!)
-        const vFold = (0.5 - Math.abs(uCentered)) * 2.0; // 0 at edges, 1 at spine
+        const u = c / segsU;
+        const uCentered = u - 0.5;
+        const vFold = (0.5 - Math.abs(uCentered)) * 2.0; // 0 edges, 1 spine
         const depthOffset = (vFold * vFold - 0.35) * cupDepth;
 
         const wx =
@@ -2033,32 +2127,37 @@ function buildWillowDrapeGeometry(
           pSide.z * (uCentered * curW + flutter) +
           pOut.z * depthOffset;
 
-        // Smooth cylindrical outward normal + upward sky blend (eliminates flat shading seams)
-        const radX = wx - treeCenter.x;
-        const radZ = wz - treeCenter.z;
-        const radLen = Math.hypot(radX, radZ) || 1;
-        const nx = (radX / radLen) * 0.80 + pOut.x * 0.14;
-        const ny = 0.28 + (1 - vt) * 0.14;
-        const nz = (radZ / radLen) * 0.80 + pOut.z * 0.14;
-        const nLen = Math.hypot(nx, ny, nz) || 1;
+        contourBias.set(pOut.x * 0.85, (1 - vt) * 0.65, pOut.z * 0.85);
+        sampleUnifiedWillowShading(
+          wx,
+          wy,
+          wz,
+          field,
+          contourBias,
+          tintR,
+          tintG,
+          tintB,
+          tmpN,
+          tmpC,
+        );
 
-        // Canopy underside AO at top (0.62) brightening gracefully into sunlit hanging curtain (1.06)
-        const ao = lerp(0.60, 1.06, Math.pow(vt, 0.65)) * (0.94 + vFold * 0.08);
+        // Subtle rib-fold contrast inside the 3D arched veil
+        const foldBoost = 0.96 + vFold * 0.06;
 
         positions[vCur * 3] = wx - pivotPos.x;
         positions[vCur * 3 + 1] = wy - pivotPos.y;
         positions[vCur * 3 + 2] = wz - pivotPos.z;
 
-        normals[vCur * 3] = nx / nLen;
-        normals[vCur * 3 + 1] = ny / nLen;
-        normals[vCur * 3 + 2] = nz / nLen;
+        normals[vCur * 3] = tmpN[0];
+        normals[vCur * 3 + 1] = tmpN[1];
+        normals[vCur * 3 + 2] = tmpN[2];
 
         uvs[vCur * 2] = u;
-        uvs[vCur * 2 + 1] = 1 - vt; // Canvas top (y=0 -> v=1) anchored at branch tip!
+        uvs[vCur * 2 + 1] = 1 - vt;
 
-        colors[vCur * 3] = ao * tintR;
-        colors[vCur * 3 + 1] = ao * tintG;
-        colors[vCur * 3 + 2] = ao * tintB;
+        colors[vCur * 3] = tmpC[0] * foldBoost;
+        colors[vCur * 3 + 1] = tmpC[1] * foldBoost;
+        colors[vCur * 3 + 2] = tmpC[2] * foldBoost;
 
         vCur++;
       }
@@ -2370,7 +2469,14 @@ function createFoliageMaterial(
   });
 }
 
-/** 6.1 垂柳 (tree_willow): Leaning gnarled trunk + 8 arched boughs + 96-card airy crown + 64 curved 3D weeping curtains */
+/**
+ * 6.1 垂柳 (tree_willow): Seamless Unified 3-Tier Parabolic Fountain-Arch Salix babylonica
+ * - Zero separate bushy crown hat & zero horizontal seam!
+ * - Tier 1 Apex Fountain Arches rise above the upper crown (y ≈ 4.1–4.7m), bend over in a
+ *   graceful sunlit parabolic dome, and cascade smoothly over Tier 2 Mid-Crown Arches and
+ *   Tier 3 Outer Perimeter Curtains — all sharing ONE unified leaf language, material,
+ *   and continuous 3D dome-normal + sunlight/core-AO shading field.
+ */
 function buildWillowTree(parts: StructuralGroups, seed: number, helpers: RealisticFloraHelpers): void {
   const rng = createRng(seed + 11.3);
   const barkMat = helpers.createBarkMaterial('dark');
@@ -2378,11 +2484,11 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
 
   // Expressive leaning lakeside willow trunk with flared 5-lobe buttress roots (板根)
   const leanAng = rng() * Math.PI * 2;
-  const leanDist = 0.42 + rng() * 0.28;
+  const leanDist = 0.42 + rng() * 0.26;
   const leanX = Math.cos(leanAng) * leanDist;
   const leanZ = Math.sin(leanAng) * leanDist;
 
-  const crownBase = new THREE.Vector3(leanX, 2.58 + rng() * 0.22, leanZ);
+  const crownBase = new THREE.Vector3(leanX, 2.55 + rng() * 0.22, leanZ);
   const trunkCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -0.09, 0),
     new THREE.Vector3(leanX * 0.22, 0.78, leanZ * 0.22),
@@ -2400,26 +2506,84 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     }),
   );
 
-  // 8 sweeping arched primary boughs + 20 tapering secondary limbs & bare winter drooping twigs
-  const boughCount = 8;
-  interface DrapeAnchor {
+  // Unified 3D shading volume covering the entire willow fountain from apex to trailing tips
+  const crownCenter = new THREE.Vector3(crownBase.x, crownBase.y + 0.92, crownBase.z);
+  const willowField: UnifiedWillowField = {
+    center: crownCenter,
+    bottomY: 0.55,
+    topY: crownBase.y + 2.15,
+    radiusXZ: 2.35,
+  };
+
+  interface FountainAnchor {
     pos: THREE.Vector3;
     outDir: THREE.Vector3;
-    tier: 'outer' | 'mid' | 'inner';
+    tier: 'apex' | 'mid' | 'outer';
   }
-  const drapeAnchors: DrapeAnchor[] = [];
-  const crownCards: FoliageCardSpec[] = [];
-  const crownCenter = new THREE.Vector3(crownBase.x, crownBase.y + 0.88, crownBase.z);
+  const fountainAnchors: FountainAnchor[] = [];
+  const innerTwigCards: FoliageCardSpec[] = [];
 
+  // 4 high ascending inner leader boughs reaching up to y ≈ 3.85–4.25m to anchor the Apex Fountain Tier!
+  for (let u = 0; u < 4; u++) {
+    const uAz = (u / 4) * Math.PI * 2 + seed * 0.35 + (rng() - 0.5) * 0.35;
+    const uReach = 0.48 + rng() * 0.32;
+    const uTopY = crownBase.y + 1.25 + rng() * 0.36;
+    const uStart = trunkCurve.getPoint(0.86 + (u % 2) * 0.08);
+    const uMid = new THREE.Vector3(
+      uStart.x + Math.cos(uAz) * uReach * 0.45,
+      lerp(uStart.y, uTopY, 0.62),
+      uStart.z + Math.sin(uAz) * uReach * 0.45,
+    );
+    const uTip = new THREE.Vector3(
+      uStart.x + Math.cos(uAz) * uReach,
+      uTopY,
+      uStart.z + Math.sin(uAz) * uReach,
+    );
+    const uCurve = new THREE.CatmullRomCurve3([uStart, uMid, uTip]);
+    barkGeos.push(
+      buildTaperedCurvedBranch(uCurve, 0.062, 0.016, 8, 5, {
+        gnarl: 0.035,
+        gnarlPhase: seed + u * 2.1,
+      }),
+    );
+
+    // Anchor 5 overlapping sweeping Tier-1 Apex Fountain Arches radiating out from each upper leader
+    for (let k = 0; k < 5; k++) {
+      const fanAz = uAz + (k - 2) * 0.38 + (rng() - 0.5) * 0.22;
+      const tPt = uCurve.getPoint(0.58 + (k % 3) * 0.20);
+      fountainAnchors.push({
+        pos: tPt.clone(),
+        outDir: new THREE.Vector3(Math.cos(fanAz), 0, Math.sin(fanAz)),
+        tier: 'apex',
+      });
+    }
+  }
+
+  // 6 central apex fountain arches rising from the dead center of the crown so bird's-eye views have zero center hole
+  for (let c = 0; c < 6; c++) {
+    const cAz = (c / 6) * Math.PI * 2 + seed * 0.45 + (rng() - 0.5) * 0.25;
+    fountainAnchors.push({
+      pos: new THREE.Vector3(
+        crownCenter.x + Math.cos(cAz) * 0.16,
+        crownBase.y + 1.34 + rng() * 0.18,
+        crownCenter.z + Math.sin(cAz) * 0.16,
+      ),
+      outDir: new THREE.Vector3(Math.cos(cAz), 0, Math.sin(cAz)),
+      tier: 'apex',
+    });
+  }
+
+  // 8 sweeping arched primary boughs + secondary limbs & bare drooping winter twigs
+  const boughCount = 8;
   for (let i = 0; i < boughCount; i++) {
-    const az = (i / boughCount) * Math.PI * 2 + (rng() - 0.5) * 0.32 + seed * 0.2;
+    const az = (i / boughCount) * Math.PI * 2 + (rng() - 0.5) * 0.28 + seed * 0.2;
     const cosA = Math.cos(az);
     const sinA = Math.sin(az);
-    const reach = 1.55 + (i % 3) * 0.34 + rng() * 0.28;
-    const peakY = crownBase.y + 0.95 + (i % 2) * 0.45 + rng() * 0.25;
-    const tipY = peakY - (0.18 + rng() * 0.32);
+    const reach = 1.48 + (i % 3) * 0.32 + rng() * 0.24;
+    const peakY = crownBase.y + 0.96 + (i % 2) * 0.42 + rng() * 0.24;
+    const tipY = peakY - (0.22 + rng() * 0.30);
 
-    const bStart = trunkCurve.getPoint(0.76 + (i % 3) * 0.10);
+    const bStart = trunkCurve.getPoint(0.75 + (i % 3) * 0.10);
     const bMid1 = new THREE.Vector3(
       bStart.x + cosA * reach * 0.44,
       lerp(bStart.y, peakY, 0.85),
@@ -2440,41 +2604,40 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
       }),
     );
 
-    // Record drape anchor points along mid & outer bough arch + feathery cap cards hiding drape roots cleanly
     const outVec = new THREE.Vector3(cosA, 0, sinA);
-    drapeAnchors.push({ pos: bCurve.getPoint(0.62), outDir: outVec, tier: 'mid' });
-    drapeAnchors.push({ pos: bCurve.getPoint(0.84), outDir: outVec, tier: 'outer' });
-    drapeAnchors.push({ pos: bTip.clone(), outDir: outVec, tier: 'outer' });
+    // Mid-tier arches emerging smoothly along the arched primary bough shoulders
+    fountainAnchors.push({ pos: bCurve.getPoint(0.52), outDir: outVec, tier: 'mid' });
+    fountainAnchors.push({ pos: bCurve.getPoint(0.76), outDir: outVec, tier: 'mid' });
+    // Outer perimeter waterfall curtains cascading off the outer tips
+    fountainAnchors.push({ pos: bTip.clone(), outDir: outVec, tier: 'outer' });
 
-    for (const capT of [0.76, 0.98]) {
-      const capPt = bCurve.getPoint(capT);
-      const capSz = 0.88 + rng() * 0.34;
-      const shift = (rng() - 0.5) * 0.12;
-      crownCards.push({
-        pos: new THREE.Vector3(capPt.x, capPt.y + 0.14, capPt.z),
-        rotEuler: new THREE.Euler(0.32 + (rng() - 0.5) * 0.3, az + (rng() - 0.5) * 0.8, (rng() - 0.5) * 0.5, 'YXZ'),
-        width: capSz * 1.12,
-        height: capSz,
-        cupX: 0.28,
-        cupY: 0.26,
-        tintR: 1 + shift * 0.6,
-        tintG: 1 + shift * 0.2,
-        tintB: 1 - shift * 0.5,
-        domeCenter: crownCenter,
-        domeRadius: 2.45,
-      });
-    }
+    // 1–2 subtle feathery narrow-leaf shoots woven lightly along each inner bough (NOT a bright hat!)
+    const shootPt = bCurve.getPoint(0.45 + (i % 2) * 0.22);
+    const shift = (rng() - 0.5) * 0.08;
+    innerTwigCards.push({
+      pos: new THREE.Vector3(shootPt.x, shootPt.y + 0.04, shootPt.z),
+      rotEuler: new THREE.Euler(0.18 + (rng() - 0.5) * 0.35, az + (rng() - 0.5) * 0.9, (rng() - 0.5) * 0.35, 'YXZ'),
+      width: 0.68 + rng() * 0.24,
+      height: 0.68 + rng() * 0.24,
+      cupX: 0.22,
+      cupY: 0.22,
+      tintR: 1 + shift * 0.5,
+      tintG: 1 + shift * 0.2,
+      tintB: 1 - shift * 0.45,
+      domeCenter: crownCenter,
+      domeRadius: 2.35,
+    });
 
-    // 2–3 arched secondary limbs branching off each primary bough + fine hanging winter shoots
+    // 2–3 arched secondary limbs + delicate bare drooping winter shoots
     const secCount = i % 2 === 0 ? 3 : 2;
     for (let s = 0; s < secCount; s++) {
-      const st = 0.42 + (s / secCount) * 0.44;
+      const st = 0.40 + (s / secCount) * 0.46;
       const sOrigin = bCurve.getPoint(st);
-      const sAz = az + (s % 2 === 0 ? 1 : -1) * (0.42 + rng() * 0.36);
-      const sReach = 0.72 + rng() * 0.56;
+      const sAz = az + (s % 2 === 0 ? 1 : -1) * (0.40 + rng() * 0.34);
+      const sReach = 0.68 + rng() * 0.52;
       const sEnd = new THREE.Vector3(
         sOrigin.x + Math.cos(sAz) * sReach,
-        sOrigin.y + 0.24 - rng() * 0.38,
+        sOrigin.y + 0.22 - rng() * 0.36,
         sOrigin.z + Math.sin(sAz) * sReach,
       );
       const sMid = sOrigin.clone().lerp(sEnd, 0.55);
@@ -2483,8 +2646,8 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
       barkGeos.push(buildTaperedCurvedBranch(sCurve, 0.036, 0.011, 7, 5, { gnarl: 0.03 }));
 
       const sOut = new THREE.Vector3(Math.cos(sAz), 0, Math.sin(sAz));
-      drapeAnchors.push({ pos: sCurve.getPoint(0.68), outDir: sOut, tier: 'mid' });
-      drapeAnchors.push({ pos: sEnd.clone(), outDir: sOut, tier: 'outer' });
+      fountainAnchors.push({ pos: sCurve.getPoint(0.58), outDir: sOut, tier: 'mid' });
+      fountainAnchors.push({ pos: sEnd.clone(), outDir: sOut, tier: 'outer' });
 
       // Delicate bare drooping winter twig shoot (poetic bare silhouette in winter!)
       const twEnd = new THREE.Vector3(
@@ -2506,30 +2669,19 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
         ),
       );
 
-      // Cluster airy willow_crown_512 cards right around every secondary bough
-      for (let c = 0; c < 3; c++) {
-        const pt = sCurve.getPoint(0.35 + c * 0.32);
-        const sz = 0.82 + rng() * 0.42;
-        const shift = (rng() - 0.5) * 0.14;
-        crownCards.push({
-          pos: new THREE.Vector3(
-            pt.x + (rng() - 0.5) * 0.46,
-            pt.y + 0.12 + (rng() - 0.5) * 0.32,
-            pt.z + (rng() - 0.5) * 0.46,
-          ),
-          rotEuler: new THREE.Euler(
-            (rng() - 0.5) * 0.65,
-            sAz + (rng() - 0.5) * 1.4,
-            (rng() - 0.5) * 0.85,
-            'YXZ',
-          ),
-          width: sz * (0.95 + rng() * 0.25),
-          height: sz,
-          cupX: 0.26,
-          cupY: 0.24,
-          tintR: 1 + shift * 0.65,
-          tintG: 1 + shift * 0.22,
-          tintB: 1 - shift * 0.55,
+      if (s === 0) {
+        const sPt = sCurve.getPoint(0.52);
+        const sShift = (rng() - 0.5) * 0.08;
+        innerTwigCards.push({
+          pos: new THREE.Vector3(sPt.x, sPt.y + 0.02, sPt.z),
+          rotEuler: new THREE.Euler(0.15 + (rng() - 0.5) * 0.3, sAz + (rng() - 0.5) * 0.8, (rng() - 0.5) * 0.35, 'YXZ'),
+          width: 0.62 + rng() * 0.20,
+          height: 0.62 + rng() * 0.20,
+          cupX: 0.20,
+          cupY: 0.20,
+          tintR: 1 + sShift * 0.5,
+          tintG: 1 + sShift * 0.2,
+          tintB: 1 - sShift * 0.45,
           domeCenter: crownCenter,
           domeRadius: 2.35,
         });
@@ -2541,52 +2693,44 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
   const barkMesh = new THREE.Mesh(mergeIndexedGeometries(barkGeos), barkMat);
   parts.timber.add(barkMesh);
 
-  // Add upper billowy airy crown cards so the willow top reads as lush feathery foliage (96+ total cards, ZERO spheres!)
-  populateEllipsoidFoliageCloud(
-    crownCards,
-    new THREE.Vector3(crownCenter.x, crownCenter.y + 0.18, crownCenter.z),
-    1.88,
-    0.92,
-    1.88,
-    46,
-    [0.86, 1.32],
-    rng,
-    { tiltPitchRange: [-0.45, 0.52], cupStrength: 0.28 },
-  );
-
-  // Inner veiled drapes tucked beneath upper canopy so there is never an empty hollow void
-  for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2 + rng() * 0.35;
-    const rad = 0.72 + rng() * 0.42;
-    drapeAnchors.push({
-      pos: new THREE.Vector3(
-        crownCenter.x + Math.cos(a) * rad,
-        crownCenter.y - 0.14 + rng() * 0.34,
-        crownCenter.z + Math.sin(a) * rad,
-      ),
-      outDir: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)),
-      tier: 'inner',
-    });
-  }
-
-  // Upper airy foliage crown (1 single merged mesh, pivoted at trunk fork for natural canopy_sway)
-  const crownMat = createFoliageMaterial(getWillowCrownTexture(), 0x8aa862, {
-    alphaTest: 0.36,
-    roughness: 0.72,
+  // Build subtle feathery inner-bough willow shoots shaded with the EXACT SAME unified field & material params!
+  const innerMat = createFoliageMaterial(getWillowCrownTexture(), 0x8aa862, {
+    alphaTest: 0.34,
+    roughness: 0.70,
   });
-  const crownGeo = buildFoliageCloudGeometry(crownCards, crownCenter, 2.25, {
-    aoMin: 0.44,
-    aoMax: 1.09,
-    upBlend: 0.22,
+  const innerGeo = buildFoliageCloudGeometry(innerTwigCards, crownCenter, 2.35, {
+    aoMin: 0.62,
+    aoMax: 1.04,
+    upBlend: 0.26,
     pivotOffset: crownBase,
   });
-  const crownMesh = new THREE.Mesh(crownGeo, crownMat);
-  crownMesh.position.copy(crownBase);
-  tagFoliage(crownMesh, 'willow');
-  tagWindSway(crownMesh, 'canopy_sway', seed, 0.55);
-  parts.roof.add(crownMesh);
+  // Re-evaluate inner shoot vertices with the EXACT SAME continuous willow lighting/normal field!
+  {
+    const posAttr = innerGeo.attributes.position as THREE.BufferAttribute;
+    const normAttr = innerGeo.attributes.normal as THREE.BufferAttribute;
+    const colAttr = innerGeo.attributes.color as THREE.BufferAttribute;
+    const tmpN: [number, number, number] = [0, 1, 0];
+    const tmpC: [number, number, number] = [1, 1, 1];
+    const zeroBias = new THREE.Vector3(0, 0.35, 0);
+    for (let i = 0; i < posAttr.count; i++) {
+      const wx = posAttr.getX(i) + crownBase.x;
+      const wy = posAttr.getY(i) + crownBase.y;
+      const wz = posAttr.getZ(i) + crownBase.z;
+      sampleUnifiedWillowShading(wx, wy, wz, willowField, zeroBias, 1.0, 1.0, 1.0, tmpN, tmpC);
+      normAttr.setXYZ(i, tmpN[0], tmpN[1], tmpN[2]);
+      colAttr.setXYZ(i, tmpC[0], tmpC[1], tmpC[2]);
+    }
+    normAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+  }
+  const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+  innerMesh.position.copy(crownBase);
+  tagFoliage(innerMesh, 'willow');
+  tagWindSway(innerMesh, 'canopy_sway', seed, 0.45);
+  parts.roof.add(innerMesh);
 
-  // Cascading 3D curved arched weeping willow curtains grouped into 7 phase-staggered swaying pivots!
+  // Unified 3-Tier Parabolic Fountain-Arch Canopy (Apex + Mid-Crown + Outer Curtains)
+  // ONE shared material, ONE shared leaf texture, ONE continuous 3D shading field!
   const drapeMat = createFoliageMaterial(getWillowDrapeTexture(), 0x8aa862, {
     alphaTest: 0.34,
     roughness: 0.70,
@@ -2598,48 +2742,66 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     const ba = (b / phaseBuckets) * Math.PI * 2 + seed * 0.3;
     bucketPivots.push(
       new THREE.Vector3(
-        crownCenter.x + Math.cos(ba) * 0.55,
-        crownCenter.y + 0.12,
-        crownCenter.z + Math.sin(ba) * 0.55,
+        crownCenter.x + Math.cos(ba) * 0.48,
+        crownCenter.y + 0.16,
+        crownCenter.z + Math.sin(ba) * 0.48,
       ),
     );
   }
 
-  // Target ~62 cascading 3D curved arched drapes attached directly to boughs & limbs
-  const targetDrapeCount = Math.min(66, Math.max(58, drapeAnchors.length));
-  for (let d = 0; d < targetDrapeCount; d++) {
-    const anchor = drapeAnchors[d % drapeAnchors.length];
+  for (let d = 0; d < fountainAnchors.length; d++) {
+    const anchor = fountainAnchors[d];
     const bucketIdx = d % phaseBuckets;
     const pivotPos = bucketPivots[bucketIdx];
 
-    // Varied natural hanging lengths (outer curtains drape longest, never hitting flat line!)
-    const maxClearance = Math.max(1.25, anchor.pos.y - (0.35 + rng() * 0.65));
-    const desiredLen =
-      anchor.tier === 'outer'
-        ? 2.05 + rng() * 0.92
-        : anchor.tier === 'mid'
-          ? 1.75 + rng() * 0.78
-          : 1.45 + rng() * 0.58;
-    const drapeLen = Math.min(desiredLen, maxClearance);
-    const drapeW = (anchor.tier === 'outer' ? 0.54 : 0.46) + rng() * 0.18;
-    const archOut = anchor.tier === 'outer' ? 0.24 + rng() * 0.18 : 0.14 + rng() * 0.12;
-    const breezeCurl = 0.08 + rng() * 0.12;
+    let drapeLen: number;
+    let drapeW: number;
+    let archRise: number;
+    let archOut: number;
+    let addCross: boolean;
 
+    if (anchor.tier === 'apex') {
+      // Tier 1: High parabolic crown fountain arches rising above apex & cascading over mid shoulders!
+      archRise = 0.56 + rng() * 0.34;
+      archOut = 0.85 + rng() * 0.48;
+      drapeLen = 1.65 + rng() * 0.68;
+      drapeW = 0.74 + rng() * 0.24;
+      addCross = d % 2 === 0;
+    } else if (anchor.tier === 'mid') {
+      // Tier 2: Mid-crown shoulder arches bridging smoothly between apex cascade & outer perimeter
+      const maxClear = Math.max(1.45, anchor.pos.y - (0.55 + rng() * 0.65));
+      archRise = 0.28 + rng() * 0.20;
+      archOut = 0.50 + rng() * 0.34;
+      drapeLen = Math.min(1.92 + rng() * 0.75, maxClear);
+      drapeW = 0.66 + rng() * 0.20;
+      addCross = d % 3 === 0;
+    } else {
+      // Tier 3: Outer perimeter cascading curtains trailing organically above pond & ground
+      const maxClear = Math.max(1.35, anchor.pos.y - (0.30 + rng() * 0.68));
+      archRise = 0.14 + rng() * 0.16;
+      archOut = 0.30 + rng() * 0.24;
+      drapeLen = Math.min(2.15 + rng() * 0.90, maxClear);
+      drapeW = 0.62 + rng() * 0.20;
+      addCross = d % 2 === 0;
+    }
+
+    const breezeCurl = 0.08 + rng() * 0.12;
     const jitterPos = anchor.pos
       .clone()
-      .add(new THREE.Vector3((rng() - 0.5) * 0.18, (rng() - 0.5) * 0.12, (rng() - 0.5) * 0.18));
+      .add(new THREE.Vector3((rng() - 0.5) * 0.16, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.16));
 
     bucketGeos[bucketIdx].push(
       buildWillowDrapeGeometry(
         jitterPos,
         anchor.outDir,
         pivotPos,
-        crownCenter,
+        willowField,
         drapeLen,
         drapeW,
+        archRise,
         archOut,
         breezeCurl,
-        anchor.tier === 'outer' && d % 2 === 0, // Cross-veil on outer hero drapes for full 360° depth
+        addCross,
         rng,
       ),
     );
@@ -2650,7 +2812,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     const swayGroup = new THREE.Group();
     swayGroup.position.copy(bucketPivots[b]);
     tagFoliage(swayGroup, 'willow');
-    tagWindSway(swayGroup, 'willow_strand', seed + b * 0.95, 0.85 + (b % 3) * 0.18);
+    tagWindSway(swayGroup, 'willow_strand', seed + b * 0.95, 0.78 + (b % 3) * 0.16);
 
     const mesh = new THREE.Mesh(mergeIndexedGeometries(bucketGeos[b]), drapeMat);
     tagFoliage(mesh, 'willow');
