@@ -544,37 +544,59 @@ function buildZhuozhengyuan(garden: GardenRecord): GardenBlueprint {
 function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('ly', 32, 1.5, 'paving');
 
-  // Central pond + East Guanyun reflection pool (浣云沼)
-  b.paintEllipseWorld(-3.8, -0.5, 9.2, 8.4, 'water', 0.14, 2.1);
-  b.paintEllipseWorld(12.2, -0.6, 3.8, 2.8, 'water', 0.12, 4.4);
-  // Western hills for 闻木樨香轩 + dry courtyard stone plinth for 冠云峰
-  b.paintEllipseWorld(-14.5, -4.5, 5.2, 7.2, 'mound', 0.14, 1.7);
-  b.paintEllipseWorld(-3.5, -13.5, 9.5, 4.8, 'moss', 0.1, 3.2);
-  b.paintEllipseWorld(11.5, 10.5, 8.5, 7.2, 'paving', 0.08, 0.9);
-  b.paintEllipseWorld(12.2, -5.6, 2.8, 2.2, 'paving', 0.04, 0.5);
+  // -------------------------------------------------------------------------
+  // 1. Four-Zone Water, Mound & Courtyard Paving Layout (32x32, world [-24,+24])
+  // -------------------------------------------------------------------------
+  // Central pond (涵碧池) + East Guanyun reflection pool (浣云沼)
+  b.paintEllipseWorld(-3.8, -0.8, 8.6, 7.6, 'water', 0.1, 2.1);
+  b.paintEllipseWorld(12.2, -0.4, 3.6, 2.5, 'water', 0.08, 4.4);
+
+  // Western hills for 闻木樨香轩 + north mossy shore for 可亭
+  b.paintEllipseWorld(-15.2, -4.8, 4.6, 6.6, 'mound', 0.12, 1.7);
+  b.paintEllipseWorld(-3.5, -13.2, 8.6, 4.2, 'moss', 0.08, 3.2);
+
+  // Crisp dressed-stone shores grounding bridges, corridors & waterside piers
+  // South shore quay in front of 涵碧山房 & 明瑟楼 (grounds 涵碧曲桥 east abutment at (-3.5, 6.3))
+  b.fillRect(20, 11, 24, 17, 'paving');
+  // West shore terrace (grounds 涵碧曲桥 west abutment at (-8.5, 2.5))
+  b.fillRect(16, 7, 18, 10, 'paving');
+  // Guarantee pure open emerald water beneath 涵碧曲桥 center (-6.0, 4.4) & central pond
+  b.fillRect(17, 11, 19, 13, 'water');
+  // Guarantee open water under 清风池馆 front piers (4.05, -3.8 => c=18, r=13) & dry paving for rear (6.85, -3.8 => c=20)
+  b.fillRect(12, 17, 15, 18, 'water');
+  b.fillRect(11, 20, 16, 21, 'paving');
+  // Continuous perimeter promenades & secondary courts (NW/NE/SW/SE)
+  b.fillRect(2, 2, 7, 29, 'ground');
+  b.fillRect(3, 21, 7, 28, 'paving'); // 冠云楼 north court
+  b.fillRect(3, 3, 7, 8, 'paving'); // 远翠阁 NW court
+  b.fillRect(7, 2, 26, 4, 'paving'); // West promenade gallery
+  b.fillRect(24, 3, 29, 29, 'paving'); // South entrance & 五峰仙馆 court
+  b.paintEllipseWorld(12.2, -5.6, 2.6, 2.0, 'paving', 0.04, 0.5); // 冠云峰 dry plinth
 
   b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '吴下名园', latticePattern: 'begonia', useCloudWalls: true });
 
-  // Central Pool Halls
-  b.add('hall_main', -3.8, 10.8, {
+  // -------------------------------------------------------------------------
+  // 2. Signature Halls, Towers, Pavilions & Secondary Courts
+  // -------------------------------------------------------------------------
+  b.add('hall_main', -3.2, 10.6, {
     name: '涵碧山房',
     plaqueText: '涵碧山房',
     coupletUpper: '竹色溪声澄怀观道',
     coupletLower: '松风鹤影静坐参禅',
     rotation: 180,
-    scale: 1.15,
+    scale: 1.12,
     roofStyle: 'xieshan',
     timberFinish: 'chestnut',
     architecturalNote: '中园核心主厅，面池荷风清雅，与明瑟楼连成一体，尽收全池山光水色。',
   });
-  b.add('tower', -11.2, 10.2, {
+  b.add('tower', -12.8, 10.4, {
     name: '明瑟楼',
     plaqueText: '明瑟楼',
-    rotation: 155,
-    scale: 0.98,
+    rotation: 165,
+    scale: 0.96,
     architecturalNote: '紧邻涵碧山房，二层明窗如画舫，取郦道元《水经注》「目对鱼鸟，水木明瑟」。',
   });
-  b.add('study', -14.2, -4.5, {
+  b.add('study', -15.2, -4.8, {
     name: '闻木樨香轩',
     plaqueText: '闻木樨香',
     yOffset: 0.9,
@@ -583,59 +605,91 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
     roofStyle: 'juanpeng',
     architecturalNote: '立于西山高阜，轩前满植丹桂，仲秋清风送香满池。',
   });
-  b.add('pavilion_hex', -3.5, -11.5, {
+  b.add('pavilion_hex', -3.5, -12.0, {
     name: '可亭',
     plaqueText: '可亭',
-    yOffset: 0.65,
+    yOffset: 0.58,
     rotation: 0,
-    scale: 1.02,
+    scale: 1.0,
     architecturalNote: '六角攒尖小亭踞北岸山石，亭影落水，为留园中池北端高潮。',
   });
-  b.add('waterside_lounge', 5.2, -4.2, {
+  b.add('waterside_lounge', 5.4, -3.8, {
     name: '清风池馆',
     plaqueText: '清风池馆',
     rotation: -90,
     scale: 1.0,
-    architecturalNote: '东岸临水花榭，西向纳涵碧池清风与落日余晖。',
+    architecturalNote: '东岸临水花榭，后半坐岸、前半石柱探水，西向纳涵碧池清风与落日余晖。',
   });
 
-  // East Courtyard — 冠云峰 (Supreme Taihu Peak!) & 五峰仙馆
-  b.add('rock_taihu_peak', 12.2, -5.4, {
+  // Secondary Courts anchoring NW, SW & East flanks (zero bare corners!)
+  b.add('tower', -16.0, -17.0, {
+    name: '远翠阁',
+    plaqueText: '远翠阁',
+    rotation: 28,
+    scale: 0.94,
+    roofStyle: 'xieshan',
+    timberFinish: 'chestnut',
+    architecturalNote: '西北重楼，凭栏可远眺虎丘塔影与西园田园山林。',
+  });
+  b.add('study', -17.6, 17.6, {
+    name: '曲溪楼',
+    plaqueText: '曲溪楼',
+    rotation: 90,
+    scale: 0.92,
+    roofStyle: 'juanpeng',
+    timberFinish: 'chestnut',
+    architecturalNote: '入园长廊尽头西轩，衔接古木交柯与明瑟楼，演绎留园曲折入胜之空间序曲。',
+  });
+  b.add('study', 18.8, 4.0, {
+    name: '林泉耆硕之馆',
+    plaqueText: '林泉耆硕',
+    coupletUpper: '奇石寿太古',
+    coupletLower: '清风延百年',
+    rotation: -90,
+    scale: 0.92,
+    roofStyle: 'xieshan',
+    timberFinish: 'nanmu',
+    architecturalNote: '东园华美鸳鸯花厅，北对冠云孤峰与浣云沼，雕梁画栋尽显吴门盛景。',
+  });
+
+  // East Courtyard — 冠云峰 (Supreme Taihu Peak!) & 冠云楼 / 冠云亭 / 五峰仙馆
+  b.add('rock_taihu_peak', 12.2, -5.6, {
     name: '冠云峰',
     label: '冠云峰',
     scale: 1.32,
     rockeryType: '太湖石',
     architecturalNote: '高6.5米宋代花石纲遗物，江南园林太湖石孤峰之冠，尽显瘦皱漏透四绝。',
   });
-  b.add('tower', 12.4, -15.0, {
+  b.add('tower', 12.2, -16.2, {
     name: '冠云楼',
     plaqueText: '冠云楼',
     rotation: 0,
-    scale: 1.05,
+    scale: 1.04,
     architecturalNote: '正对冠云峰而建，上下两层皆可仰观俯赏孤峰云影。',
   });
-  b.add('pavilion_square', 16.8, -5.2, {
+  b.add('pavilion_square', 18.2, -5.4, {
     name: '冠云亭',
     plaqueText: '冠云亭',
-    rotation: -110,
-    scale: 0.94,
+    rotation: -105,
+    scale: 0.92,
   });
-  // Curved grey-tile courtyard corridors framing behind 冠云峰 (matching real photo!)
-  b.add('corridor_straight', 8.6, -10.8, { name: '冠云西曲廊', rotation: 16, scale: 0.96 });
-  b.add('corridor_corner', 18.2, -10.8, { name: '冠云东曲廊', rotation: 180, scale: 0.96 });
-  b.add('hall_mandarin', 12.2, 11.8, {
+  b.add('hall_mandarin', 13.4, 12.6, {
     name: '五峰仙馆',
     plaqueText: '五峰仙馆',
     coupletUpper: '奇石尽含千古秀',
     coupletLower: '桂花香动万山秋',
     rotation: 180,
-    scale: 1.06,
+    scale: 1.04,
     timberFinish: 'nanmu',
     architecturalNote: '江南名园最大楠木厅堂，梁柱尽用金丝楠木，气度雍容。',
   });
 
-  // Winding signature entrance corridor (曲溪楼 & 长廊漏窗) + dividing wall with Begonia gate
-  b.add('wall_lattice', 7.2, 5.2, { rotation: 90, latticePattern: 'ice_crack' });
+  // -------------------------------------------------------------------------
+  // 3. Continuous Connected Corridors, Partition Walls & Precision Bridges
+  // -------------------------------------------------------------------------
+  // Dividing wall with Begonia Gate separating Central Pond & East Guanyun Court
+  b.add('wall_lattice', 7.2, 10.2, { name: '中东花窗南墙', rotation: 90, latticePattern: 'swastika' });
+  b.add('wall_lattice', 7.2, 5.2, { name: '中东花窗中墙', rotation: 90, latticePattern: 'ice_crack' });
   b.add('gate_begonia', 7.2, 0.4, {
     name: '留园海棠门',
     plaqueText: '探幽',
@@ -643,48 +697,94 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
     scale: 1.05,
     architecturalNote: '分隔中园水景与东园冠云峰庭院，一步穿门即现冠云孤峰奇观。',
   });
-  b.add('wall_lattice', 7.2, -9.8, { rotation: 90, latticePattern: 'begonia' });
-  b.add('corridor_straight', 1.5, 16.5, { name: '古木交柯长廊', rotation: 0, scale: 1.12 });
-  b.add('corridor_corner', -9.5, 16.5, { name: '曲溪转廊', rotation: 0, scale: 1.05 });
-  b.add('bridge_zigzag', -4.2, 2.2, { name: '涵碧曲桥', rotation: 15, scale: 1.02 });
+  b.add('wall_lattice', 7.2, -9.8, { name: '中东花窗北墙', rotation: 90, latticePattern: 'begonia' });
+
+  // Continuous South Entrance Gallery (曲溪楼 -> 古木交柯长廊 -> 五峰仙馆庭院)
+  b.add('corridor_corner', -13.2, 17.8, { name: '曲溪转廊', rotation: 90, scale: 1.0 });
+  b.add('corridor_straight', -8.0, 17.8, { name: '古木交柯西廊', rotation: 0, scale: 1.05 });
+  b.add('corridor_straight', -3.0, 17.8, { name: '古木交柯中廊', rotation: 0, scale: 1.05 });
+  b.add('corridor_straight', 2.0, 17.8, { name: '古木交柯东廊', rotation: 0, scale: 1.05 });
+  b.add('corridor_corner', 7.2, 17.8, { name: '东园南转廊', rotation: 180, scale: 1.0 });
+
+  // Continuous West Bank Climbing Gallery (明瑟楼 -> 西岸爬山廊 -> 远翠阁)
+  b.add('corridor_corner', -19.2, 9.0, { name: '西岸南转廊', rotation: 90, scale: 1.0 });
+  b.add('corridor_straight', -19.2, 3.8, { name: '西岸爬山廊南段', rotation: 90, scale: 1.05 });
+  b.add('corridor_straight', -19.2, -1.2, { name: '西岸爬山廊中段', rotation: 90, scale: 1.05 });
+  b.add('corridor_straight', -19.2, -6.2, { name: '西岸爬山廊北段', rotation: 90, scale: 1.05 });
+  b.add('corridor_corner', -19.2, -11.4, { name: '远翠西折廊', rotation: 0, scale: 1.0 });
+
+  // Continuous East Guanyun Courtyard Corridors framing behind 冠云峰 (zero gaps!)
+  b.add('corridor_corner', 6.8, -15.8, { name: '冠云西折廊', rotation: 0, scale: 1.0 });
+  b.add('corridor_corner', 18.4, -15.8, { name: '冠云东折廊', rotation: -90, scale: 1.0 });
+  b.add('corridor_straight', 18.4, -10.6, { name: '冠云东曲廊', rotation: 90, scale: 1.02 });
+
+  // Precision-grounded Zigzag Bridge 涵碧曲桥 (both ends on paving, center over water!)
+  b.add('bridge_zigzag', -6.0, 4.4, { name: '涵碧曲桥', rotation: -28, scale: 1.0 });
   b.add('stepping_stones', 12.2, 0.2, { name: '浣云汀步', rotation: 0, scale: 0.85 });
 
-  // Rockeries & Signature Plants (冠云峰两侧苍枫古松翠竹环绕!)
-  b.add('rock_yellow_hill', -9.8, -10.5, { name: '中园叠山', scale: 1.08 });
-  b.add('rock_scatter', 15.6, -2.0, { name: '瑞云岫云配石', scale: 0.96, rockeryType: '太湖石' });
-  b.add('rock_scatter', 7.5, 12.2, { name: '五峰仙馆湖石', scale: 0.95 });
-  b.add('lotus_pond', -5.8, -1.5, { scale: 1.25 });
-  b.add('lotus_pond', 0.8, -2.8, { scale: 1.1 });
+  // -------------------------------------------------------------------------
+  // 4. Layered Rockeries (Zero Building Overlaps!) & Four-Season Flora
+  // -------------------------------------------------------------------------
+  b.add('rock_yellow_hill', -8.8, -10.6, { name: '中园叠山', scale: 0.96 });
+  b.add('rock_scatter', 16.8, -0.8, { name: '瑞云岫云配石', scale: 0.9, rockeryType: '太湖石' });
+  b.add('rock_scatter', 3.4, 13.0, { name: '涵碧东庭湖石', scale: 0.9, rockeryType: '太湖石' });
+  b.add('rock_scatter', 1.8, -12.6, { name: '北岸驳岸湖石', scale: 0.92, rockeryType: '太湖石' });
+  b.add('rock_taihu_peak', -8.2, 15.6, { name: '明瑟庭湖石峰', scale: 0.9, rockeryType: '太湖石' });
+
+  // Lush lotus clusters in open water (clear of bridge channel)
+  b.add('lotus_pond', -4.2, -2.0, { scale: 1.24 });
+  b.add('lotus_pond', 0.8, -2.8, { scale: 1.15 });
+  b.add('lotus_pond', -0.4, 2.2, { scale: 1.1 });
+
+  // Iconic Guanyun & Four-Season Botanical Framing
   b.add('tree_maple', 9.2, -4.6, { name: '冠云峰西岸红枫', scale: 1.16 });
-  b.add('tree_pine', 15.0, -7.8, { name: '冠云东畔苍松', scale: 1.22 });
-  b.add('bamboo_grove', 9.8, -7.6, { name: '冠云翠竹', scale: 1.18 });
-  b.add('bamboo_grove', 18.6, -7.2, { name: '东亭修竹', scale: 1.22 });
-  b.add('tree_osmanthus', -12.8, -0.5, { scale: 1.25 });
-  b.add('tree_osmanthus', -15.8, -8.5, { scale: 1.18 });
-  b.add('tree_maple', -14.8, 4.2, { scale: 1.2 });
-  b.add('tree_magnolia', 17.5, 8.2, { scale: 1.15 });
-  b.add('tree_pine', -0.5, -14.5, { scale: 1.22 });
-  b.add('tree_willow', 3.2, 2.5, { scale: 1.12 });
-  b.add('bamboo_grove', 18.2, -13.5, { scale: 1.2 });
-  b.add('plant_banana', 16.2, 13.5, { scale: 1.05 });
+  b.add('tree_pine', 15.2, -8.2, { name: '冠云东畔苍松', scale: 1.2 });
+  b.add('bamboo_grove', 9.6, -8.2, { name: '冠云翠竹', scale: 1.16 });
+  b.add('bamboo_grove', 20.6, -8.8, { name: '东亭修竹', scale: 1.2 });
+  b.add('tree_osmanthus', -12.6, -0.4, { name: '闻木樨香古桂', scale: 1.22 });
+  b.add('tree_osmanthus', -15.6, -9.2, { scale: 1.18 });
+  b.add('tree_maple', -14.8, 4.4, { scale: 1.18 });
+  b.add('tree_magnolia', 19.2, 9.8, { name: '五峰白玉兰', scale: 1.15 });
+  b.add('tree_pine', -0.6, -16.8, { scale: 1.22 });
+  b.add('tree_pine', -10.8, -17.8, { name: '远翠古松', scale: 1.18 });
+  b.add('tree_willow', 2.8, 3.6, { name: '涵碧岸垂柳', scale: 1.14 });
+  b.add('tree_willow', -11.2, 4.8, { scale: 1.14 });
+  b.add('tree_plum', 18.8, 17.8, { name: '东院古梅', scale: 1.1 });
+  b.add('bamboo_grove', 20.4, -18.5, { scale: 1.18 });
+  b.add('bamboo_grove', -20.6, -18.2, { scale: 1.16 });
+  b.add('bamboo_grove', -20.8, 15.2, { scale: 1.16 });
+  b.add('plant_banana', 17.8, 14.2, { name: '仙馆芭蕉', scale: 1.06 });
+  b.add('plant_banana', -16.2, 13.8, { scale: 1.02 });
+
+  // Courtyard stone lanterns & scholar tables
   b.add('lantern_stone', 0.2, 8.2, { scale: 1.0 });
   b.add('lantern_stone', 9.4, -2.2, { scale: 0.95 });
-  b.add('stone_table', 16.5, 4.5, { scale: 1.0 });
+  b.add('lantern_stone', -8.8, 6.2, { scale: 0.95 });
+  b.add('lantern_stone', -0.8, -14.8, { scale: 0.95 });
+  b.add('lantern_stone', 10.2, 16.2, { scale: 0.96 });
+  b.add('lantern_stone', -3.2, 20.6, { scale: 0.96 });
+  b.add('lantern_stone', 3.2, 20.6, { scale: 0.96 });
+  b.add('stone_table', 16.0, 7.6, { scale: 1.0 });
+  b.add('stone_table', -15.0, -12.6, { scale: 0.95 });
 
   b.tourPath = [
-    [0, 20.5], [1.5, 16.5], [-3.8, 13.5], [-4.2, 2.2], [-12.5, -4.2],
-    [-3.5, -11.5], [5.2, -4.2], [7.2, 0.4], [12.2, 0.2], [12.4, -10.5], [12.2, 11.4],
+    [0, 20.5], [2.0, 17.8], [-3.2, 14.0], [-3.5, 6.3], [-6.0, 4.4], [-8.5, 2.5],
+    [-14.2, -4.5], [-15.6, -13.2], [-3.5, -12.0], [5.4, -3.8], [7.2, 0.4],
+    [12.2, 0.2], [12.2, -11.5], [16.5, 4.0], [13.4, 15.5],
   ];
-  b.paintPath([[0, 20.5], [-3.8, 13.5], [7.2, 0.4], [12.2, 6.5], [12.2, 11.4]], 'path', 1.1);
+  b.paintPath([[0, 21.5], [0, 17.8], [-3.2, 14.0], [-3.5, 6.3]], 'path', 1.0);
+  b.paintPath([[-8.5, 2.5], [-19.2, 3.8], [-19.2, -11.4], [-15.6, -14.2], [-3.5, -14.2], [6.8, -15.8], [18.4, -15.8], [18.4, -5.4]], 'path', 0.95);
+  b.paintPath([[7.2, 0.4], [12.2, 5.5], [13.4, 16.0], [7.2, 17.8], [-13.2, 17.8]], 'path', 1.0);
 
-  b.addSightline('涵碧山房对可亭', '对景', [-3.8, 2.2, 8.8], [-3.5, 2.6, -11.5], '中园南北对景主轴，隔池仰望山石与可亭倒影。');
-  b.addSightline('海棠洞门框冠云峰', '框景', [4.5, 1.7, 0.4], [12.2, 3.2, -3.8], '穿越海棠门洞，太湖石冠云峰巍然耸立于花瓣框中。');
-  b.addSightline('冠云楼俯仰孤峰', '对景', [12.4, 4.2, -12.0], [12.2, 2.6, -3.8], '冠云峰、浣云沼与冠云楼三者成严格轴线构图。');
+  b.addSightline('涵碧山房对可亭', '对景', [-3.2, 2.2, 8.6], [-3.5, 2.6, -12.0], '中园南北对景主轴，隔池仰望山石与可亭倒影。');
+  b.addSightline('海棠洞门框冠云峰', '框景', [3.6, 1.65, 0.4], [12.2, 2.8, -5.6], '穿越海棠门洞，太湖石冠云峰巍然耸立于花瓣框中。');
+  b.addSightline('冠云楼俯仰孤峰', '对景', [12.2, 4.2, -12.8], [12.2, 2.6, -5.6], '冠云峰、浣云沼与冠云楼三者成严格轴线构图。');
+  b.addSightline('清风池馆西望木樨轩', '对景', [3.4, 2.2, -3.8], [-15.2, 3.0, -4.8], '自东岸花榭横跨涵碧清池，远眺西山古桂与闻木樨香轩。');
 
   b.addViewpoint({
     name: '涵碧山房全景',
     subtitle: '中园理水精华 · 步移景异',
-    description: '从涵碧山房池畔北望，可亭、曲桥、清风池馆与闻木樨香轩层次分明。',
+    description: '从涵碧山房池畔北望，可亭、涵碧曲桥、清风池馆与闻木樨香轩层次分明。',
     poeticQuote: '涵碧清风留客驻，半池秋水映山房',
     cameraPos: [-2.8, 2.4, 6.8],
     lookAt: [-4.0, 2.0, -7.5],
@@ -695,8 +795,8 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
     subtitle: '留园东院标志框景',
     description: '透过中东隔墙海棠花洞门，将6.5米太湖石绝品冠云峰尽收画框。',
     poeticQuote: '云根千尺立清秋，瘦皱漏透冠江南',
-    cameraPos: [3.6, 1.65, 0.4],
-    lookAt: [12.2, 2.8, -5.4],
+    cameraPos: [4.95, 1.65, 3.1],
+    lookAt: [12.2, 2.8, -5.6],
     mode: 'framing',
   });
   b.addViewpoint({
@@ -705,7 +805,16 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
     description: '退立浣云沼东南岸全幅仰赏冠云峰自池畔至云顶的瘦皱漏透全姿，右映冠云亭与曲廊，西北远借虎丘云岩寺塔。',
     poeticQuote: '云根千尺立清秋，瘦皱漏透冠江南',
     cameraPos: [15.0, 2.15, 6.2],
-    lookAt: [12.2, 3.65, -5.4],
+    lookAt: [12.2, 3.65, -5.6],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '清风池馆望中池',
+    subtitle: '东岸临水花榭 · 横览西山桂香',
+    description: '立于清风池馆临水平台西望，涵碧碧波倒映明瑟楼、涵碧曲桥、闻木樨香轩与西北远翠阁。',
+    poeticQuote: '目对鱼鸟，水木明瑟',
+    cameraPos: [3.2, 2.25, -3.6],
+    lookAt: [-11.5, 2.1, -3.8],
     mode: 'viewpoint',
   });
 
@@ -716,32 +825,51 @@ function buildLiuyuan(garden: GardenRecord): GardenBlueprint {
 function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('wsy', 24, 1.5, 'paving');
 
-  // Wide open luminous mirror pool 彩霞池 for full inverted architectural reflections!
-  b.paintEllipseWorld(0.4, 0.6, 8.0, 6.4, 'water', 0.1, 1.5);
-  b.paintEllipseWorld(-5.4, 5.2, 3.2, 2.4, 'water', 0.1, 2.8);
-  b.paintEllipseWorld(-8.6, 0.8, 2.4, 2.4, 'moss', 0.08, 1.9); // Mossy lake-stone bank for 月到风来亭
-  b.paintEllipseWorld(-11.5, -10.5, 5.5, 5.5, 'paving', 0.08, 0.4); // 殿春簃小院!
+  // -------------------------------------------------------------------------
+  // 1. Wide Mirror Pool 彩霞池 & Precision Shorelines (24x24, world [-18,+18])
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(0.4, 0.6, 7.6, 6.0, 'water', 0.08, 1.5);
+  b.paintEllipseWorld(-5.0, 5.2, 2.2, 1.8, 'water', 0.06, 2.8);
 
-  b.addPerimeterWalls({ moonGateOn: 'west', moonGatePlaque: '竹外一枝', latticePattern: 'ice_crack' });
+  // Guarantee open water under 竹外一枝轩 front piers (-4.4, -6.6 => r=7, c=8..9) & dry paving for rear
+  b.fillRect(7, 8, 8, 10, 'water');
+  b.fillRect(4, 7, 6, 10, 'paving');
+  // Guarantee open water under 濯缨水阁 front piers (7.9, 1.2 => r=12..13, c=16..17) & dry paving for rear
+  b.fillRect(11, 16, 13, 17, 'water');
+  b.fillRect(11, 18, 14, 20, 'paving');
 
-  // Classic ring of intimate waterside structures around 彩霞池 ("以小见大"典范!)
-  b.add('hall_main', 0.8, 10.8, {
+  // Precision-grounded channel & shore abutments for 引静桥 (-4.8, 5.8, rot: 28, scale: 0.78)
+  // Center (-4.8, 5.8 => c=8, r=15) over open water; SW end (-6.8, 6.9 => c=7, r=16) & NE end (-2.8, 4.7 => c=10, r=15) on paving!
+  b.fillRect(14, 8, 16, 9, 'water');
+  b.fillRect(16, 5, 17, 7, 'paving');
+  b.fillRect(15, 10, 17, 11, 'paving');
+
+  // Mossy lake-stone bank for 月到风来亭 + 殿春簃 northwest paved courtyard
+  b.paintEllipseWorld(-9.0, 0.2, 2.2, 2.2, 'moss', 0.06, 1.9);
+  b.fillRect(2, 2, 7, 7, 'paving');
+
+  b.addPerimeterWalls({ moonGateOn: 'west', moonGatePlaque: '竹外一枝', latticePattern: 'ice_crack', useCloudWalls: true });
+
+  // -------------------------------------------------------------------------
+  // 2. Intimate Ring of Waterside Structures ("以小见大"典范) + All 4 Corners
+  // -------------------------------------------------------------------------
+  b.add('hall_main', 0.4, 11.6, {
     name: '小山丛桂轩',
     plaqueText: '小山丛桂',
     coupletUpper: '清风明月本无价',
     coupletLower: '近水遥山皆有情',
     rotation: 180,
-    scale: 1.0,
+    scale: 0.98,
     roofStyle: 'xieshan',
     timberFinish: 'chestnut',
     architecturalNote: '彩霞池南主厅，前有桂林奇石，紧贴水面而不觉局促。',
   });
-  b.add('pavilion_hex', -8.4, 0.8, {
+  b.add('pavilion_hex', -8.8, 0.2, {
     name: '月到风来亭',
     plaqueText: '月到风来',
     yOffset: 0.42,
     rotation: 90,
-    scale: 1.04,
+    scale: 1.0,
     roofStyle: 'zuanjian',
     timberFinish: 'chestnut',
     architecturalNote: '网师园点睛六角亭，踞池西湖石驳岸高台，亭影全幅倒映彩霞池镜波。',
@@ -750,16 +878,18 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
     name: '濯缨水阁',
     plaqueText: '濯缨水阁',
     rotation: -90,
-    scale: 0.96,
+    scale: 0.94,
     roofStyle: 'xieshan',
     timberFinish: 'chestnut',
-    architecturalNote: '池东架水花榭，与西岸月到风来亭隔池对景，夜游昆曲绝胜处。',
+    architecturalNote: '池东架水花榭，后半坐岸、前半石柱落水，与西岸月到风来亭隔池对景。',
   });
-  b.add('study', 2.2, -9.8, {
+  b.add('study', 2.2, -10.8, {
     name: '看松读画轩',
     plaqueText: '看松读画',
+    coupletUpper: '松风煮茗听流水',
+    coupletLower: '竹影横窗读古书',
     rotation: 0,
-    scale: 1.02,
+    scale: 1.0,
     roofStyle: 'juanpeng',
     timberFinish: 'chestnut',
     architecturalNote: '北岸文人画斋，窗前百年罗汉松苍劲入画。',
@@ -770,23 +900,52 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
     coupletUpper: '竹外一枝斜映水',
     coupletLower: '梅边三弄静临风',
     rotation: 18,
-    scale: 0.92,
+    scale: 0.9,
     roofStyle: 'juanpeng',
   });
   // Iconic Northwest courtyard 殿春簃 (prototype of NY Met Astor Court!)
-  b.add('study', -11.8, -11.8, {
+  b.add('study', -12.2, -12.4, {
     name: '殿春簃',
     plaqueText: '殿春簃',
     coupletUpper: '冷泉清照春深处',
     coupletLower: '芍药香留小院中',
     rotation: 42,
-    scale: 0.94,
+    scale: 0.9,
     roofStyle: 'yingshan',
     latticePattern: 'ice_crack',
     architecturalNote: '网师园西北庭院书斋，以明代冷泉亭与芍药花台著称，纽约大都会「明轩」即以此为蓝本。',
   });
 
-  // Internal courtyard wall with Moon Gate framing 殿春簃 -> 彩霞池
+  // Authentic secondary courts framing SW, SE & NE corners
+  b.add('study', -12.2, 12.2, {
+    name: '梯云室',
+    plaqueText: '梯云室',
+    rotation: 135,
+    scale: 0.86,
+    roofStyle: 'juanpeng',
+    timberFinish: 'chestnut',
+    architecturalNote: '西南角清雅画斋，外接池西曲廊与小山丛桂轩。',
+  });
+  b.add('study', 13.2, 11.4, {
+    name: '集虚斋',
+    plaqueText: '集虚斋',
+    rotation: -90,
+    scale: 0.88,
+    roofStyle: 'juanpeng',
+    timberFinish: 'chestnut',
+    architecturalNote: '东南宅园交界书斋，虚室生白，静赏云岗奇石与彩霞清波。',
+  });
+  b.add('pavilion_half', 15.2, -11.4, {
+    name: '五峰书屋半亭',
+    plaqueText: '五峰书屋',
+    rotation: -90,
+    scale: 0.88,
+    architecturalNote: '依东墙而建之雅致半亭，收束射鸭廊与东北花木幽庭。',
+  });
+
+  // -------------------------------------------------------------------------
+  // 3. Continuous Connected Corridors, Internal Gates & 引静桥
+  // -------------------------------------------------------------------------
   b.add('gate_moon', -9.2, -5.6, {
     name: '殿春簃月洞门',
     plaqueText: '涵碧',
@@ -795,54 +954,71 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   });
   b.add('wall_lattice', -13.2, -5.6, { rotation: 0, latticePattern: 'begonia', scale: 0.95 });
 
-  // Curved white perforated gallery corridor hugging southwest shore beside 月到风来亭 (matching real 彩霞池 photo!)
-  b.add('corridor_straight', -9.6, 5.8, { name: '池西白墙曲廊', rotation: 66, scale: 0.96 });
-  b.add('wall_lattice', -11.2, 5.4, { name: '西廊漏窗粉墙', rotation: 66, latticePattern: 'ice_crack', scale: 0.96 });
+  // Curved white perforated gallery corridor hugging southwest shore beside 月到风来亭
+  b.add('corridor_straight', -10.2, 6.2, { name: '池西白墙曲廊', rotation: 68, scale: 0.96 });
+  b.add('wall_lattice', -12.2, 5.8, { name: '西廊漏窗粉墙', rotation: 68, latticePattern: 'ice_crack', scale: 0.96 });
+  b.add('corridor_straight', -6.8, 12.6, { name: '南岸桂轩曲廊', rotation: 0, scale: 0.96 });
 
-  // Famous miniature stone arch bridge 引静桥 (smallest stone arch bridge in Suzhou!)
-  b.add('bridge_arch', -5.4, 6.2, {
+  // Famous miniature stone arch bridge 引静桥 (BOTH ends grounded on paving, open water beneath!)
+  b.add('bridge_arch', -4.8, 5.8, {
     name: '引静桥',
     rotation: 28,
-    scale: 0.72,
+    scale: 0.78,
     architecturalNote: '苏州园林最小巧玲珑的青石拱桥，全长仅两米余，三步可越。',
   });
-  b.add('corridor_straight', 10.6, -5.5, { name: '射鸭廊', rotation: 90, scale: 0.98 });
-  b.add('corridor_corner', 10.6, -11.2, { name: '东北转廊', rotation: 180, scale: 0.92 });
 
-  // Mossy Taihu lake-stone rocky banks supporting 月到风来亭 + Rockeries & Iconic Plants
-  b.add('rock_scatter', -7.2, 2.3, { name: '月到风来亭湖石驳岸', scale: 0.9, rockeryType: '太湖石' });
-  b.add('rock_scatter', -7.4, -1.2, { name: '西岸叠石', scale: 0.88, rockeryType: '太湖石' });
-  b.add('rock_yellow_hill', 9.2, 9.6, { name: '云岗黄石山', scale: 0.88 });
-  b.add('rock_taihu_peak', -13.2, -8.6, { name: '殿春簃峰石', scale: 0.92 });
-  b.add('rock_scatter', 5.2, -6.8, { scale: 0.88 });
+  // Continuous East & North-East Connected Corridor Chain (集虚斋 -> 濯缨水阁 -> 射鸭廊 -> 东北转廊 -> 看松读画轩)
+  b.add('corridor_straight', 10.6, 6.4, { name: '东岸南水廊', rotation: 90, scale: 0.96 });
+  b.add('corridor_straight', 10.6, -5.6, { name: '射鸭廊', rotation: 90, scale: 0.98 });
+  b.add('corridor_corner', 10.6, -10.8, { name: '东北转廊', rotation: -90, scale: 0.96 });
+  b.add('corridor_straight', 6.8, -10.8, { name: '北岸读画廊', rotation: 0, scale: 0.88 });
+
+  // -------------------------------------------------------------------------
+  // 4. Layered Rockeries (Zero Building Overlaps) & Lush Four-Season Flora
+  // -------------------------------------------------------------------------
+  b.add('rock_scatter', -7.2, 4.4, { name: '月到风来亭湖石驳岸', scale: 0.82, rockeryType: '太湖石' });
+  b.add('rock_scatter', -13.8, -2.0, { name: '西岸叠石', scale: 0.86, rockeryType: '太湖石' });
+  b.add('rock_yellow_hill', 7.2, 13.8, { name: '云岗黄石山', scale: 0.86 });
+  b.add('rock_taihu_peak', -14.6, -7.4, { name: '殿春簃峰石', scale: 0.88 });
+  b.add('rock_scatter', 7.6, -6.2, { name: '北岸湖石', scale: 0.84 });
+
   // Keep central mirror expanse clear for crisp reflections; nestle lotus in side coves
   b.add('lotus_pond', 3.8, -2.6, { scale: 1.02 });
-  b.add('lotus_pond', -3.4, 4.6, { scale: 0.9 });
-  b.add('tree_pine', -1.8, -8.5, { name: '看松轩百年古柏', scale: 1.24 });
-  b.add('tree_pine', -10.4, -3.4, { name: '池西苍松', scale: 1.2 });
-  b.add('tree_maple', -12.0, 2.2, { name: '亭后古树', scale: 1.26 });
-  b.add('tree_osmanthus', -2.8, 12.2, { scale: 1.05 });
-  b.add('tree_plum', -7.2, -10.5, { scale: 1.02 });
-  b.add('tree_maple', 11.2, 6.2, { scale: 1.05 });
-  b.add('tree_willow', -6.8, 7.6, { scale: 1.12 });
-  b.add('bamboo_grove', -13.8, -1.5, { scale: 1.12 });
-  b.add('plant_banana', 6.8, 11.8, { scale: 1.0 });
+  b.add('lotus_pond', -2.6, 3.2, { scale: 0.9 });
+  b.add('tree_pine', -1.8, -9.2, { name: '看松轩百年古柏', scale: 1.22 });
+  b.add('tree_pine', -11.0, -3.2, { name: '池西苍松', scale: 1.18 });
+  b.add('tree_maple', -12.6, 2.2, { name: '亭后古枫', scale: 1.22 });
+  b.add('tree_osmanthus', -3.6, 13.8, { name: '小山金桂', scale: 1.06 });
+  b.add('tree_plum', -7.2, -13.2, { name: '殿春古梅', scale: 1.04 });
+  b.add('tree_maple', 13.4, 5.2, { scale: 1.08 });
+  b.add('tree_magnolia', 14.0, -4.8, { name: '射鸭廊玉兰', scale: 1.08 });
+  b.add('tree_willow', -6.8, 8.8, { scale: 1.1 });
+  b.add('bamboo_grove', -14.8, 1.5, { scale: 1.12 });
+  b.add('bamboo_grove', -15.2, -14.6, { scale: 1.1 });
+  b.add('bamboo_grove', 14.8, -14.8, { scale: 1.12 });
+  b.add('plant_banana', 4.6, 14.4, { scale: 1.0 });
+  b.add('plant_banana', -15.0, 9.6, { scale: 0.98 });
 
-  // Warm lanterns for iconic 网师园夜游!
-  b.add('lantern_stone', -6.8, 3.6, { scale: 0.92 });
+  // Warm lanterns for iconic 网师园夜游 & scholar tables
+  b.add('lantern_stone', -6.6, 3.0, { scale: 0.92 });
   b.add('lantern_stone', 6.8, -1.5, { scale: 0.92 });
   b.add('lantern_stone', -1.8, 7.6, { scale: 0.92 });
-  b.add('stone_table', -12.6, -8.8, { scale: 0.9 });
+  b.add('lantern_stone', 4.4, -7.8, { scale: 0.9 });
+  b.add('lantern_stone', -11.2, -9.2, { scale: 0.9 });
+  b.add('lantern_stone', 10.6, 12.2, { scale: 0.9 });
+  b.add('stone_table', -14.2, -10.2, { scale: 0.88 });
+  b.add('stone_table', 13.8, -7.6, { scale: 0.88 });
 
   b.tourPath = [
-    [0.8, 14.5], [0.8, 8.2], [-5.4, 6.2], [-8.4, 0.8], [-9.2, -5.6],
-    [-11.8, -9.8], [-4.8, -7.8], [2.2, -8.2], [10.6, -5.5], [9.2, 1.2], [5.8, 9.2],
+    [0.4, 14.5], [0.4, 8.2], [-2.8, 4.7], [-4.8, 5.8], [-6.8, 6.9], [-8.8, 0.2],
+    [-9.2, -5.6], [-11.4, -9.8], [-4.8, -7.8], [2.2, -8.2], [10.6, -5.6], [9.2, 1.2], [10.6, 6.4], [5.8, 9.2],
   ];
-  b.paintPath([[0.8, 14.5], [-5.4, 6.2], [-8.5, 0.8], [-9.2, -5.6], [2.2, -8.5], [10.6, -5.5]], 'path', 0.95);
+  b.paintPath([[0.4, 14.8], [-2.8, 5.0]], 'path', 0.95);
+  b.paintPath([[-6.8, 6.9], [-10.2, 6.2], [-8.8, 0.2], [-9.2, -5.6], [-4.8, -8.6], [2.2, -9.2], [10.6, -10.8], [10.6, 11.4], [0.4, 14.2]], 'path', 0.95);
 
-  b.addSightline('濯缨水阁望月到风来亭', '对景', [6.2, 2.0, 4.8], [-8.4, 2.4, 0.8], '隔开朗彩霞池平望月到风来亭、湖石驳岸与粉墙曲廊倒影成双。');
+  b.addSightline('濯缨水阁望月到风来亭', '对景', [6.2, 2.0, 4.8], [-8.8, 2.4, 0.2], '隔开朗彩霞池平望月到风来亭、湖石驳岸与粉墙曲廊倒影成双。');
   b.addSightline('殿春簃月门框水', '框景', [-11.0, 1.65, -8.2], [0.5, 1.8, 1.5], '从明轩雅院透过圆门遥望彩霞池碧波与小山丛桂轩。');
-  b.addSightline('引静桥小中见大', '漏景', [-5.4, 1.8, 7.5], [2.2, 2.5, -9.8], '三步小桥拉长水池纵深，直望北岸古柏与看松读画轩。');
+  b.addSightline('引静桥小中见大', '漏景', [-4.8, 1.8, 7.6], [2.2, 2.5, -10.8], '三步小桥拉长水池纵深，直望北岸古柏与看松读画轩。');
 
   b.addViewpoint({
     name: '月到风来亭赏彩霞池',
@@ -862,9 +1038,18 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
     mode: 'framing',
   });
   b.addViewpoint({
+    name: '引静桥望看松读画轩',
+    subtitle: '三步微拱 · 北岸松柏书轩对景',
+    description: '立于小山丛桂轩西岸斜望袖珍青石引静桥跨波而卧，北对竹外一枝轩、百年古柏与看松读画轩。',
+    poeticQuote: '风风雨雨暖暖寒寒处处寻寻觅觅',
+    cameraPos: [-2.6, 1.9, 8.2],
+    lookAt: [0.4, 2.0, -7.8],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
     name: '彩霞池夜游全景',
     subtitle: '东南岸俯赏网师园精华',
-    description: '纵览网师园紧凑严密之环池布局，小桥、水阁、亭轩一步一景。',
+    description: '纵览网师园紧凑严密之环池布局，小桥、水阁、亭轩与曲廊一步一景。',
     cameraPos: [12.5, 8.8, 13.5],
     lookAt: [-1.0, 1.2, -0.5],
     mode: 'viewpoint',
@@ -877,143 +1062,197 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
 function buildHuanxiushanzhuang(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('hxsz', 22, 1.5, 'paving');
 
-  // Deep canyon pool 飞雪潭 directly fronting Ge Yuliang's pale Taihu karst massif
-  b.paintEllipseWorld(0, 2.6, 8.2, 4.4, 'water', 0.14, 3.3);
-  b.paintEllipseWorld(0.4, -4.6, 8.2, 5.2, 'mound', 0.14, 1.1); // High mountain core!
+  // -------------------------------------------------------------------------
+  // 1. Canyon Pool 飞雪潭, Karst Mountain Core & Bridge Abutments (22x22, [-16.5,+16.5])
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(0, 2.8, 7.2, 3.6, 'water', 0.1, 3.3);
+  b.paintEllipseWorld(0.4, -4.4, 7.4, 4.4, 'mound', 0.12, 1.1);
+  // Elevated NE ridge terrace for 问泉亭
+  b.paintEllipseWorld(7.8, -8.8, 2.6, 2.4, 'mound', 0.08, 2.2);
 
-  b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '环秀山庄', latticePattern: 'octagonal' });
+  // Guarantee open emerald water beneath 飞雪石桥 center (0.0, 3.6 => r=13, c=10..11) & front of karst cliff!
+  b.fillRect(11, 8, 14, 12, 'water');
+  // Guarantee crisp dry stone abutments for 飞雪石桥 west (-3.43, 3.6 => c=8, r=13) & east (+3.43, 3.6 => c=13, r=13)!
+  b.fillRect(13, 6, 14, 8, 'paving');
+  b.fillRect(13, 13, 14, 15, 'paving');
+  // Guarantee open water under 补秋舫 front piers (-6.9, 1.1 => c=6, r=11) & dry paving for rear (-9.5, 0.9 => c=4)
+  b.fillRect(10, 6, 12, 8, 'water');
+  b.fillRect(9, 3, 13, 5, 'paving');
 
-  // Ge Yuliang's Supreme Monumental Pale Weathered TAIHU KARST Limestone Massif (太湖石 — NOT yellow stone!)
-  b.add('rock_cave', 0.4, -3.4, {
+  b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '环秀山庄', latticePattern: 'octagonal', useCloudWalls: true });
+
+  // -------------------------------------------------------------------------
+  // 2. Ge Yuliang's Monumental Pale Weathered TAIHU KARST Massif (Zero Building Clipping!)
+  // -------------------------------------------------------------------------
+  b.add('rock_cave', 0.4, -3.2, {
     name: '戈裕良主峰大假山',
     label: '戈裕良太湖石主峰',
     yOffset: 0.72,
     rotation: 8,
-    scale: 1.52,
+    scale: 1.48,
     rockeryType: '太湖石',
     architecturalNote: '清代叠山宗师戈裕良杰作，全以太湖石叠成，占地仅半亩而呈现「独步江南」的崇山绝壁与幽邃洞壑气势。',
   });
-  b.add('rock_taihu_peak', 0.8, -5.4, {
+  b.add('rock_taihu_peak', 0.8, -5.2, {
     name: '环秀主山云崖',
     label: '环秀主山云崖',
     yOffset: 0.72,
     rotation: 15,
-    scale: 1.38,
+    scale: 1.32,
     rockeryType: '太湖石',
   });
-  b.add('rock_cave', -4.2, -2.8, {
+  b.add('rock_cave', -3.2, -4.6, {
     name: '盘谷石洞',
     yOffset: 0.45,
-    rotation: 28,
-    scale: 1.24,
+    rotation: 15,
+    scale: 1.06,
     rockeryType: '太湖石',
     architecturalNote: '山腹天然太湖石洞壑曲折通幽，石隙泄天光，步出即见飞雪清泉。',
   });
-  b.add('rock_cave', 5.0, -2.6, {
+  b.add('rock_cave', 4.6, -2.6, {
     name: '东侧太湖石绝壁',
-    yOffset: 0.5,
-    rotation: -32,
-    scale: 1.28,
+    yOffset: 0.48,
+    rotation: -28,
+    scale: 1.12,
     rockeryType: '太湖石',
   });
-  b.add('rock_taihu_peak', -5.4, -4.8, {
+  b.add('rock_taihu_peak', -5.6, -5.4, {
     name: '西岭太湖岩',
     label: '西岭太湖岩',
-    yOffset: 0.48,
+    yOffset: 0.45,
     rotation: -20,
-    scale: 1.22,
+    scale: 1.14,
     rockeryType: '太湖石',
   });
-  b.add('rock_taihu_peak', 5.6, -4.9, {
+  b.add('rock_taihu_peak', 4.0, -4.0, {
     name: '东岭峭壁',
     label: '东岭峭壁',
     yOffset: 0.48,
-    rotation: 35,
-    scale: 1.2,
+    rotation: 24,
+    scale: 1.08,
     rockeryType: '太湖石',
   });
   b.add('rock_scatter', -2.6, -0.8, {
     name: '飞雪潭西岸湖石',
     yOffset: 0.12,
     rotation: 18,
-    scale: 1.2,
+    scale: 1.12,
     rockeryType: '太湖石',
   });
   b.add('rock_scatter', 2.8, -0.7, {
     name: '飞雪潭东岸湖石',
     yOffset: 0.12,
     rotation: -22,
-    scale: 1.2,
+    scale: 1.12,
     rockeryType: '太湖石',
   });
-  b.add('rock_scatter', 6.2, 3.8, {
+  b.add('rock_scatter', 6.8, 4.6, {
     name: '飞雪泉驳岸石',
-    scale: 1.0,
+    scale: 0.94,
     rockeryType: '太湖石',
   });
 
-  // Low flat Qing-stone bridge with simple stone balustrade spanning 飞雪潭 directly in front of cliff!
-  b.add('bridge_arch', 0.2, 3.4, {
+  // -------------------------------------------------------------------------
+  // 3. Flat Qing-Stone Bridge 飞雪石桥, Halls, Pavilions & Connected Corridors
+  // -------------------------------------------------------------------------
+  b.add('bridge_arch', 0.0, 3.6, {
     name: '飞雪石桥',
     rotation: 0,
-    scale: 1.08,
-    architecturalNote: '低平青石平桥配素面石栏横跨飞雪潭，直面戈裕良太湖石绝壁。',
+    scale: 1.04,
+    architecturalNote: '低平青石平桥配素面石栏横跨飞雪潭，两端锚定两岸青石驳岸，直面戈裕良太湖石绝壁。',
   });
 
-  // Buildings framing the monumental karst mountain
-  b.add('hall_main', 0, -12.4, {
+  b.add('hall_main', -1.2, -12.8, {
     name: '有谷堂',
     plaqueText: '环秀山庄',
+    coupletUpper: '风景清嘉有山有水',
+    coupletLower: '林泉幽胜亦诗亦画',
     rotation: 0,
-    scale: 1.0,
+    scale: 0.96,
     roofStyle: 'xieshan',
     architecturalNote: '正厅面南直对戈裕良假山奇峰，坐堂即成宋代山水巨轴。',
   });
-  b.add('pavilion_square', 4.2, -7.2, {
+  b.add('pavilion_square', 8.2, -9.5, {
     name: '问泉亭',
     plaqueText: '问泉亭',
-    yOffset: 1.95,
+    yOffset: 1.15,
     rotation: -18,
     scale: 0.86,
     roofStyle: 'zuanjian',
-    architecturalNote: '高踞假山脊巅的半山凉亭，飞檐微露于苍翠树影与太湖石壁之后。',
+    architecturalNote: '高踞假山东北脊巅的半山凉亭，飞檐微露于苍翠树影与太湖石壁之后。',
   });
-  b.add('waterside_lounge', -8.6, -0.6, {
+  b.add('waterside_lounge', -8.6, 1.4, {
     name: '补秋舫',
     plaqueText: '补秋舫',
-    rotation: 72,
-    scale: 0.94,
+    rotation: 85,
+    scale: 0.9,
     roofStyle: 'juanpeng',
-    architecturalNote: '临池观山书舫，与对面太湖石绝壁山泉成绝妙近距离仰观视角。',
+    architecturalNote: '临池观山书舫，后半坐岸、前半架水，与对面太湖石绝壁山泉成绝妙近距离仰观视角。',
   });
-  b.add('hall_main', 0, 12.2, {
-    name: '半潭秋水一房山亭厅',
+  // Recessed cleanly off the south moon-gate central axis so VP2 framing sightline is 100% unobstructed!
+  b.add('study', 6.8, 12.2, {
+    name: '半潭秋水一房山亭',
     plaqueText: '半潭秋水',
+    coupletUpper: '半潭秋水一房山',
+    coupletLower: '十里春风满院花',
     rotation: 180,
-    scale: 0.94,
+    scale: 0.9,
     roofStyle: 'juanpeng',
+    architecturalNote: '东南观山雅亭，与西院边楼夹抱南门入园主轴。',
   });
-  b.add('corridor_straight', 11.2, 2.5, { name: '东壁游廊', rotation: 90, scale: 1.02 });
+  b.add('study', -10.8, 10.6, {
+    name: '边楼西轩',
+    plaqueText: '边楼',
+    rotation: 90,
+    scale: 0.86,
+    roofStyle: 'juanpeng',
+    timberFinish: 'chestnut',
+    architecturalNote: '山庄西南角清幽轩馆，连廊北接补秋舫，凭窗赏红枫潭影。',
+  });
 
-  // Lush mountain pines, maples & bamboo crowning behind the karst ridge
-  b.add('tree_pine', -4.8, -6.5, { yOffset: 1.05, scale: 1.24 });
-  b.add('tree_pine', 1.6, -7.8, { yOffset: 1.2, scale: 1.28 });
-  b.add('tree_maple', -7.6, -5.2, { scale: 1.18 });
-  b.add('tree_maple', 7.6, -5.5, { scale: 1.2 });
-  b.add('tree_maple', 8.2, 6.2, { scale: 1.08 });
-  b.add('bamboo_grove', -10.8, -8.5, { scale: 1.12 });
-  b.add('tree_plum', 9.2, -9.2, { scale: 1.05 });
-  b.add('lotus_pond', -2.4, 2.0, { scale: 0.9 });
+  // Continuous Connected East & West Corridors (zero floating stubs!)
+  b.add('corridor_corner', 11.8, -6.4, { name: '东壁北转廊', rotation: -90, scale: 0.92 });
+  b.add('corridor_straight', 11.8, -1.4, { name: '东壁游廊北段', rotation: 90, scale: 1.0 });
+  b.add('corridor_straight', 11.8, 3.4, { name: '东壁游廊南段', rotation: 90, scale: 1.0 });
+  b.add('corridor_corner', 11.8, 8.4, { name: '东壁南转廊', rotation: 180, scale: 0.92 });
+  b.add('corridor_straight', -11.2, 5.4, { name: '西岸曲廊', rotation: 90, scale: 0.94 });
+  b.add('corridor_corner', -11.2, -9.6, { name: '西北山廊', rotation: 0, scale: 0.92 });
+  b.add('corridor_straight', -11.2, -4.6, { name: '西山连廊', rotation: 90, scale: 0.96 });
+
+  // -------------------------------------------------------------------------
+  // 4. Mountain Pines, Autumn Maples, Bamboo & Courtyard Lanterns
+  // -------------------------------------------------------------------------
+  b.add('tree_pine', -4.8, -7.8, { yOffset: 0.85, scale: 1.22 });
+  b.add('tree_pine', 1.6, -8.2, { yOffset: 0.95, scale: 1.26 });
+  b.add('tree_maple', -7.8, -5.8, { name: '盘谷红枫', scale: 1.18 });
+  b.add('tree_maple', 8.2, -4.2, { name: '问泉丹枫', scale: 1.18 });
+  b.add('tree_maple', 8.2, 7.6, { scale: 1.08 });
+  b.add('tree_plum', 12.6, -12.4, { name: '东北古梅', scale: 1.06 });
+  b.add('tree_osmanthus', -6.8, 12.6, { name: '边楼金桂', scale: 1.08 });
+  b.add('tree_willow', -6.2, 5.6, { name: '飞雪岸柳', scale: 1.08 });
+  b.add('bamboo_grove', -13.6, -12.8, { scale: 1.12 });
+  b.add('bamboo_grove', -13.8, 13.2, { scale: 1.12 });
+  b.add('bamboo_grove', 13.8, 12.4, { scale: 1.12 });
+  b.add('plant_banana', 3.4, 12.6, { scale: 0.98 });
+  b.add('lotus_pond', -2.0, 1.8, { scale: 0.88 });
+  b.add('lotus_pond', 2.4, 1.8, { scale: 0.86 });
   b.add('lantern_stone', -3.6, 7.6, { scale: 0.92 });
   b.add('lantern_stone', 3.8, 7.6, { scale: 0.92 });
+  b.add('lantern_stone', -3.2, -9.8, { scale: 0.9 });
+  b.add('lantern_stone', -7.6, 8.8, { scale: 0.9 });
+  b.add('stone_table', -8.0, 11.4, { scale: 0.88 });
+  b.add('stone_table', 8.4, 8.6, { scale: 0.88 });
 
   b.tourPath = [
-    [0, 14.2], [0, 8.2], [0.2, 3.4], [-8.2, 1.5], [-4.2, -2.8], [0.5, -8.8], [10.5, 2.5],
+    [0, 13.6], [0, 8.2], [-3.5, 3.6], [0.0, 3.6], [3.5, 3.6], [11.8, 3.4],
+    [11.8, -6.4], [8.0, -9.2], [-1.2, -9.8], [-11.2, -4.6], [-8.2, 1.0], [-10.8, 8.2],
   ];
-  b.paintPath([[0, 14.2], [0, 8.2], [-8.2, 1.5], [10.5, 2.5]], 'path', 0.95);
+  b.paintPath([[0, 14.5], [0, 7.8], [-3.6, 3.8]], 'path', 0.95);
+  b.paintPath([[3.6, 3.8], [11.8, 3.4], [11.8, -6.4], [8.0, -9.2], [-1.2, -10.2], [-11.2, -9.6], [-11.2, 10.6], [0, 8.4]], 'path', 0.95);
 
-  b.addSightline('半潭秋水仰观主峰', '对景', [-0.8, 2.0, 7.8], [0.4, 3.4, -3.6], '跨飞雪潭石桥仰望耸立太湖石绝壁与峰顶问泉亭，咫尺山林气吞万里。');
-  b.addSightline('门洞框见奇峰', '框景', [0, 1.65, 17.0], [0.4, 3.4, -3.6], '入园月门直框飞雪石桥与戈裕良太湖奇峰。');
+  b.addSightline('半潭秋水仰观主峰', '对景', [-0.8, 1.95, 7.8], [0.4, 3.2, -3.2], '跨飞雪潭石桥仰望耸立太湖石绝壁与峰顶问泉亭，咫尺山林气吞万里。');
+  b.addSightline('门洞框见奇峰', '框景', [0, 1.65, 17.4], [0.4, 3.0, -3.2], '入园月门直框飞雪石桥与戈裕良太湖奇峰。');
+  b.addSightline('补秋舫近观石壁', '对景', [-6.4, 2.0, 1.6], [2.2, 2.8, -3.2], '自补秋舫水台近赏太湖石孔窍绝壁与飞雪潭影。');
 
   b.addViewpoint({
     name: '飞雪泉仰观戈裕良假山',
@@ -1029,8 +1268,25 @@ function buildHuanxiushanzhuang(garden: GardenRecord): GardenBlueprint {
     subtitle: '入园第一画幅',
     description: '自南墙月洞门望入，青石平桥、秋水寒潭与雄峻太湖石假山尽在圆框之中。',
     cameraPos: [0, 1.65, 17.4],
-    lookAt: [0.4, 2.8, -3.5],
+    lookAt: [0.4, 2.8, -3.2],
     mode: 'framing',
+  });
+  b.addViewpoint({
+    name: '补秋舫侧观飞雪绝壁',
+    subtitle: '临水近仰 · 瘦皱漏透',
+    description: '自西岸补秋舫前临水望向飞雪石桥、太湖石主峰与高耸东北峰巅的问泉亭。',
+    poeticQuote: '风景清嘉有山有水，林泉幽胜亦诗亦画',
+    cameraPos: [-5.8, 2.1, 2.2],
+    lookAt: [2.6, 2.6, -3.6],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '东壁游廊俯赏全山',
+    subtitle: '曲廊回望 · 半亩藏峰壑',
+    description: '立于东壁高廊斜瞰飞雪潭镜波、飞雪石桥与苍松红枫环抱的太湖奇峰。',
+    cameraPos: [9.2, 5.2, 8.8],
+    lookAt: [-1.2, 2.2, -2.5],
+    mode: 'viewpoint',
   });
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
@@ -1040,21 +1296,31 @@ function buildHuanxiushanzhuang(garden: GardenRecord): GardenBlueprint {
 function buildCanglangting(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('clt', 28, 1.5, 'moss');
 
-  // SIGNATURE FEATURE: River water OUTSIDE the north edge of the garden! (园外一池碧水)
-  b.fillRect(0, 0, 5, 27, 'water');
+  // -------------------------------------------------------------------------
+  // 1. External Canglang River, North Bank Entry Embankment & Central Wooded Hill
+  //    Grid 28x28 (world [-21, +21]): r=0..1 North Promenade, r=2..5 Canglang River!
+  // -------------------------------------------------------------------------
+  b.fillRect(0, 0, 1, 27, 'paving'); // North riverbank stone street (grounds 沧浪石桥 north abutment!)
+  b.fillRect(2, 0, 5, 27, 'water'); // External Canglang River (园外一池碧水)
+  b.fillRect(6, 0, 7, 27, 'paving'); // South riverbank promenade beneath 复廊 (grounds 沧浪石桥 south abutment!)
   // Central lush wooded hill (土山假山)
-  b.paintEllipseWorld(0, -1.5, 9.5, 7.2, 'mound', 0.15, 2.5);
-  b.paintEllipseWorld(0, 12.2, 12.5, 5.2, 'paving', 0.08, 0.8);
+  b.paintEllipseWorld(0, -1.2, 9.0, 6.6, 'mound', 0.14, 2.5);
+  b.paintEllipseWorld(0, 12.2, 13.5, 5.4, 'paving', 0.08, 0.8);
+  // Paved secondary courtyard pockets (SE 五百名贤祠, East 藕花水榭, SW 看山楼)
+  b.fillRect(14, 21, 25, 26, 'paving');
+  b.fillRect(14, 2, 25, 7, 'paving');
 
   // Skip North solid wall & river-side walls -> iconic 复廊漏窗 faces external river!
   b.addPerimeterWalls({ skipNorth: true, minZ: -11.2, moonGateOn: 'east', moonGatePlaque: '沧浪胜迹', latticePattern: 'swastika', useCloudWalls: true });
 
-  // Iconic North Double Corridor with Lattice Windows (沧浪亭复廊 — 苏州园林复廊之冠!)
+  // -------------------------------------------------------------------------
+  // 2. Iconic North Double Corridor (百八漏窗复廊) & Grounded 沧浪石桥
+  // -------------------------------------------------------------------------
   for (let i = -3; i <= 3; i++) {
     const x = i * 4.55;
     if (i === -1) {
-      // Entry stone arch bridge crossing external river into garden!
-      b.add('bridge_arch', x, -14.8, { name: '沧浪石桥', rotation: 90, scale: 1.05 });
+      // Entry stone arch bridge spanning Canglang River: N end (-4.55, -18.13) on North Promenade, S end (-4.55, -11.87) on South Quay!
+      b.add('bridge_arch', x, -15.0, { name: '沧浪石桥', rotation: 90, scale: 1.08 });
     }
     b.add('wall_lattice', x, -10.8, {
       name: '沧浪复廊花窗',
@@ -1064,91 +1330,151 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
       architecturalNote: '一墙百余式不重样漏窗，将园外沧浪绿水巧妙「借」入园内山林。',
     });
     if (i !== -1) {
-      b.add('corridor_straight', x, -9.2, { name: '临水复廊', rotation: 0, scale: 0.95 });
+      b.add('corridor_straight', x, -9.2, { name: '临水复廊', rotation: 0, scale: 0.96 });
     }
   }
+  // Connect North Double Corridor seamlessly down BOTH West & East walls!
+  b.add('corridor_corner', -16.4, -9.2, { name: '西复廊转角', rotation: 0, scale: 0.96 });
+  b.add('corridor_straight', -16.4, -4.0, { name: '西岸竹影游廊北段', rotation: 90, scale: 1.02 });
+  b.add('corridor_straight', -16.4, 1.0, { name: '西岸竹影游廊南段', rotation: 90, scale: 1.02 });
+  b.add('corridor_corner', 16.4, -9.2, { name: '东复廊转角', rotation: -90, scale: 0.96 });
+  b.add('corridor_straight', 16.4, -4.0, { name: '东岸山林游廊', rotation: 90, scale: 1.04 });
+  b.add('corridor_straight', 6.8, 12.6, { name: '明道东游廊', rotation: 0, scale: 0.96 });
 
-  // Historic Hilltop 沧浪亭 (Song Dynasty 1044!)
-  b.add('pavilion_square', 0, -1.5, {
+  // -------------------------------------------------------------------------
+  // 3. Historic Hilltop 沧浪亭, 明道堂, 翠玲珑, 看山楼, 五百名贤祠 & 藕花水榭
+  // -------------------------------------------------------------------------
+  b.add('pavilion_square', 0, -1.2, {
     name: '沧浪亭',
     plaqueText: '沧浪亭',
     yOffset: 1.35,
     rotation: 0,
-    scale: 1.15,
+    scale: 1.12,
     roofStyle: 'xieshan',
     timberFinish: 'chestnut',
     architecturalNote: '北宋苏舜钦始建，石柱飞檐踞翠山之巅，名联「清风明月本无价，近水远山皆有情」。',
   });
-  b.add('hall_main', 0, 11.2, {
+  b.add('hall_main', 0, 11.6, {
     name: '明道堂',
     plaqueText: '明道堂',
     coupletUpper: '清风明月本无价',
     coupletLower: '近水远山皆有情',
     rotation: 180,
-    scale: 1.15,
+    scale: 1.12,
     roofStyle: 'xieshan',
     architecturalNote: '沧浪亭主厅堂，古朴典雅，取「明道悟理」之意。',
   });
-  b.add('study', -12.5, 8.8, {
+  b.add('study', -12.6, 5.8, {
     name: '翠玲珑',
     plaqueText: '翠玲珑',
-    rotation: 38,
-    scale: 0.98,
+    rotation: 42,
+    scale: 0.95,
     roofStyle: 'juanpeng',
     architecturalNote: '三间串联竹屋书轩，四周修竹千竿，绿影映壁如翠玉玲珑。',
   });
-  b.add('tower', -13.5, 14.8, {
+  b.add('tower', -12.8, 15.0, {
     name: '看山楼',
     plaqueText: '看山楼',
-    rotation: 125,
-    scale: 0.98,
+    rotation: 135,
+    scale: 0.96,
     architecturalNote: '高耸两层山楼，登楼远眺园内外山色溪光。',
   });
-  b.add('waterside_lounge', 11.8, -11.6, {
+  b.add('waterside_lounge', 11.8, -11.4, {
     name: '面水轩',
     plaqueText: '面水轩',
     coupletUpper: '共知心似水',
     coupletLower: '安见我非鱼',
     rotation: 180,
     scale: 0.96,
-    architecturalNote: '探出复廊之外紧临沧浪河，临水听桨声清流。',
+    architecturalNote: '探出复廊之外紧临沧浪河，后半坐岸、前半石柱架水，临水听桨声清流。',
+  });
+  // Secondary authentic halls grounding SE, East & SW
+  b.add('hall_mandarin', 12.6, 13.8, {
+    name: '五百名贤祠',
+    plaqueText: '五百名贤祠',
+    rotation: -148,
+    scale: 0.94,
+    timberFinish: 'chestnut',
+    architecturalNote: '清代吴中先贤线刻碑刻祠堂，粉墙环壁、庄重清雅。',
+  });
+  b.add('study', 14.0, 3.6, {
+    name: '藕花水榭',
+    plaqueText: '藕花水榭',
+    rotation: -90,
+    scale: 0.92,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东院临幽清榭，毗邻东墙月门，听松赏荷俱佳。',
+  });
+  b.add('pavilion_half', -17.8, 10.6, {
+    name: '印心石屋',
+    plaqueText: '印心石屋',
+    rotation: 90,
+    scale: 0.88,
+    architecturalNote: '依西壁翠竹而建之碑刻半亭，留存清道光御笔「印心石屋」刻石。',
   });
 
-  // Rockeries & Dense Ancient Forest + Bamboo surrounding 翠玲珑
-  b.add('rock_yellow_hill', -4.2, -3.2, { name: '沧浪黄石山坡', yOffset: 0.65, scale: 1.15 });
-  b.add('rock_yellow_hill', 4.8, -2.5, { name: '东坡叠山', yOffset: 0.6, scale: 1.08 });
-  b.add('rock_cave', 0.2, 3.2, { name: '山前石洞', scale: 1.0 });
-  b.add('lotus_pond', -13.2, -16.5, { scale: 1.15 });
-  b.add('lotus_pond', 8.5, -16.2, { scale: 1.2 });
-  b.add('tree_pine', -2.8, 0.5, { yOffset: 0.95, scale: 1.28 });
-  b.add('tree_pine', 3.4, -4.5, { yOffset: 0.95, scale: 1.25 });
-  b.add('tree_pine', -3.6, -5.2, { yOffset: 0.72, scale: 1.22 });
-  b.add('tree_willow', -14.2, -12.6, { scale: 1.25 });
-  b.add('tree_willow', 14.5, -12.6, { scale: 1.22 });
-  b.add('bamboo_grove', -15.2, 6.2, { scale: 1.3 });
-  b.add('bamboo_grove', -15.8, 2.2, { scale: 1.25 });
-  b.add('bamboo_grove', -15.5, 11.2, { scale: 1.25 });
-  b.add('tree_maple', 11.2, 3.5, { scale: 1.2 });
-  b.add('tree_osmanthus', 8.2, 12.8, { scale: 1.15 });
-  b.add('tree_plum', 12.5, -3.5, { scale: 1.1 });
+  // -------------------------------------------------------------------------
+  // 4. Layered Hill Rockeries (Zero Building Overlaps) & Lush Ancient Forest
+  // -------------------------------------------------------------------------
+  b.add('rock_yellow_hill', -6.4, -2.4, { name: '沧浪黄石山坡', yOffset: 0.55, scale: 1.06 });
+  b.add('rock_yellow_hill', 6.4, -2.0, { name: '东坡叠山', yOffset: 0.52, scale: 1.04 });
+  b.add('rock_cave', 0.2, 4.4, { name: '山前石洞', scale: 0.98 });
+  b.add('rock_scatter', 9.2, 7.2, { name: '东院湖石', scale: 0.92 });
+  b.add('rock_taihu_peak', -6.8, 13.6, { name: '看山太湖峰', scale: 0.96 });
+
+  // River lotus beds (clear of 沧浪石桥 reflection arch at x=-4.55)
+  b.add('lotus_pond', -13.2, -15.6, { scale: 1.18 });
+  b.add('lotus_pond', 3.2, -15.4, { scale: 1.15 });
+  b.add('lotus_pond', 10.2, -15.8, { scale: 1.18 });
+
+  // Ancient cypress/pines, river weeping willows, dense bamboo around 翠玲珑 & seasonal accents
+  b.add('tree_pine', -3.6, 1.4, { yOffset: 0.82, scale: 1.24 });
+  b.add('tree_pine', 3.8, -5.0, { yOffset: 0.78, scale: 1.24 });
+  b.add('tree_pine', -4.2, -6.2, { yOffset: 0.62, scale: 1.2 });
+  b.add('tree_willow', -14.2, -11.4, { name: '沧浪西岸垂柳', scale: 1.22 });
+  b.add('tree_willow', 15.2, -11.4, { name: '沧浪东岸垂柳', scale: 1.2 });
+  b.add('tree_willow', -15.4, -18.8, { name: '北堤垂柳', scale: 1.16 });
+  b.add('tree_willow', 8.2, -18.8, { scale: 1.18 });
+  b.add('bamboo_grove', -17.2, 5.4, { name: '翠玲珑修竹', scale: 1.26 });
+  b.add('bamboo_grove', -17.4, -0.8, { scale: 1.22 });
+  b.add('bamboo_grove', -17.2, 15.4, { scale: 1.2 });
+  b.add('bamboo_grove', 17.6, -0.6, { scale: 1.16 });
+  b.add('bamboo_grove', 17.6, 16.8, { scale: 1.16 });
+  b.add('tree_maple', 10.6, 2.2, { scale: 1.18 });
+  b.add('tree_osmanthus', 6.8, 16.6, { name: '明道古桂', scale: 1.15 });
+  b.add('tree_plum', 12.2, -5.2, { scale: 1.1 });
+  b.add('tree_magnolia', -6.8, 17.2, { scale: 1.12 });
+  b.add('plant_banana', -9.4, 9.6, { scale: 1.04 });
+  b.add('plant_banana', 15.8, 8.2, { scale: 1.02 });
+
+  // Stone lanterns & scholar stone tables
+  b.add('lantern_stone', -6.2, -18.6, { scale: 0.94 });
+  b.add('lantern_stone', -2.8, -18.6, { scale: 0.94 });
   b.add('lantern_stone', -4.5, -8.2, { scale: 0.95 });
-  b.add('lantern_stone', 4.5, 7.8, { scale: 0.95 });
+  b.add('lantern_stone', 4.5, 8.0, { scale: 0.95 });
+  b.add('lantern_stone', -4.5, 8.0, { scale: 0.95 });
+  b.add('lantern_stone', 11.4, 8.8, { scale: 0.94 });
   b.add('stone_table', -8.8, 4.2, { scale: 1.0 });
+  b.add('stone_table', 11.4, 5.4, { scale: 0.96 });
 
   b.tourPath = [
-    [-4.5, -7.2], [-4.5, -10.5], [11.5, -10.2], [8.5, -2.5], [0, -1.5],
-    [0, 8.8], [-11.5, 8.8], [-12.5, 13.8], [0, 12.5],
+    [-4.55, -18.6], [-4.55, -15.0], [-4.55, -10.2], [11.5, -9.8], [16.4, -4.0],
+    [13.2, 3.6], [8.5, -2.0], [0, -1.2], [0, 8.2], [10.8, 13.0],
+    [-11.5, 5.8], [-12.2, 13.8], [-16.4, -4.0],
   ];
-  b.paintPath([[-4.5, -9.5], [0, -1.5], [0, 10.5], [-11.5, 8.8], [10.5, -9.5]], 'path', 1.1);
+  b.paintPath([[-16.0, -18.8], [14.0, -18.8]], 'path', 0.95);
+  b.paintPath([[-4.55, -11.4], [0, -1.2], [0, 9.2], [11.5, 13.0]], 'path', 1.0);
+  b.paintPath([[-16.4, -9.2], [-16.4, 5.8], [-12.2, 13.8], [0, 14.2]], 'path', 0.95);
+  b.paintPath([[16.4, -9.2], [16.4, 3.6], [11.5, 12.6]], 'path', 0.95);
 
   b.addSightline('复廊漏窗借水', '借景', [0, 1.75, -8.2], [0, 1.2, -17.5], '漫步复廊透过什锦漏窗，园外一池碧波自然融入园景。');
-  b.addSightline('明道堂仰望沧浪亭', '对景', [0, 2.2, 9.2], [0, 3.6, -1.5], '自明道堂北望翠峦叠石，宋代古亭隐现松柏之间。');
-  b.addSightline('东月门框竹山', '框景', [20.5, 1.65, 0], [0, 3.4, -1.5], '东门洞框住苍翠假山与亭檐翘角。');
+  b.addSightline('明道堂仰望沧浪亭', '对景', [0, 2.2, 8.2], [0, 3.6, -1.2], '自明道堂北望翠峦叠石，宋代古亭隐现松柏之间。');
+  b.addSightline('东月门框竹山', '框景', [20.5, 1.65, 0], [0, 3.4, -1.2], '东门洞框住苍翠假山与亭檐翘角。');
 
   b.addViewpoint({
     name: '沧浪古亭揽胜',
     subtitle: '北宋遗韵 · 园外碧波与山林复廊',
-    description: '临园外沧浪河镜波远望，青石拱桥跨水入园，粉墙百式漏窗复廊蜿蜒岸际，苍翠古山之巅沧浪亭隐现松荫。',
+    description: '临园外沧浪河北岸远望，青石拱桥稳跨碧波两岸，粉墙百式漏窗复廊蜿蜒岸际，苍翠古山之巅沧浪亭隐现松荫。',
     poeticQuote: '清风明月本无价，近水远山皆有情',
     cameraPos: [-9.2, 2.35, -18.6],
     lookAt: [0.2, 2.3, -4.5],
@@ -1157,7 +1483,7 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
   b.addViewpoint({
     name: '复廊花窗漏水景',
     subtitle: '苏州第一复廊 · 借景框景',
-    description: '立于复廊之内透过冰裂海棠花窗，捕捉园外沧浪绿波与垂柳。',
+    description: '立于复廊之内透过冰裂海棠花窗，捕捉园外沧浪绿波与北堤垂柳。',
     cameraPos: [4.55, 1.65, -7.2],
     lookAt: [4.55, 1.4, -16.5],
     mode: 'framing',
@@ -1165,9 +1491,18 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
   b.addViewpoint({
     name: '翠玲珑竹林清幽',
     subtitle: '万竿修竹映粉墙',
-    description: '穿梭翠玲珑竹坞，感受青竹摇曳与古山苍松交织的文人逸气。',
-    cameraPos: [-6.5, 2.4, 13.2],
-    lookAt: [-12.5, 2.2, 8.2],
+    description: '穿梭翠玲珑竹坞，感受青竹摇曳、西廊曲折与古山苍松交织的文人逸气。',
+    cameraPos: [-6.5, 2.4, 10.6],
+    lookAt: [-12.6, 2.2, 5.2],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '明道堂仰望沧浪亭',
+    subtitle: '南北中轴 · 松柏古亭对景',
+    description: '自明道堂北阶石台仰观山前石洞、苍翠土山与北宋沧浪亭飞檐翘角。',
+    poeticQuote: '一径抱幽山，居然城市间',
+    cameraPos: [0.4, 2.15, 7.8],
+    lookAt: [0.0, 3.1, -1.4],
     mode: 'viewpoint',
   });
 
@@ -1178,38 +1513,54 @@ function buildCanglangting(garden: GardenRecord): GardenBlueprint {
 function buildShizilin(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('szl', 28, 1.5, 'paving');
 
-  // Broad calm reflective central pond wrapped by the tiered pale-silver Taihu stone labyrinth!
-  b.paintEllipseWorld(-2.2, -0.8, 9.6, 7.8, 'water', 0.14, 2.9);
-  b.paintEllipseWorld(9.2, 2.2, 7.4, 8.4, 'moss', 0.16, 4.7); // Labyrinth rockery base!
-  b.paintEllipseWorld(-6.8, 6.8, 3.2, 2.8, 'paving', 0.05, 1.1); // Southwest shore terrace for 真趣亭
+  // -------------------------------------------------------------------------
+  // 1. Calm Reflective Pond, Karst Labyrinth Base & Grounded Shorelines (28x28)
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(-2.2, -0.8, 9.2, 7.6, 'water', 0.1, 2.9);
+  b.paintEllipseWorld(9.6, 2.6, 7.0, 8.2, 'moss', 0.12, 4.7);
+  b.paintEllipseWorld(15.2, 1.8, 2.8, 2.6, 'mound', 0.08, 2.1); // Summit terrace for 卧云室
+  b.paintEllipseWorld(-6.8, 7.2, 3.2, 2.8, 'paving', 0.05, 1.1); // Southwest shore terrace for 真趣亭
+
+  // Guarantee open water under 石舫 mid & prow (c=7..10, r=11..14) and dry paving under stern (c=3..5)
+  b.fillRect(11, 7, 14, 10, 'water');
+  b.fillRect(11, 3, 15, 5, 'paving');
+
+  // Precision-grounded abutments & open mirror channel for 九曲石桥 (2.8, -3.8, rot: -22, scale: 1.0)
+  // endA (0.11, -4.89 => c=14, r=10) on North jetty; endB (5.49, -2.71 => c=17, r=12) on East Labyrinth quay; center (2.8, -3.8 => c=15, r=11) over water!
+  b.fillRect(9, 13, 10, 14, 'paving');
+  b.fillRect(10, 15, 12, 16, 'water');
+  b.fillRect(11, 17, 13, 19, 'paving');
 
   b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '假山王国', latticePattern: 'octagonal', useCloudWalls: true });
 
-  // WORLD-FAMOUS TIERED TAIHU KARST LABYRINTH RISING DIRECTLY FROM THE POND (九狮峰 & 迷宫洞壑!)
+  // -------------------------------------------------------------------------
+  // 2. World-Famous Tiered Taihu Karst Labyrinth (Zero Building Overlaps!)
+  // -------------------------------------------------------------------------
   const labyrinthRocks: [ElementKind, number, number, number, number, string][] = [
-    ['rock_cave', 7.2, -0.2, 18, 1.28, '狮子林主洞壑'],
-    ['rock_cave', 11.4, 3.8, -32, 1.22, '盘曲石洞'],
-    ['rock_cave', 7.4, 6.4, 65, 1.16, '穿云洞'],
-    ['rock_taihu_peak', 8.8, -3.2, 0, 1.38, '九狮峰'],
-    ['rock_taihu_peak', 12.8, -0.8, 40, 1.26, '狮子峰'],
-    ['rock_taihu_peak', 7.6, 9.4, -25, 1.15, '含晖峰'],
-    ['rock_taihu_peak', 13.5, 8.6, 15, 1.12, '吐月峰'],
-    ['rock_scatter', 5.8, 3.6, 10, 1.12, '临水湖石迷阵'],
-    ['rock_scatter', 5.8, -3.6, -15, 1.08, '桥畔湖石驳岸'],
-    ['rock_scatter', 10.6, 7.4, 55, 1.18, '叠石迷径'],
+    ['rock_cave', 8.2, 0.8, 18, 1.22, '狮子林主洞壑'],
+    ['rock_cave', 10.4, 8.2, -18, 1.0, '盘曲石洞'],
+    ['rock_cave', 7.6, 5.8, 56, 1.1, '穿云洞'],
+    ['rock_taihu_peak', 8.6, -3.2, 0, 1.35, '九狮峰'],
+    ['rock_taihu_peak', 13.4, -4.4, 35, 1.22, '狮子峰'],
+    ['rock_taihu_peak', 7.4, 10.6, -22, 1.12, '含晖峰'],
+    ['rock_taihu_peak', 16.6, 8.8, 15, 1.1, '吐月峰'],
+    ['rock_scatter', 5.8, 3.2, 10, 1.06, '临水湖石迷阵'],
+    ['rock_scatter', 6.4, -5.6, -15, 1.02, '桥畔湖石驳岸'],
   ];
   for (const [k, x, z, rot, sc, nm] of labyrinthRocks) {
     b.add(k, x, z, { name: nm, rotation: rot, scale: sc, rockeryType: '太湖石' });
   }
 
-  // Historic Halls & Imperial Pavilion 真趣亭
-  b.add('hall_mandarin', -1.5, 14.2, {
+  // -------------------------------------------------------------------------
+  // 3. Historic Halls, Pavilions, Stone Boat & Secondary Courts
+  // -------------------------------------------------------------------------
+  b.add('hall_mandarin', -1.5, 14.4, {
     name: '燕誉堂',
     plaqueText: '燕誉堂',
     coupletUpper: '苍松翠竹真佳客',
     coupletLower: '明月清风是故人',
     rotation: 180,
-    scale: 1.08,
+    scale: 1.06,
     timberFinish: 'nanmu',
     architecturalNote: '狮子林主厅鸳鸯厅，礼仪典雅，轩顶雕刻精绝。',
   });
@@ -1222,29 +1573,29 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
     timberFinish: 'vermilion',
     architecturalNote: '清乾隆帝游园御赐「真趣」匾额之临水华亭，飞檐流彩。',
   });
-  b.add('stone_boat', -10.8, -2.2, {
+  b.add('stone_boat', -10.4, -1.6, {
     name: '狮子林石舫',
     plaqueText: '石舫',
-    rotation: 78,
+    rotation: 12,
     scale: 1.02,
-    architecturalNote: '泊于西池的精致西洋彩窗石舫，与东岸太湖假山迷宫隔水相望。',
+    architecturalNote: '泊于西池的精致西洋彩窗石舫，船尾泊西岸、船首直探碧波望九狮奇峰。',
   });
-  b.add('tower', -12.8, -11.5, {
+  b.add('tower', -12.6, -12.8, {
     name: '问梅阁',
     plaqueText: '问梅阁',
     rotation: 32,
-    scale: 1.0,
+    scale: 0.98,
     architecturalNote: '西北部高阁，门窗桌椅皆刻梅花，庭前满植古梅。',
   });
-  b.add('pavilion_hex', 9.6, 2.2, {
+  b.add('pavilion_hex', 15.2, 1.8, {
     name: '卧云室',
     plaqueText: '卧云室',
-    yOffset: 2.15,
+    yOffset: 1.45,
     rotation: -18,
     scale: 0.88,
-    architecturalNote: '高耸于湖石迷宫之巅的禅意小亭，昔为高僧禅坐之处。',
+    architecturalNote: '高踞湖石迷宫东巅峰台的禅意六角亭，昔为高僧禅坐之处。',
   });
-  b.add('hall_main', 4.5, -14.2, {
+  b.add('hall_main', 3.8, -14.2, {
     name: '指柏轩',
     plaqueText: '指柏轩',
     coupletUpper: '人道我居城市里',
@@ -1254,32 +1605,91 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
     roofStyle: 'xieshan',
     architecturalNote: '高架假山北畔，取禅宗「庭前柏树子」公案命名。',
   });
-  // Graceful low stone arch bridge 九曲桥 spanning calm pond into the Taihu karst cliffs (matching real photo!)
-  b.add('bridge_arch', 2.2, -2.6, { name: '九曲石桥', rotation: 16, scale: 0.96 });
-  b.add('corridor_straight', -15.8, 5.2, { name: '碑廊', rotation: 90, scale: 1.15 });
+  // Secondary authentic Lion Grove halls anchoring NE, NW & SE corners!
+  b.add('study', 14.2, -13.6, {
+    name: '立雪堂',
+    plaqueText: '立雪堂',
+    coupletUpper: '立雪参禅意',
+    coupletLower: '闻松悟道心',
+    rotation: -28,
+    scale: 0.94,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东北书堂，源自禅宗慧可「立雪问道」典故。',
+  });
+  b.add('study', -4.8, -14.2, {
+    name: '暗香疏影楼',
+    plaqueText: '暗香疏影',
+    rotation: 0,
+    scale: 0.9,
+    roofStyle: 'xieshan',
+    architecturalNote: '荷池北岸观梅雅楼，疏影横斜、暗香浮动。',
+  });
+  b.add('study', 14.2, 15.2, {
+    name: '小方厅',
+    plaqueText: '小方厅',
+    rotation: 180,
+    scale: 0.92,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东南静雅方厅，花窗正对含晖吐月石林峰壑。',
+  });
 
-  // Flora: 桥畔红枫与垂柳、古柏、梅林、莲池
-  b.add('lotus_pond', -5.6, -4.6, { scale: 1.12 });
-  b.add('lotus_pond', -1.8, -5.8, { scale: 1.02 });
-  b.add('tree_pine', 1.2, -11.2, { scale: 1.25 });
-  b.add('tree_plum', -10.2, -14.2, { scale: 1.18 });
-  b.add('tree_plum', -15.2, -7.8, { scale: 1.15 });
-  b.add('tree_maple', 10.2, -6.5, { name: '九曲桥畔红枫', scale: 1.32 });
-  b.add('tree_maple', 13.8, 3.2, { name: '石林红枫', scale: 1.2 });
-  b.add('tree_willow', 5.2, -7.8, { name: '池北垂柳', scale: 1.28 });
-  b.add('tree_willow', -8.8, 3.2, { scale: 1.12 });
-  b.add('bamboo_grove', 16.5, 13.5, { scale: 1.18 });
+  // -------------------------------------------------------------------------
+  // 4. Grounded 九曲石桥 & Continuous Connected Corridor Chains
+  // -------------------------------------------------------------------------
+  b.add('bridge_arch', 2.8, -3.8, { name: '九曲石桥', rotation: -22, scale: 1.0 });
+
+  // Continuous West 碑廊 chain (问梅阁 -> 石舫 -> 西碑廊 -> 燕誉堂)
+  b.add('corridor_corner', -16.2, -7.8, { name: '问梅西转廊', rotation: 0, scale: 0.98 });
+  b.add('corridor_straight', -16.2, -2.6, { name: '西碑廊北段', rotation: 90, scale: 1.05 });
+  b.add('corridor_straight', -16.2, 2.4, { name: '西碑廊中段', rotation: 90, scale: 1.05 });
+  b.add('corridor_straight', -16.2, 7.4, { name: '西碑廊南段', rotation: 90, scale: 1.05 });
+  b.add('corridor_corner', -16.2, 12.6, { name: '燕誉西转廊', rotation: 90, scale: 0.98 });
+  b.add('corridor_straight', -11.0, 12.6, { name: '燕誉西连廊', rotation: 0, scale: 1.02 });
+  // North & South connecting galleries
+  b.add('corridor_straight', 9.2, -14.2, { name: '指柏立雪廊', rotation: 0, scale: 0.94 });
+  b.add('corridor_straight', 5.8, 14.4, { name: '燕誉东游廊', rotation: 0, scale: 1.04 });
+
+  // -------------------------------------------------------------------------
+  // 5. Four-Season Flora, Lotus Beds & Courtyard Lanterns
+  // -------------------------------------------------------------------------
+  b.add('lotus_pond', -5.4, -4.4, { scale: 1.12 });
+  b.add('lotus_pond', -1.8, -1.6, { scale: 1.08 });
+  b.add('lotus_pond', 0.4, 3.0, { scale: 1.04 });
+  b.add('tree_pine', 0.8, -10.4, { name: '指柏古柏', scale: 1.24 });
+  b.add('tree_pine', 17.6, -8.2, { scale: 1.2 });
+  b.add('tree_plum', -9.6, -15.6, { name: '问梅红梅', scale: 1.18 });
+  b.add('tree_plum', -15.2, -10.8, { name: '问梅白梅', scale: 1.15 });
+  b.add('tree_maple', 10.2, -7.8, { name: '九曲桥畔红枫', scale: 1.3 });
+  b.add('tree_maple', 16.6, 5.2, { name: '石林红枫', scale: 1.18 });
+  b.add('tree_willow', 5.2, -8.6, { name: '池北垂柳', scale: 1.26 });
+  b.add('tree_willow', -9.2, 3.6, { scale: 1.14 });
+  b.add('tree_magnolia', -12.2, 16.6, { scale: 1.14 });
+  b.add('tree_osmanthus', 6.8, 17.4, { scale: 1.14 });
+  b.add('bamboo_grove', 17.4, 13.8, { scale: 1.18 });
+  b.add('bamboo_grove', 17.6, -16.8, { scale: 1.16 });
+  b.add('bamboo_grove', -17.6, 16.4, { scale: 1.16 });
+  b.add('plant_banana', 4.6, 11.4, { scale: 1.02 });
   b.add('lantern_stone', -1.8, 7.6, { scale: 0.95 });
-  b.add('lantern_stone', 3.5, -8.5, { scale: 0.95 });
+  b.add('lantern_stone', 3.5, -9.2, { scale: 0.95 });
+  b.add('lantern_stone', -11.4, 7.8, { scale: 0.94 });
+  b.add('lantern_stone', 11.6, -10.2, { scale: 0.94 });
+  b.add('lantern_stone', -3.2, 17.8, { scale: 0.95 });
+  b.add('lantern_stone', 3.2, 17.8, { scale: 0.95 });
+  b.add('stone_table', 14.2, -8.8, { scale: 0.94 });
+  b.add('stone_table', -12.4, 9.6, { scale: 0.92 });
 
   b.tourPath = [
-    [-1.5, 18.5], [-1.5, 11.2], [-6.8, 6.8], [2.2, -2.6], [7.2, -0.2],
-    [11.4, 3.8], [4.5, -10.5], [-11.5, -10.5], [-10.8, 2.5],
+    [-1.5, 18.2], [-1.5, 10.8], [-7.2, 7.2], [-16.2, 2.4], [-12.6, -10.2],
+    [-4.8, -11.2], [0.2, -5.0], [2.8, -3.8], [5.5, -2.7], [8.2, 0.8],
+    [14.2, -10.8], [12.8, 11.2],
   ];
-  b.paintPath([[-1.5, 18.5], [-6.8, 6.8], [4.5, 6.8], [4.5, -11.5]], 'path', 1.0);
+  b.paintPath([[-1.5, 18.5], [-7.2, 7.2], [-16.2, 7.4], [-16.2, -7.8], [-12.6, -11.2], [0.2, -5.2]], 'path', 0.95);
+  b.paintPath([[5.6, -2.8], [14.2, -11.6], [3.8, -11.2]], 'path', 0.95);
+  b.paintPath([[-1.5, 14.4], [12.8, 14.4]], 'path', 0.95);
 
-  b.addSightline('真趣亭望九狮迷宫', '对景', [-4.2, 2.05, 4.6], [8.8, 3.2, -1.2], '跨澄澈碧池与九曲石拱桥，直望层叠如狮群起舞的银灰太湖石迷宫与卧云室。');
-  b.addSightline('入园月门框燕誉真趣', '框景', [0, 1.65, 22.8], [-4.8, 2.6, 5.2], '圆门收纳朱栏真趣亭与背后太湖石群峰。');
+  b.addSightline('真趣亭望九狮迷宫', '对景', [-4.2, 2.05, 4.6], [8.6, 3.2, -1.2], '跨澄澈碧池与九曲石拱桥，直望层叠如狮群起舞的银灰太湖石迷宫与卧云室。');
+  b.addSightline('入园月门框燕誉真趣', '框景', [0, 1.65, 22.8], [-4.8, 2.6, 5.2], '圆门收纳燕誉堂、朱栏真趣亭与背后太湖石群峰。');
+  b.addSightline('石舫东望九狮峰', '对景', [-8.8, 2.0, -1.2], [9.2, 2.8, -2.2], '自石舫船首东望九曲石桥、九狮峰与峰巅卧云室。');
 
   b.addViewpoint({
     name: '真趣亭览湖石迷宫',
@@ -1298,6 +1708,23 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
     lookAt: [-1.5, 2.2, 8.5],
     mode: 'framing',
   });
+  b.addViewpoint({
+    name: '石舫东望九狮桥影',
+    subtitle: '临水画舫 · 九曲拱桥倒影',
+    description: '立于西岸石舫南畔东望碧池，九曲石桥飞拱映水，对岸银灰九狮峰与红枫卧云室历历在目。',
+    poeticQuote: '苍松翠竹真佳客，明月清风是故人',
+    cameraPos: [-7.2, 2.1, 2.2],
+    lookAt: [7.6, 2.2, -2.4],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '立雪堂高览石林全景',
+    subtitle: '东北俯瞰假山王国全貌',
+    description: '由东北角高处纵览狮子林碧波环池、太湖石峰迷宫、石舫与连绵西碑廊。',
+    cameraPos: [14.8, 10.6, -15.2],
+    lookAt: [-1.0, 1.8, 1.0],
+    mode: 'viewpoint',
+  });
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
 }
@@ -1306,84 +1733,158 @@ function buildShizilin(garden: GardenRecord): GardenBlueprint {
 function buildYipu(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('yp', 24, 1.5, 'paving');
 
-  // Broad uncluttered Ming-dynasty square mirror pool 浴鸥池
-  b.paintEllipseWorld(0, 0.5, 9.2, 6.8, 'water', 0.08, 1.1);
-  b.paintEllipseWorld(0, 10.5, 11.5, 4.2, 'mound', 0.12, 2.2); // South cliff bank
+  // -------------------------------------------------------------------------
+  // 1. Ming-Dynasty Mirror Pool 浴鸥池 & Precision Shorelines (24x24, [-18,+18])
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(0, 0.2, 8.6, 6.2, 'water', 0.07, 1.1);
+  b.paintEllipseWorld(0.6, 11.4, 10.5, 3.8, 'mound', 0.1, 2.2);
 
-  b.addPerimeterWalls({ moonGateOn: 'east', moonGatePlaque: '艺圃清风', latticePattern: 'ice_crack' });
+  // Guarantee open water under 延光阁 front piers (-2.2, -5.15 => r=8, c=10) & dry paving for rear (-2.2, -8.57 => r=6)
+  b.fillRect(8, 8, 9, 13, 'water');
+  b.fillRect(5, 6, 7, 15, 'paving');
 
-  // Signature Ming-dynasty long waterside pavilion 延光阁 spanning the entire north shore!
-  b.add('waterside_lounge', -2.5, -7.2, {
+  // Precision-grounded abutments & open bay for 渡鱼桥 (-7.2, 4.4, rot: 24, scale: 0.85)
+  // endA (-9.45, 5.40 => c=5, r=15) on West shore; endB (-4.95, 3.40 => c=8, r=14) on South rock jetty; center (-7.2, 4.4 => c=7, r=14) over water!
+  b.fillRect(14, 6, 15, 7, 'water');
+  b.fillRect(14, 4, 16, 5, 'paving');
+  b.fillRect(14, 8, 16, 9, 'paving');
+
+  b.addPerimeterWalls({ moonGateOn: 'east', moonGatePlaque: '艺圃清风', latticePattern: 'ice_crack', useCloudWalls: true });
+
+  // -------------------------------------------------------------------------
+  // 2. Signature Ming-Dynasty Halls, Pavilions & Secondary Courts
+  // -------------------------------------------------------------------------
+  b.add('waterside_lounge', -2.2, -6.8, {
     name: '延光阁',
     plaqueText: '延光阁',
     coupletUpper: '一池清波涵远意',
     coupletLower: '半窗修竹伴书声',
     rotation: 0,
-    scale: 1.28,
+    scale: 1.22,
     roofStyle: 'juanpeng',
     timberFinish: 'chestnut',
-    architecturalNote: '苏州园林最负盛名的明代大水阁，临池设长排美人靠，品茗赏池风致独绝。',
+    architecturalNote: '苏州园林最负盛名的明代大水阁，后半坐岸、前半石柱落水，品茗赏池风致独绝。',
   });
-  b.add('hall_main', -1.8, -13.2, {
+  b.add('hall_main', -2.2, -13.4, {
     name: '博雅堂',
     plaqueText: '博雅堂',
     coupletUpper: '水木清华明代韵',
     coupletLower: '琴书雅集高士风',
     rotation: 0,
-    scale: 1.05,
+    scale: 1.04,
     roofStyle: 'yingshan',
     architecturalNote: '明代文震孟故居主厅，简淡清雅，留存纯正明式木构神韵。',
   });
-  // Iconic Ming pavilion 乳鱼亭 on eastern peninsula
-  b.add('pavilion_square', 9.8, -2.5, {
+  b.add('pavilion_square', 10.0, -2.0, {
     name: '乳鱼亭',
     plaqueText: '乳鱼亭',
     rotation: -90,
-    scale: 0.96,
+    scale: 0.94,
     roofStyle: 'zuanjian',
     architecturalNote: '明代原构临水方亭，斗拱简朴清朗，三面环水观鱼。',
   });
-  b.add('pavilion_hex', 0.5, 10.8, {
+  b.add('pavilion_hex', 0.6, 11.4, {
     name: '朝爽亭',
     plaqueText: '朝爽亭',
     yOffset: 0.9,
     rotation: 180,
-    scale: 0.98,
+    scale: 0.96,
     architecturalNote: '立于南岸假山高处，北瞰浴鸥池与延光阁，晨光最爽。',
   });
-  b.add('study', 11.5, 10.8, {
+  b.add('study', 11.8, 11.4, {
     name: '芹庐',
     plaqueText: '芹庐',
     rotation: -140,
-    scale: 0.92,
+    scale: 0.9,
     roofStyle: 'juanpeng',
+    architecturalNote: '园中园雅院书斋，透过圆洞月门框收浴鸥池与延光阁。',
   });
-  b.add('gate_moon', 8.8, 7.2, { name: '芹庐月门', plaqueText: '芹庐', rotation: 35, scale: 0.95 });
-  b.add('corridor_straight', -12.2, 0.5, { name: '响月廊', rotation: 90, scale: 1.15 });
-  b.add('bridge_arch', -7.2, 3.8, { name: '渡鱼桥', rotation: 15, scale: 0.85 });
+  // Secondary Ming courts grounding NE, SW & NW corners!
+  b.add('study', 10.6, -12.6, {
+    name: '思敬居',
+    plaqueText: '思敬居',
+    rotation: -32,
+    scale: 0.9,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东北书轩，与博雅堂、乳鱼亭曲廊相通，端肃清静。',
+  });
+  b.add('study', -12.0, 11.4, {
+    name: '浴鸥小院',
+    plaqueText: '浴鸥',
+    rotation: 135,
+    scale: 0.88,
+    roofStyle: 'juanpeng',
+    architecturalNote: '西南水巷隐逸小院，化用杜甫「天地一沙鸥」之意。',
+  });
+  b.add('pavilion_half', -15.0, -12.2, {
+    name: '香草居',
+    plaqueText: '香草居',
+    rotation: 90,
+    scale: 0.88,
+    architecturalNote: '西北依壁半亭，翠竹掩映，收束响月廊北端。',
+  });
 
-  // South-bank cliff rockeries & Ming botanical elegance
-  b.add('rock_yellow_hill', -4.8, 9.8, { name: '南岸土石山', yOffset: 0.45, scale: 1.1 });
-  b.add('rock_taihu_peak', 5.2, 9.5, { name: '池南太湖峰', yOffset: 0.4, scale: 1.05 });
-  b.add('rock_scatter', 8.2, 3.5, { scale: 0.95 });
-  b.add('lotus_pond', -1.8, 0.5, { scale: 1.2 });
-  b.add('lotus_pond', 4.2, 1.8, { scale: 1.05 });
-  b.add('tree_pine', -8.8, 10.5, { scale: 1.2 });
-  b.add('tree_maple', 5.2, -9.2, { scale: 1.15 });
-  b.add('tree_willow', -9.2, -3.5, { scale: 1.12 });
-  b.add('bamboo_grove', 13.2, 4.2, { scale: 1.15 });
-  b.add('tree_osmanthus', -8.8, -12.5, { scale: 1.08 });
+  // -------------------------------------------------------------------------
+  // 3. Continuous Connected Corridors, 芹庐 Moon Gate Wall & 渡鱼桥
+  // -------------------------------------------------------------------------
+  b.add('gate_moon', 8.8, 7.2, { name: '芹庐月门', plaqueText: '芹庐', rotation: 35, scale: 0.95 });
+  b.add('wall_lattice', 5.4, 9.6, { name: '芹庐西花墙', rotation: 35, scale: 0.88, latticePattern: 'ice_crack' });
+  b.add('wall_lattice', 12.2, 4.8, { name: '芹庐东花墙', rotation: 35, scale: 0.88, latticePattern: 'begonia' });
+
+  // Continuous West 响月廊 chain (延光阁 -> 响月廊 -> 浴鸥小院)
+  b.add('corridor_corner', -12.6, -7.2, { name: '响月北转廊', rotation: 0, scale: 0.96 });
+  b.add('corridor_straight', -12.6, -2.0, { name: '响月廊北段', rotation: 90, scale: 1.02 });
+  b.add('corridor_straight', -12.6, 3.0, { name: '响月廊南段', rotation: 90, scale: 1.02 });
+  b.add('corridor_corner', -12.6, 8.2, { name: '响月南转廊', rotation: 90, scale: 0.96 });
+  // North & East connecting galleries (博雅堂 <-> 思敬居 <-> 乳鱼亭)
+  b.add('corridor_straight', 4.6, -12.8, { name: '博雅东廊', rotation: 0, scale: 0.94 });
+  b.add('corridor_straight', 12.2, -7.2, { name: '东岸鱼乐廊', rotation: 90, scale: 0.95 });
+
+  b.add('bridge_arch', -7.2, 4.4, { name: '渡鱼桥', rotation: 24, scale: 0.85 });
+
+  // -------------------------------------------------------------------------
+  // 4. South-Bank Cliff Rockeries (Zero Building Overlaps) & Ming Flora
+  // -------------------------------------------------------------------------
+  b.add('rock_yellow_hill', -5.4, 10.6, { name: '南岸土石山', yOffset: 0.45, scale: 1.02 });
+  b.add('rock_taihu_peak', 5.4, 12.6, { name: '池南太湖峰', yOffset: 0.35, scale: 0.98 });
+  b.add('rock_scatter', 8.6, 2.8, { name: '乳鱼岸石', scale: 0.9 });
+  b.add('rock_taihu_peak', 5.0, -8.8, { name: '北庭湖石', scale: 0.92 });
+
+  b.add('lotus_pond', -1.8, 0.2, { scale: 1.18 });
+  b.add('lotus_pond', 3.8, 1.4, { scale: 1.08 });
+  b.add('lotus_pond', 2.2, -3.2, { scale: 1.02 });
+  b.add('tree_pine', -8.8, 13.8, { scale: 1.18 });
+  b.add('tree_maple', 5.6, -9.8, { scale: 1.15 });
+  b.add('tree_willow', -9.4, -3.4, { scale: 1.14 });
+  b.add('tree_willow', 9.6, 4.6, { scale: 1.12 });
+  b.add('tree_osmanthus', -9.2, -13.2, { scale: 1.08 });
+  b.add('tree_plum', 14.2, -14.0, { scale: 1.06 });
+  b.add('tree_magnolia', -14.8, 6.2, { scale: 1.08 });
+  b.add('bamboo_grove', 14.8, 3.6, { scale: 1.15 });
+  b.add('bamboo_grove', 14.8, 14.4, { scale: 1.14 });
+  b.add('bamboo_grove', -15.2, -6.5, { scale: 1.14 });
+  b.add('plant_banana', 14.2, 8.6, { scale: 1.02 });
+  b.add('plant_banana', -14.6, 14.6, { scale: 1.0 });
+
   b.add('lantern_stone', 4.2, -6.2, { scale: 0.95 });
-  b.add('stone_table', 11.8, 6.2, { scale: 0.9 });
+  b.add('lantern_stone', -5.4, -6.2, { scale: 0.94 });
+  b.add('lantern_stone', 7.4, -0.6, { scale: 0.92 });
+  b.add('lantern_stone', -8.8, 7.6, { scale: 0.92 });
+  b.add('lantern_stone', 12.8, 0.2, { scale: 0.94 });
+  b.add('stone_table', 11.4, 8.2, { scale: 0.9 });
+  b.add('stone_table', -8.8, -10.0, { scale: 0.9 });
 
   b.tourPath = [
-    [13.5, 0], [9.8, -2.5], [2.5, -7.2], [-11.5, -5.5], [-11.5, 4.5],
-    [-7.2, 3.8], [0.5, 10.8], [8.8, 7.2], [11.5, 10.8],
+    [13.8, 0], [10.0, -2.0], [12.2, -7.2], [4.6, -10.2], [-2.2, -8.5],
+    [-12.6, -7.2], [-12.6, 3.0], [-9.4, 5.4], [-7.2, 4.4], [-4.9, 3.4],
+    [0.6, 11.4], [8.8, 7.2], [11.4, 9.6],
   ];
-  b.paintPath([[13.5, 0], [9.8, -2.5], [-11.5, -7.2], [-11.5, 4.5], [0.5, 10.8], [11.5, 10.8]], 'path', 0.95);
+  b.paintPath([[14.2, 0], [10.0, -2.0], [12.2, -12.6], [-2.2, -10.8], [-12.6, -7.2], [-12.6, 8.2], [-9.4, 5.4]], 'path', 0.95);
+  b.paintPath([[-4.9, 3.4], [0.6, 9.8], [8.8, 7.2], [11.8, 10.6]], 'path', 0.95);
 
-  b.addSightline('延光阁南望朝爽山林', '对景', [-2.5, 2.0, -5.8], [0.5, 2.8, 10.8], '明代开朗水池空间典范，北阁对南山，毫无琐碎堆砌。');
-  b.addSightline('芹庐月门框浴鸥池', '框景', [11.2, 1.65, 9.8], [-2.5, 2.2, -7.2], '透过芹庐圆洞门遥望满池碧波与延光阁修长檐线。');
+  b.addSightline('延光阁南望朝爽山林', '对景', [-2.2, 2.0, -5.6], [0.6, 2.8, 11.4], '明代开朗水池空间典范，北阁对南山，毫无琐碎堆砌。');
+  b.addSightline('芹庐月门框浴鸥池', '框景', [10.8, 1.65, 8.6], [-2.2, 2.2, -6.8], '透过芹庐圆洞门遥望满池碧波与延光阁修长檐线。');
+  b.addSightline('乳鱼亭西望响月廊', '对景', [8.0, 2.0, -2.0], [-12.6, 2.2, -1.5], '明代乳鱼亭横望浴鸥池与西岸响月长廊。');
 
   b.addViewpoint({
     name: '延光阁明代水韵',
@@ -1402,6 +1903,23 @@ function buildYipu(garden: GardenRecord): GardenBlueprint {
     lookAt: [-1.5, 1.8, -4.5],
     mode: 'framing',
   });
+  b.addViewpoint({
+    name: '乳鱼亭明构观池',
+    subtitle: '三面临水 · 渡鱼桥与响月廊',
+    description: '自东岸乳鱼亭畔西望开阔浴鸥池，渡鱼石桥稳跨西南碧湾，响月廊贯通南北。',
+    poeticQuote: '水木清华明代韵，琴书雅集高士风',
+    cameraPos: [7.6, 2.1, -1.6],
+    lookAt: [-7.2, 1.9, 1.8],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '博雅东廊俯赏明园',
+    subtitle: '东北高览全池疏朗构图',
+    description: '高览艺圃开朗澄明之明代水池格局、延光阁修长飞檐与南岸山林亭影。',
+    cameraPos: [13.2, 9.6, -12.8],
+    lookAt: [-1.0, 1.5, 1.5],
+    mode: 'viewpoint',
+  });
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
 }
@@ -1410,47 +1928,78 @@ function buildYipu(garden: GardenRecord): GardenBlueprint {
 function buildOuyuan(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('oy', 28, 1.5, 'paving');
 
-  // East Garden narrow gorge pond (受月池) & West Garden serene basin
-  b.paintEllipseWorld(10.5, 1.5, 5.2, 8.2, 'water', 0.14, 2.2);
-  b.paintEllipseWorld(-11.8, 3.5, 4.2, 4.5, 'water', 0.12, 3.5);
-  b.paintEllipseWorld(13.2, -8.2, 6.8, 5.6, 'mound', 0.15, 1.4); // East yellow-stone cliff & 望月亭 summit terrace!
+  // -------------------------------------------------------------------------
+  // 1. East Gorge Pond 受月池, West Quiet Pool & Grounded Bridges/Piers (28x28)
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(10.6, 1.8, 5.0, 8.0, 'water', 0.12, 2.2);
+  b.paintEllipseWorld(-11.8, 3.2, 4.0, 4.2, 'water', 0.1, 3.5);
+  b.paintEllipseWorld(13.2, -8.4, 6.8, 5.6, 'mound', 0.14, 1.4);
 
-  b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '耦园住佳偶', latticePattern: 'begonia' });
+  // Guarantee open water under 山水间 front piers (10.2, 9.65 => r=20, c=20) & dry paving for rear (10.2, 12.45 => r=22)
+  b.fillRect(19, 19, 20, 21, 'water');
+  b.fillRect(21, 18, 24, 23, 'paving');
 
-  // Central Residential Axis separating East & West Gardens!
-  b.add('hall_main', 0, -2.5, {
+  // Precision-grounded abutments & open gorge channel for 受月石桥 (10.6, 2.8, rot: 0, scale: 0.9)
+  // endA (7.99, 2.8 => c=19, r=15) on West shore; center (10.6, 2.8 => c=21, r=15) over water; endB (13.21, 2.8 => c=22, r=15) on East shore!
+  b.fillRect(13, 20, 17, 21, 'water');
+  b.fillRect(14, 18, 16, 19, 'paving');
+  b.fillRect(14, 22, 16, 24, 'paving');
+
+  b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '耦园住佳偶', latticePattern: 'begonia', useCloudWalls: true });
+
+  // -------------------------------------------------------------------------
+  // 2. Central Residential Axis separating East & West Gardens
+  // -------------------------------------------------------------------------
+  b.add('hall_main', 0, -2.2, {
     name: '城曲草堂',
     plaqueText: '城曲草堂',
     coupletUpper: '耦园住佳耦',
     coupletLower: '城曲筑诗城',
     rotation: 0,
-    scale: 1.12,
+    scale: 1.1,
     roofStyle: 'xieshan',
     architecturalNote: '中轴主厅堂，东揽黄石高山瀑布、西通书斋竹院，取「耦」字双园佳偶之意。',
   });
-  b.add('hall_main', 0, 10.2, {
+  b.add('hall_main', 0, 10.6, {
     name: '载酒堂',
     plaqueText: '载酒堂',
     rotation: 0,
-    scale: 1.0,
+    scale: 0.98,
     roofStyle: 'yingshan',
   });
-  b.add('wall_white', -5.2, -8.5, { rotation: 90, scale: 1.05 });
-  b.add('gate_moon', -5.2, -1.5, { name: '西园月门', plaqueText: '织帘', rotation: 90, scale: 1.0 });
-  b.add('wall_lattice', 5.2, -8.5, { rotation: 90, latticePattern: 'ice_crack', scale: 1.05 });
-  b.add('gate_begonia', 5.2, 4.5, { name: '东园花门', plaqueText: '山水间', rotation: 90, scale: 1.0 });
+  b.add('tower', 0, -14.2, {
+    name: '双照楼',
+    plaqueText: '双照楼',
+    rotation: 0,
+    scale: 0.94,
+    architecturalNote: '中轴北端二层重楼，夫妇清夜登楼共赏城河月色。',
+  });
 
-  // EAST GARDEN: Suzhou's Greatest Yellow-Stone Rockery Mountain (耦园黄石假山!)
-  b.add('rock_yellow_hill', 10.2, -7.2, {
+  // Continuous Central Partition Walls framing East & West Garden entrances
+  b.add('wall_white', -5.2, -13.5, { rotation: 90, scale: 1.04 });
+  b.add('wall_white', -5.2, -8.5, { rotation: 90, scale: 1.04 });
+  b.add('gate_moon', -5.2, -1.5, { name: '西园月门', plaqueText: '织帘', rotation: 90, scale: 1.0 });
+  b.add('wall_lattice', -5.2, 4.5, { rotation: 90, latticePattern: 'begonia', scale: 1.04 });
+  b.add('wall_white', -5.2, 10.5, { rotation: 90, scale: 1.04 });
+  b.add('wall_lattice', 5.2, -13.5, { rotation: 90, latticePattern: 'ice_crack', scale: 1.04 });
+  b.add('wall_lattice', 5.2, -8.5, { rotation: 90, latticePattern: 'ice_crack', scale: 1.04 });
+  b.add('wall_lattice', 5.2, -2.5, { rotation: 90, latticePattern: 'begonia', scale: 1.04 });
+  b.add('gate_begonia', 5.2, 4.5, { name: '东园花门', plaqueText: '山水间', rotation: 90, scale: 1.0 });
+  b.add('wall_lattice', 5.2, 10.5, { rotation: 90, latticePattern: 'ice_crack', scale: 1.04 });
+
+  // -------------------------------------------------------------------------
+  // 3. EAST GARDEN: Suzhou's Greatest Yellow-Stone Rockery Mountain (Zero Overlap!)
+  // -------------------------------------------------------------------------
+  b.add('rock_yellow_hill', 9.6, -7.2, {
     name: '耦园黄石大假山',
     label: '黄石绝壁主峰',
     yOffset: 0.55,
-    scale: 1.28,
+    scale: 1.26,
     rockeryType: '黄石',
     architecturalNote: '苏州园林黄石假山第一精品，绝壁千仞、石蹬蜿蜒，直插受月池碧波。',
   });
-  b.add('rock_yellow_hill', 16.8, -1.0, { name: '东崖配峰', scale: 1.08, rockeryType: '黄石' });
-  b.add('pavilion_square', 16.6, -11.4, {
+  b.add('rock_yellow_hill', 16.8, -3.2, { name: '东崖配峰', scale: 1.02, rockeryType: '黄石' });
+  b.add('pavilion_square', 16.8, -11.6, {
     name: '望月亭',
     plaqueText: '望月亭',
     yOffset: 1.02,
@@ -1458,68 +2007,128 @@ function buildOuyuan(garden: GardenRecord): GardenBlueprint {
     scale: 0.85,
     architecturalNote: '高踞耦园东山东北峰台之上的四角方亭，与黄石绝壁相依而零遮挡，俯瞰受月池。',
   });
-  b.add('waterside_lounge', 11.2, 11.5, {
+  b.add('waterside_lounge', 10.2, 11.0, {
     name: '山水间',
     plaqueText: '山水间',
     coupletUpper: '卧石听涛满衫松色',
     coupletLower: '开门看雨一片蕉声',
     rotation: 180,
-    scale: 1.02,
-    architecturalNote: '东园南水阁，隔受月池直面雄伟黄石假山绝壁，画意天成。',
+    scale: 1.0,
+    architecturalNote: '东园南水阁，后半坐岸、前半石柱架于受月池上，直面雄伟黄石假山绝壁。',
   });
-  b.add('tower', 16.2, 9.8, { name: '魁星阁', plaqueText: '魁星阁', rotation: -120, scale: 0.92 });
-  b.add('bridge_arch', 10.5, 2.8, { name: '受月石桥', rotation: 0, scale: 0.88 });
+  b.add('tower', 17.0, 11.4, { name: '魁星阁', plaqueText: '魁星阁', rotation: -90, scale: 0.92 });
+  b.add('study', 16.8, 2.8, {
+    name: '听橹楼',
+    plaqueText: '听橹楼',
+    rotation: -90,
+    scale: 0.9,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东园临河小轩，东听姑苏城河摇橹声、西赏受月石桥。',
+  });
+  b.add('bridge_arch', 10.6, 2.8, { name: '受月石桥', rotation: 0, scale: 0.9 });
 
-  // WEST GARDEN: Scholar's Quiet Retreat (织帘老屋 & 藏书楼)
-  b.add('study', -12.5, -6.5, {
+  // Connected East Garden Corridor Chain (听橹楼 <-> 魁星阁 & 东园花门 <-> 山水间)
+  b.add('corridor_straight', 16.8, 7.0, { name: '东岸听橹廊', rotation: 90, scale: 0.86 });
+  b.add('corridor_straight', 6.6, 9.6, { name: '东园西曲廊', rotation: 90, scale: 0.95 });
+  b.add('corridor_corner', 6.6, 14.6, { name: '山水间转廊', rotation: 90, scale: 0.9 });
+
+  // -------------------------------------------------------------------------
+  // 4. WEST GARDEN: Scholar's Quiet Retreat (织帘老屋, 藏书楼, 吾爱亭 & 筠廊)
+  // -------------------------------------------------------------------------
+  b.add('study', -12.2, -6.5, {
     name: '织帘老屋',
     plaqueText: '织帘老屋',
     rotation: 0,
-    scale: 1.0,
+    scale: 0.98,
     roofStyle: 'juanpeng',
     architecturalNote: '沈秉成与严永华伉俪读书吟诗之西园书斋。',
   });
-  b.add('tower', -13.2, -14.2, { name: '藏书楼', plaqueText: '藏书楼', rotation: 0, scale: 0.98 });
-  b.add('pavilion_hex', -12.5, 11.2, { name: '吾爱亭', plaqueText: '吾爱亭', rotation: 180, scale: 0.95 });
-  b.add('rock_taihu_peak', -12.2, 3.2, { name: '西园太湖峰', scale: 1.12 });
+  b.add('tower', -12.6, -14.4, { name: '藏书楼', plaqueText: '藏书楼', rotation: 0, scale: 0.96 });
+  b.add('pavilion_hex', -12.0, 11.8, { name: '吾爱亭', plaqueText: '吾爱亭', rotation: 180, scale: 0.94 });
+  b.add('rock_taihu_peak', -12.2, 3.2, { name: '西园太湖峰', scale: 1.1 });
+  b.add('rock_scatter', -7.6, 12.8, { name: '吾爱庭石', scale: 0.86 });
 
-  // Flora
-  b.add('lotus_pond', 9.8, -0.5, { scale: 1.05 });
-  b.add('tree_pine', 9.2, -10.5, { yOffset: 0.85, scale: 1.2 });
-  b.add('tree_maple', 15.8, 3.8, { scale: 1.18 });
-  b.add('tree_plum', -15.5, -1.2, { scale: 1.12 });
+  // Continuous West Garden 筠廊 chain (藏书楼 -> 西壁筠廊 -> 吾爱亭)
+  b.add('corridor_corner', -17.4, -10.8, { name: '筠廊北转角', rotation: 0, scale: 0.96 });
+  b.add('corridor_straight', -17.4, -5.6, { name: '西园筠廊北段', rotation: 90, scale: 1.02 });
+  b.add('corridor_straight', -17.4, -0.6, { name: '西园筠廊中段', rotation: 90, scale: 1.02 });
+  b.add('corridor_straight', -17.4, 4.4, { name: '西园筠廊南段', rotation: 90, scale: 1.02 });
+  b.add('corridor_corner', -17.4, 9.6, { name: '筠廊南转角', rotation: 90, scale: 0.96 });
+
+  // -------------------------------------------------------------------------
+  // 5. Four-Season Flora & Courtyard Lanterns
+  // -------------------------------------------------------------------------
+  b.add('lotus_pond', 10.6, -1.0, { scale: 1.02 });
+  b.add('lotus_pond', 10.6, 6.8, { scale: 1.04 });
+  b.add('tree_pine', 9.2, -12.8, { yOffset: 0.65, scale: 1.2 });
+  b.add('tree_pine', 17.6, -16.8, { scale: 1.18 });
+  b.add('tree_maple', 13.8, -1.6, { scale: 1.16 });
+  b.add('tree_willow', 7.4, 0.2, { scale: 1.14 });
+  b.add('tree_plum', -15.2, -1.2, { scale: 1.12 });
   b.add('tree_magnolia', -8.2, -11.5, { scale: 1.12 });
-  b.add('tree_osmanthus', -9.2, 8.8, { scale: 1.1 });
-  b.add('bamboo_grove', -16.5, 8.2, { scale: 1.2 });
-  b.add('plant_banana', 6.8, 12.2, { scale: 1.05 });
-  b.add('lantern_stone', 7.8, 8.2, { scale: 0.95 });
-  b.add('lantern_stone', -8.8, -2.5, { scale: 0.95 });
+  b.add('tree_osmanthus', -8.8, 8.2, { scale: 1.1 });
+  b.add('tree_osmanthus', 14.2, 16.4, { scale: 1.12 });
+  b.add('bamboo_grove', -17.6, 15.6, { scale: 1.18 });
+  b.add('bamboo_grove', -17.6, -16.6, { scale: 1.16 });
+  b.add('bamboo_grove', 17.6, 16.6, { scale: 1.16 });
+  b.add('plant_banana', 7.4, 13.8, { scale: 1.04 });
+  b.add('plant_banana', -15.0, 14.8, { scale: 1.0 });
+
+  b.add('lantern_stone', 7.8, 7.6, { scale: 0.94 });
+  b.add('lantern_stone', -8.8, -2.5, { scale: 0.94 });
+  b.add('lantern_stone', -2.8, 4.2, { scale: 0.94 });
+  b.add('lantern_stone', 2.8, 4.2, { scale: 0.94 });
+  b.add('lantern_stone', 14.0, 5.2, { scale: 0.92 });
+  b.add('lantern_stone', -2.8, 17.4, { scale: 0.94 });
+  b.add('stone_table', -8.8, -6.2, { scale: 0.92 });
+  b.add('stone_table', 13.8, 15.2, { scale: 0.92 });
 
   b.tourPath = [
-    [0, 17.5], [0, 6.5], [5.2, 4.5], [10.5, 2.8], [11.2, 9.2],
-    [0, -0.5], [-5.2, -1.5], [-12.5, -4.5], [-12.5, 9.2],
+    [0, 17.5], [0, 5.8], [5.2, 4.5], [8.0, 2.8], [10.6, 2.8], [13.2, 2.8],
+    [10.2, 13.8], [0, -6.5], [-5.2, -1.5], [-12.2, -3.5], [-17.4, 4.4], [-12.0, 9.2],
   ];
-  b.paintPath([[0, 17.5], [0, -2.5], [10.5, 8.5], [-12.5, -4.5], [-12.5, 9.5]], 'path', 1.0);
+  b.paintPath([[0, 18.0], [0, -10.5]], 'path', 1.0);
+  b.paintPath([[0, 4.5], [8.0, 2.8]], 'path', 0.95);
+  b.paintPath([[13.2, 2.8], [16.8, 2.8], [16.8, 11.4], [10.2, 14.6], [6.6, 14.6], [6.6, 4.5]], 'path', 0.95);
+  b.paintPath([[0, -1.5], [-5.2, -1.5], [-12.2, -3.5], [-17.4, -10.8], [-17.4, 9.6], [-12.0, 10.6]], 'path', 0.95);
 
-  b.addSightline('山水间仰望黄石绝壁', '对景', [11.2, 2.1, 9.5], [12.2, 4.2, -7.2], '隔受月池仰赏苏州第一黄石假山与望月亭。');
-  b.addSightline('海棠花门入东园', '框景', [2.2, 1.65, 4.5], [12.2, 3.6, -5.5], '穿过中东隔墙海棠门，绝壁黄石山景豁然入框。');
+  b.addSightline('山水间仰望黄石绝壁', '对景', [9.2, 2.1, 8.2], [11.6, 4.2, -7.2], '隔受月池仰赏苏州第一黄石假山与望月亭。');
+  b.addSightline('海棠花门入东园', '框景', [1.8, 1.65, 4.5], [11.6, 3.2, -4.5], '穿过中东隔墙海棠门，绝壁黄石山景豁然入框。');
+  b.addSightline('西园月门窥织帘', '框景', [-2.2, 1.65, -1.5], [-12.2, 2.2, -6.5], '西穿满月门洞，织帘老屋与藏书楼竹韵清幽。');
 
   b.addViewpoint({
     name: '受月池仰观黄石假山',
     subtitle: '苏州第一黄石绝壁 · 东园奇观',
-    description: '由山水间北望受月池与雄浑峭拔的耦园黄石假山。',
+    description: '由山水间北望受月池、受月石桥与雄浑峭拔的耦园黄石假山及望月亭。',
     poeticQuote: '耦园住佳偶，城曲筑诗城',
-    cameraPos: [8.8, 2.3, 8.2],
-    lookAt: [12.4, 3.2, -6.5],
+    cameraPos: [8.6, 2.3, 8.2],
+    lookAt: [12.0, 3.2, -6.5],
     mode: 'viewpoint',
   });
   b.addViewpoint({
     name: '东园海棠门框景',
     subtitle: '双园转换之诗意门框',
-    description: '立于中轴花门西侧，透过海棠门洞窥见东园石桥与苍劲黄石峰。',
+    description: '立于中轴花门西侧，透过海棠门洞窥见东园受月石桥与苍劲黄石峰。',
     cameraPos: [1.8, 1.65, 4.8],
-    lookAt: [12.2, 2.8, -3.5],
+    lookAt: [11.8, 2.8, -3.5],
     mode: 'framing',
+  });
+  b.addViewpoint({
+    name: '西园织帘书院清韵',
+    subtitle: '伉俪藏书 · 筠廊竹石',
+    description: '立于西园吾爱亭畔北望太湖石峰、织帘老屋、藏书楼与西壁筠廊。',
+    poeticQuote: '卧石听涛满衫松色，开门看雨一片蕉声',
+    cameraPos: [-8.6, 2.2, 7.6],
+    lookAt: [-12.8, 2.4, -7.5],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '魁星阁俯瞰东西双园',
+    subtitle: '高阁纵览一宅两园格局',
+    description: '自东南魁星阁高处俯瞰受月池黄石绝壁、中轴城曲草堂与西园幽院。',
+    cameraPos: [15.5, 11.8, 14.8],
+    lookAt: [-1.0, 1.8, -2.5],
+    mode: 'viewpoint',
   });
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
@@ -1529,118 +2138,221 @@ function buildOuyuan(garden: GardenRecord): GardenBlueprint {
 function buildTuisiyuan(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('tsy', 28, 1.5, 'paving');
 
-  // SIGNATURE: Broad elongated East-West water pond with buildings hugging right at water level (贴水精构!)
-  b.paintEllipseWorld(0, 0.5, 13.8, 6.4, 'water', 0.1, 1.9);
-  b.paintEllipseWorld(12.5, -5.2, 4.8, 4.2, 'mound', 0.14, 3.3);
+  // -------------------------------------------------------------------------
+  // 1. Broad Elongated East-West Water Pond & Precision Grounding (28x28)
+  // -------------------------------------------------------------------------
+  b.paintEllipseWorld(0, 0.5, 13.0, 5.8, 'water', 0.08, 1.9);
+  b.paintEllipseWorld(14.8, -4.6, 4.2, 3.8, 'mound', 0.12, 3.3);
 
-  b.addPerimeterWalls({ moonGateOn: 'west', moonGatePlaque: '退思补过', latticePattern: 'rhombus' });
+  // Guarantee open water under 闹红一舸 mid/prow (c=7..10, r=15..17) & dry paving for stern (c=4..6, r=18..20)
+  b.fillRect(15, 7, 17, 10, 'water');
+  b.fillRect(18, 4, 20, 6, 'paving');
 
-  // Water-hugging ensemble (贴水建筑群!)
-  b.add('hall_main', -1.5, -8.5, {
+  // Guarantee open water under 菰雨生凉轩 front piers (6.9, -4.9 => r=10, c=18) & dry paving for rear (7.5, -7.6 => r=8)
+  b.fillRect(10, 17, 12, 20, 'water');
+  b.fillRect(7, 17, 9, 20, 'paving');
+
+  // Precision-grounded abutments & open channel for 天桥水廊 (11.4, 2.2, rot: 86, scale: 0.96)
+  // endA (11.1, 5.8 => c=21, r=17) on SE shore; center (11.4, 2.2 => c=21, r=15) over water; endB (11.6, -1.4 => c=21, r=13) on East shore!
+  b.fillRect(14, 20, 16, 22, 'water');
+  b.fillRect(11, 20, 13, 23, 'paving');
+  b.fillRect(17, 19, 19, 23, 'paving');
+
+  // Precision-grounded abutments & open cove for 贴水曲桥 (-2.2, 5.2, rot: 6, scale: 1.0)
+  // endA (-5.3, 5.0 => c=10, r=17) on West pier; center (-2.2, 5.2 => c=12, r=17) over water; endB (0.9, 5.4 => c=14, r=17) on East pier!
+  b.fillRect(16, 11, 18, 13, 'water');
+  b.fillRect(17, 9, 19, 10, 'paving');
+  b.fillRect(17, 14, 19, 15, 'paving');
+
+  b.addPerimeterWalls({ moonGateOn: 'west', moonGatePlaque: '退思补过', latticePattern: 'rhombus', useCloudWalls: true });
+
+  // -------------------------------------------------------------------------
+  // 2. Water-Hugging Architectural Ensemble (贴水建筑群) + All 4 Corners
+  // -------------------------------------------------------------------------
+  b.add('hall_main', -1.5, -9.2, {
     name: '退思草堂',
     plaqueText: '退思草堂',
     coupletUpper: '进思尽忠退思补过',
     coupletLower: '仰观宇宙俯察品类',
     rotation: 0,
-    scale: 1.15,
+    scale: 1.12,
     roofStyle: 'xieshan',
     architecturalNote: '全园核心主厅，紧贴水面平卧北岸，如浮水上，尽得「贴水园」之神髓。',
   });
-  b.add('stone_boat', -9.2, 5.2, {
+  b.add('stone_boat', -9.2, 4.8, {
     name: '闹红一舸',
     plaqueText: '闹红一舸',
-    rotation: 22,
-    scale: 1.08,
+    rotation: 26,
+    scale: 1.04,
     timberFinish: 'nanmu',
-    architecturalNote: '石舫船首直探碧波荷花深处，取姜夔「闹红一舸，记来时尝与鸳鸯为侣」。',
+    architecturalNote: '石舫船尾泊西南青石岸、船首直探碧波荷花深处，取姜夔「闹红一舸」词境。',
   });
-  b.add('tower', -12.8, -7.8, {
+  b.add('tower', -14.6, -8.2, {
     name: '揽胜阁',
     plaqueText: '揽胜阁',
     rotation: 25,
-    scale: 1.0,
+    scale: 0.96,
     architecturalNote: '五边形意象之高阁，凭栏尽收退思池东西全幅画卷。',
   });
-  b.add('waterside_lounge', 7.8, -7.2, {
+  b.add('waterside_lounge', 7.2, -6.2, {
     name: '菰雨生凉轩',
     plaqueText: '菰雨生凉',
     coupletUpper: '一水护田将绿绕',
     coupletLower: '两山排闼送青来',
     rotation: -12,
-    scale: 0.98,
+    scale: 0.96,
     roofStyle: 'juanpeng',
+    architecturalNote: '水香榭下层临水花榭，后坐北岸、前柱入水，夏雨听荷清凉绝伦。',
   });
-  b.add('pavilion_hex', 13.5, -4.8, {
+  b.add('pavilion_hex', 15.4, -3.6, {
     name: '眠云亭',
     plaqueText: '眠云亭',
     yOffset: 0.95,
     rotation: -45,
-    scale: 0.96,
+    scale: 0.92,
+    architecturalNote: '东岸山台六角亭，卧看云影落池。',
   });
-  b.add('study', 8.5, 9.8, {
+  b.add('study', 8.2, 10.2, {
     name: '岁寒居',
     plaqueText: '岁寒居',
     rotation: 180,
-    scale: 1.0,
+    scale: 0.96,
     roofStyle: 'juanpeng',
     architecturalNote: '池南书轩，周边广植松竹梅「岁寒三友」。',
   });
-  b.add('pavilion_half', -1.5, 9.8, {
+  b.add('pavilion_half', -1.2, 10.2, {
     name: '辛台',
     plaqueText: '琴房',
     rotation: 180,
-    scale: 1.02,
+    scale: 0.98,
   });
-  b.add('corridor_water', 11.2, 2.2, {
+  // Secondary courts anchoring SW & SE corners
+  b.add('study', -14.6, 11.8, {
+    name: '桂花厅',
+    plaqueText: '桂花厅',
+    rotation: 135,
+    scale: 0.9,
+    roofStyle: 'juanpeng',
+    architecturalNote: '西南角古桂花厅，承接西壁入园月门与闹红一舸画舫。',
+  });
+  b.add('study', 15.6, 11.2, {
+    name: '退思琴室',
+    plaqueText: '琴室',
+    rotation: -135,
+    scale: 0.88,
+    roofStyle: 'juanpeng',
+    architecturalNote: '东南静雅琴轩，连接天桥水廊与九曲回廊。',
+  });
+
+  // -------------------------------------------------------------------------
+  // 3. Precision Water Corridor 天桥, 贴水曲桥 & Continuous Nine-Turn Galleries
+  // -------------------------------------------------------------------------
+  b.add('corridor_water', 11.4, 2.2, {
     name: '天桥水廊',
     plaqueText: '天桥',
-    rotation: 82,
-    scale: 1.0,
+    rotation: 86,
+    scale: 0.96,
     timberFinish: 'chestnut',
+    architecturalNote: '跨东池之双坡水廊，南北两端稳锚青石岸台。',
   });
-  b.add('bridge_zigzag', -1.2, 1.2, { name: '贴水曲桥', rotation: 8, scale: 1.08 });
-  b.add('corridor_straight', 1.2, 14.5, { name: '南岸曲廊', rotation: 0, scale: 1.25 });
+  b.add('bridge_zigzag', -2.2, 5.2, { name: '贴水曲桥', rotation: 6, scale: 1.0 });
 
-  // Rockeries & 岁寒三友 + 满池红莲
-  b.add('rock_yellow_hill', 12.2, -7.5, { name: '东隅云山', yOffset: 0.45, scale: 1.12 });
-  b.add('rock_taihu_peak', -6.8, -9.2, { name: '揽胜湖石峰', scale: 1.05 });
-  b.add('rock_scatter', 3.5, 7.2, { scale: 0.95 });
-  b.add('lotus_pond', -4.2, 1.5, { scale: 1.28 });
-  b.add('lotus_pond', 4.5, -0.8, { scale: 1.25 });
-  b.add('tree_pine', 11.8, 11.2, { scale: 1.18 });
-  b.add('bamboo_grove', 5.2, 11.5, { scale: 1.2 });
-  b.add('tree_plum', 12.8, 7.5, { scale: 1.12 });
-  b.add('tree_willow', -12.5, 1.2, { scale: 1.15 });
-  b.add('tree_maple', 15.5, -1.8, { scale: 1.15 });
-  b.add('tree_osmanthus', -6.5, 11.2, { scale: 1.1 });
+  // Continuous South Corridor Chain (桂花厅 -> 南岸九曲回廊 -> 退思琴室)
+  b.add('corridor_straight', -12.4, 9.6, { name: '西岸闹红廊', rotation: 90, scale: 1.0 });
+  b.add('corridor_corner', -12.4, 14.8, { name: '西南转廊', rotation: 90, scale: 0.98 });
+  b.add('corridor_straight', -7.2, 14.8, { name: '南岸曲廊西段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', -2.2, 14.8, { name: '南岸曲廊中段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', 2.8, 14.8, { name: '南岸曲廊东段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', 7.8, 14.8, { name: '岁寒南廊', rotation: 0, scale: 1.04 });
+  b.add('corridor_corner', 13.0, 14.8, { name: '东南转廊', rotation: 180, scale: 0.98 });
+
+  // Continuous North Backdrop Corridor Chain behind 退思草堂 (揽胜阁 -> 北廊 -> 东隅云山)
+  b.add('corridor_corner', -14.6, -15.4, { name: '揽胜北转廊', rotation: 0, scale: 0.96 });
+  b.add('corridor_straight', -9.4, -15.4, { name: '北廊西段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', -4.4, -15.4, { name: '北廊中段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', 0.6, -15.4, { name: '北廊东段', rotation: 0, scale: 1.04 });
+  b.add('corridor_straight', 5.6, -15.4, { name: '水香北廊', rotation: 0, scale: 1.04 });
+  b.add('corridor_corner', 10.8, -15.4, { name: '东北转廊', rotation: -90, scale: 0.96 });
+
+  // -------------------------------------------------------------------------
+  // 4. Layered Rockeries (Zero Building Overlaps) & 岁寒三友 + 满池红莲
+  // -------------------------------------------------------------------------
+  b.add('rock_yellow_hill', 14.2, -10.6, { name: '东隅云山', yOffset: 0.35, scale: 1.04 });
+  b.add('rock_taihu_peak', -8.2, -11.6, { name: '揽胜湖石峰', scale: 1.0 });
+  b.add('rock_scatter', 3.4, 7.6, { name: '辛台岸石', scale: 0.92 });
+  b.add('rock_taihu_peak', 16.4, -14.8, { name: '东北孤峰', scale: 0.96 });
+
+  b.add('lotus_pond', -4.4, 0.2, { scale: 1.24 });
+  b.add('lotus_pond', 3.8, -0.4, { scale: 1.22 });
+  b.add('lotus_pond', 6.4, 2.2, { scale: 1.1 });
+  b.add('tree_pine', 11.8, 12.2, { name: '岁寒古松', scale: 1.18 });
+  b.add('bamboo_grove', 4.2, 11.6, { name: '岁寒修竹', scale: 1.18 });
+  b.add('tree_plum', 12.8, 7.8, { name: '岁寒古梅', scale: 1.12 });
+  b.add('tree_willow', -13.2, -0.4, { name: '退思岸柳', scale: 1.18 });
+  b.add('tree_willow', 9.2, 6.2, { scale: 1.12 });
+  b.add('tree_maple', 17.6, 2.2, { scale: 1.15 });
+  b.add('tree_maple', -17.2, -12.6, { scale: 1.14 });
+  b.add('tree_osmanthus', -6.8, 11.4, { name: '桂花厅丹桂', scale: 1.12 });
+  b.add('tree_magnolia', 17.6, -11.2, { scale: 1.12 });
+  b.add('bamboo_grove', -17.6, 16.2, { scale: 1.16 });
+  b.add('bamboo_grove', 17.6, 16.2, { scale: 1.16 });
+  b.add('bamboo_grove', -17.6, -17.2, { scale: 1.16 });
+  b.add('plant_banana', -10.8, 11.6, { scale: 1.02 });
+
   b.add('lantern_stone', -4.5, -6.5, { scale: 0.95 });
   b.add('lantern_stone', 3.5, -6.5, { scale: 0.95 });
+  b.add('lantern_stone', -5.4, 6.8, { scale: 0.92 });
+  b.add('lantern_stone', 1.2, 7.2, { scale: 0.92 });
+  b.add('lantern_stone', 13.4, 6.8, { scale: 0.92 });
+  b.add('lantern_stone', -15.6, 2.6, { scale: 0.94 });
+  b.add('stone_table', 5.2, 12.2, { scale: 0.94 });
+  b.add('stone_table', -9.8, -8.8, { scale: 0.92 });
 
   b.tourPath = [
-    [-18.5, 0], [-12.5, -6.5], [-1.5, -6.8], [7.8, -6.2], [11.2, 2.2],
-    [8.5, 9.2], [-1.2, 1.2], [-9.2, 5.2],
+    [-18.2, 0], [-14.2, -5.8], [-1.5, -6.8], [7.2, -6.2], [11.6, -1.4], [11.4, 2.2],
+    [11.2, 5.8], [8.2, 12.6], [1.0, 5.4], [-2.2, 5.2], [-5.3, 5.0], [-12.4, 9.6],
   ];
-  b.paintPath([[-18.5, 0], [-12.5, -7.5], [7.8, -7.2], [8.5, 10.5], [-9.2, 6.2]], 'path', 1.0);
+  b.paintPath([[-18.5, 0], [-14.6, -15.4], [10.8, -15.4], [11.6, -1.4]], 'path', 0.95);
+  b.paintPath([[11.2, 5.8], [13.0, 14.8], [-12.4, 14.8], [-12.4, 6.5], [-5.3, 5.2]], 'path', 0.95);
+  b.paintPath([[1.0, 5.6], [3.4, 10.6], [8.2, 12.6]], 'path', 0.95);
 
-  b.addSightline('退思草堂望闹红一舸', '对景', [-1.5, 2.0, -6.5], [-9.2, 2.0, 5.2], '跨池斜望闹红一舸画舫与满池红莲倒影。');
-  b.addSightline('西月门框贴水横轴', '框景', [-22.5, 1.65, 0], [11.2, 2.5, 0.5], '一门纵贯退思园东西贴水横向长卷。');
+  b.addSightline('退思草堂望闹红一舸', '对景', [-1.5, 2.0, -6.5], [-9.2, 2.0, 4.8], '跨池斜望闹红一舸画舫与满池红莲倒影。');
+  b.addSightline('西月门框贴水横轴', '框景', [-22.5, 1.65, 0], [11.4, 2.5, 0.5], '一门纵贯退思园东西贴水横向长卷。');
+  b.addSightline('菰雨生凉望西舫', '对景', [6.2, 2.0, -4.6], [-9.2, 2.1, 4.8], '自水香榭斜望满池红莲、贴水曲桥与闹红一舸。');
 
   b.addViewpoint({
     name: '退思池横向贴水画卷',
     subtitle: '贴水精构 · 闹红一舸',
-    description: '东望碧波平镜，退思草堂、闹红一舸石舫与眠云亭尽数贴水浮映。',
+    description: '立于西北水畔东望退思碧波平镜，退思草堂、闹红一舸石舫船首、天桥水廊与眠云亭尽数贴水浮映。',
     poeticQuote: '闹红一舸春水阔，退思草堂竹风清',
-    cameraPos: [-14.2, 3.8, 8.5],
-    lookAt: [2.5, 1.8, -2.5],
+    cameraPos: [-10.2, 2.55, -2.6],
+    lookAt: [4.8, 1.85, 0.8],
     mode: 'viewpoint',
   });
   b.addViewpoint({
     name: '西墙月门框景',
     subtitle: '横向理水构图之眼',
-    description: '由退思补过月洞门望入，水廊、曲桥与荷塘铺展如江南手卷。',
+    description: '由退思补过月洞门望入，水廊、贴水曲桥与荷塘铺展如江南手卷。',
     cameraPos: [-22.6, 1.65, 0.2],
     lookAt: [4.0, 1.8, -0.5],
     mode: 'framing',
+  });
+  b.addViewpoint({
+    name: '退思草堂贴水赏荷',
+    subtitle: '北岸主厅 · 平镜红莲与画舫',
+    description: '立于退思草堂前青石水台平视碧波，满池红莲簇拥闹红一舸石舫与贴水曲桥。',
+    poeticQuote: '进思尽忠退思补过，仰观宇宙俯察品类',
+    cameraPos: [-1.2, 2.0, -5.0],
+    lookAt: [-5.8, 1.8, 4.2],
+    mode: 'viewpoint',
+  });
+  b.addViewpoint({
+    name: '眠云亭俯瞰退思横卷',
+    subtitle: '东山高亭纵览贴水全园',
+    description: '自东隅高亭西望退思池东西全轴，天桥水廊、草堂与揽胜阁尽收眼底。',
+    cameraPos: [14.2, 8.8, -8.2],
+    lookAt: [-2.5, 1.8, 1.2],
+    mode: 'viewpoint',
   });
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
@@ -1651,154 +2363,493 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
   switch (garden.id) {
     case 'yi-yuan': {
     const b = new BlueprintBuilder('yy', 26, 1.5, 'paving');
-    b.paintEllipseWorld(4.5, 0, 7.8, 8.8, 'water', 0.14, 1.6);
-    b.paintEllipseWorld(-10.5, 0, 5.5, 12.5, 'paving', 0.08, 0.7);
-    b.paintEllipseWorld(12.0, -5.0, 2.8, 2.6, 'mound', 0.08, 1.2); // East rockery hill for 螺髻亭
+    // East Pond + West Garden Paving + East Mound for 螺髻亭 (26x26, world [-19.5, +19.5])
+    b.paintEllipseWorld(4.8, 0.2, 7.0, 8.0, 'water', 0.1, 1.6);
+    b.paintEllipseWorld(-10.5, 0, 5.5, 13.5, 'paving', 0.06, 0.7);
+    b.paintEllipseWorld(13.8, -5.8, 2.8, 2.6, 'mound', 0.08, 1.2);
+
+    // Guarantee open water under 藕香榭 front piers (5.0, -7.4 => r=8, c=16) & dry paving for rear (5.0, -10.3 => r=6)
+    b.fillRect(7, 14, 9, 18, 'water');
+    b.fillRect(4, 13, 6, 19, 'paving');
+    // Guarantee open water under 画舫斋 mid/prow (c=16..19, r=15..17) & dry paving for stern (c=20..23, r=17..20)
+    b.fillRect(15, 16, 17, 19, 'water');
+    b.fillRect(17, 20, 20, 23, 'paving');
+    // Precision-grounded abutments & open cove for 荷塘曲桥 (1.2, 5.2, rot: -32, scale: 0.98)
+    // endA (-1.1, 3.2 => c=12, r=15) on West shore; center (1.2, 5.2 => c=13, r=16) over water; endB (3.5, 7.2 => c=15, r=17) on South shore!
+    b.fillRect(14, 10, 16, 12, 'paving');
+    b.fillRect(15, 13, 17, 14, 'water');
+    b.fillRect(17, 14, 19, 16, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '怡园集锦', latticePattern: 'begonia', useCloudWalls: true });
-    // Iconic dividing double-sided corridor (怡园复廊) separating west halls & east pond!
-    b.add('wall_lattice', -4.2, -8.5, { rotation: 90, latticePattern: 'ice_crack' });
-    b.add('gate_moon', -4.2, -3.5, { name: '复廊月门', plaqueText: '寻胜', rotation: 90 });
-    b.add('wall_lattice', -4.2, 2.2, { rotation: 90, latticePattern: 'begonia' });
-    b.add('corridor_straight', -2.8, -3.2, { name: '集锦复廊', rotation: 90, scale: 1.45 });
-    b.add('hall_main', -11.5, -7.5, { name: '玉延亭·拜石轩', plaqueText: '拜石轩', coupletUpper: '静坐参众妙', coupletLower: '法谭适我情', rotation: 90 });
-    b.add('hall_mandarin', -11.5, 6.2, { name: '碧梧栖凤馆', plaqueText: '碧梧栖凤', rotation: 90 });
-    b.add('waterside_lounge', 5.2, -10.5, { name: '藕香榭', plaqueText: '藕香榭', coupletUpper: '尽日凭栏看竹色', coupletLower: '有时开户纳花香', rotation: 0, scale: 1.05 });
-    b.add('stone_boat', 11.2, 6.5, { name: '画舫斋', plaqueText: '画舫斋', rotation: -120 });
-    b.add('pavilion_hex', 11.8, -4.8, { name: '螺髻亭', plaqueText: '螺髻亭' });
-    b.add('bridge_zigzag', 4.2, 0.8, { name: '荷塘曲桥', rotation: 20 });
-    b.add('rock_yellow_hill', 12.6, -5.6, { scale: 1.1 });
-    b.add('rock_taihu_peak', -9.2, -1.2, { name: '拜石太湖峰', scale: 1.12 });
-    b.add('lotus_pond', 3.5, -2.5, { scale: 1.25 });
-    b.add('tree_willow', -2.2, 5.8, { scale: 1.15 });
-    b.add('tree_maple', 13.5, 0.8, { scale: 1.15 });
-    b.add('tree_magnolia', -13.2, -12.5, { scale: 1.12 });
-    b.add('bamboo_grove', -14.5, 11.5, { scale: 1.15 });
-    b.add('lantern_stone', 1.2, -9.8);
-    b.tourPath = [[-11.5, 13], [-11.5, 5], [-4.2, -3.5], [4.2, 0.8], [5.2, -9.2], [11.5, -4.5], [11.2, 6.5]];
-    b.addSightline('复廊月门框东池', '框景', [-7.5, 1.65, -3.5], [11.5, 2.8, -4.5], '汇集苏园各家之长，穿复廊即见东池荷风螺髻。');
-    b.addSightline('藕香榭望画舫', '对景', [5.2, 2.1, -9.2], [11.2, 2.2, 6.5], '博采众园之长的水景对景。');
-    b.addViewpoint({ name: '藕香榭览东池', subtitle: '博采众长 · 怡园水韵', description: '由藕香榭临水南望曲桥、螺髻亭与画舫斋。', cameraPos: [3.6, 2.4, -7.2], lookAt: [8.5, 2.0, 2.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '复廊月洞门框景', subtitle: '东西双境之眼', description: '立于西院望穿复廊月洞门，东池假山碧水浑然入框。', cameraPos: [-7.8, 1.65, -3.5], lookAt: [9.5, 2.2, -3.5], mode: 'framing' });
+
+    // Iconic continuous dividing double-sided corridor (怡园复廊) separating West Halls & East Pond!
+    b.add('wall_lattice', -4.6, -12.8, { name: '复廊北花墙', rotation: 90, latticePattern: 'rhombus' });
+    b.add('wall_lattice', -4.6, -8.2, { name: '复廊中北花墙', rotation: 90, latticePattern: 'ice_crack' });
+    b.add('gate_moon', -4.6, -3.5, { name: '复廊月门', plaqueText: '寻胜', rotation: 90 });
+    b.add('wall_lattice', -4.6, 1.4, { name: '复廊中南花墙', rotation: 90, latticePattern: 'begonia' });
+    b.add('wall_lattice', -4.6, 6.2, { name: '复廊南花墙', rotation: 90, latticePattern: 'swastika' });
+
+    b.add('corridor_corner', -2.4, -12.4, { name: '复廊北转角', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', -2.4, -7.2, { name: '集锦复廊北段', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', -2.4, -2.2, { name: '集锦复廊中段', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', -2.4, 2.8, { name: '集锦复廊南段', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', -2.4, 7.8, { name: '集锦复廊尽段', rotation: 90, scale: 1.04 });
+    b.add('corridor_corner', -2.4, 13.0, { name: '复廊南转角', rotation: 90, scale: 0.96 });
+    b.add('corridor_straight', 2.8, 13.0, { name: '东池南游廊', rotation: 0, scale: 1.02 });
+    // West Garden perimeter gallery linking 拜石轩 -> 碧梧栖凤馆 -> 坡仙琴馆
+    b.add('corridor_corner', -15.6, -13.2, { name: '西院北转廊', rotation: 0, scale: 0.94 });
+    b.add('corridor_straight', -15.6, -8.2, { name: '西院花帖廊北', rotation: 90, scale: 1.0 });
+    b.add('corridor_straight', -15.6, 6.4, { name: '西院花帖廊南', rotation: 90, scale: 1.0 });
+    b.add('corridor_corner', -15.6, 11.4, { name: '西院南转廊', rotation: 90, scale: 0.94 });
+
+    // West Garden Halls + East Garden Waterside Ensemble
+    b.add('hall_main', -10.8, -8.4, { name: '拜石轩', plaqueText: '拜石轩', coupletUpper: '静坐参众妙', coupletLower: '法谭适我情', rotation: 90, scale: 0.98, architecturalNote: '西园核心四面观景轩，化用米芾拜石之典。' });
+    b.add('hall_mandarin', -10.8, 5.4, { name: '碧梧栖凤馆', plaqueText: '碧梧栖凤', rotation: 90, scale: 0.96 });
+    b.add('study', -10.8, 13.8, { name: '坡仙琴馆', plaqueText: '坡仙琴馆', coupletUpper: '月印澄潭水', coupletLower: '风吹古渡松', rotation: 180, scale: 0.9, architecturalNote: '西园西南琴斋，为晚清吴中琴社雅集圣地。' });
+    b.add('pavilion_half', -16.2, -1.2, { name: '玉延亭', plaqueText: '玉延亭', rotation: 90, scale: 0.9, architecturalNote: '依西壁而建之半亭，嵌董其昌草书石刻。' });
+
+    b.add('waterside_lounge', 5.0, -8.8, { name: '藕香榭', plaqueText: '藕香榭', coupletUpper: '尽日凭栏看竹色', coupletLower: '有时开户纳花香', rotation: 0, scale: 1.04, architecturalNote: '东园北岸临水主榭，后半坐岸、前半石柱架于荷池之上。' });
+    b.add('stone_boat', 9.8, 6.2, { name: '画舫斋', plaqueText: '画舫斋', rotation: 148, scale: 0.98, architecturalNote: '东池东南石舫，船尾泊岸、船首斜探碧波赏荷。' });
+    b.add('pavilion_hex', 13.8, -6.2, { name: '螺髻亭', plaqueText: '螺髻亭', yOffset: 0.95, rotation: 0, scale: 0.9, architecturalNote: '踞东山峰台之六角攒尖亭，俯瞰全园荷池。' });
+    b.add('study', 14.2, -13.4, { name: '锁绿轩', plaqueText: '锁绿轩', rotation: -35, scale: 0.88, architecturalNote: '东北书轩，毗邻藕香榭与螺髻山林。' });
+    b.add('bridge_zigzag', 1.2, 5.2, { name: '荷塘曲桥', rotation: -32, scale: 0.98 });
+
+    // Rockeries (Zero Building Overlaps!) & Four-Season Botanical Framing
+    b.add('rock_yellow_hill', 14.6, 0.0, { name: '东山黄石假山', scale: 0.9 });
+    b.add('rock_taihu_peak', -8.8, -1.2, { name: '拜石太湖峰', scale: 1.1 });
+    b.add('rock_scatter', 8.8, 12.6, { name: '南岸湖石', scale: 0.9 });
+    b.add('rock_taihu_peak', 1.6, -13.6, { name: '北庭湖石峰', scale: 0.92 });
+
+    b.add('lotus_pond', 4.6, -2.2, { scale: 1.22 });
+    b.add('lotus_pond', 6.4, 1.8, { scale: 1.14 });
+    b.add('lotus_pond', 1.4, -3.6, { scale: 1.05 });
+    b.add('tree_willow', -0.4, 8.6, { name: '东池垂柳', scale: 1.16 });
+    b.add('tree_willow', 11.2, -2.4, { scale: 1.12 });
+    b.add('tree_maple', 15.6, 3.6, { scale: 1.16 });
+    b.add('tree_maple', -14.8, -15.4, { scale: 1.14 });
+    b.add('tree_pine', 16.0, -9.8, { name: '螺髻白皮松', scale: 1.2 });
+    b.add('tree_pine', -6.8, -14.2, { scale: 1.16 });
+    b.add('tree_magnolia', -13.8, -11.6, { scale: 1.12 });
+    b.add('tree_osmanthus', 8.8, -14.2, { scale: 1.12 });
+    b.add('tree_plum', 15.6, 13.4, { scale: 1.1 });
+    b.add('bamboo_grove', -16.4, 15.4, { scale: 1.16 });
+    b.add('bamboo_grove', 16.6, -16.0, { scale: 1.16 });
+    b.add('bamboo_grove', 16.6, 9.6, { scale: 1.14 });
+    b.add('plant_banana', -6.4, 11.4, { scale: 1.02 });
+    b.add('plant_banana', 12.2, 14.8, { scale: 1.0 });
+
+    b.add('lantern_stone', 1.2, -9.8, { scale: 0.94 });
+    b.add('lantern_stone', 8.4, -9.6, { scale: 0.94 });
+    b.add('lantern_stone', -1.0, 4.4, { scale: 0.92 });
+    b.add('lantern_stone', 4.6, 8.6, { scale: 0.92 });
+    b.add('lantern_stone', -7.2, 1.6, { scale: 0.92 });
+    b.add('lantern_stone', -2.4, 16.2, { scale: 0.94 });
+    b.add('stone_table', 6.2, 13.8, { scale: 0.92 });
+    b.add('stone_table', -8.2, -13.6, { scale: 0.9 });
+
+    b.tourPath = [
+      [0, 16.2], [-2.4, 13.0], [-10.8, 10.6], [-8.8, 1.8], [-4.6, -3.5],
+      [-1.1, 3.2], [1.2, 5.2], [3.5, 7.2], [9.8, 6.2], [13.8, -5.8], [5.0, -10.8],
+    ];
+    b.paintPath([[0, 16.8], [-2.4, 13.0], [-2.4, -12.4], [5.0, -11.4], [14.2, -11.4], [13.8, -5.8]], 'path', 0.95);
+    b.paintPath([[-1.1, 3.2], [-2.4, 3.2]], 'path', 0.9);
+    b.paintPath([[3.5, 7.2], [3.5, 13.0], [-2.4, 13.0], [-15.6, 11.4], [-15.6, -13.2], [-2.4, -12.4]], 'path', 0.95);
+
+    b.addSightline('复廊月门框东池', '框景', [-7.8, 1.65, -3.5], [13.8, 2.8, -5.8], '汇集苏园各家之长，穿复廊即见东池荷风与螺髻亭。');
+    b.addSightline('藕香榭望画舫', '对景', [5.0, 2.1, -7.2], [9.8, 2.2, 6.2], '博采众园之长的水景对景。');
+    b.addSightline('拜石轩赏太湖奇峰', '对景', [-10.8, 2.0, -5.6], [-8.8, 2.6, -1.2], '西园拜石轩直对瘦皱漏透太湖奇峰与法帖长廊。');
+
+    b.addViewpoint({ name: '藕香榭览东池', subtitle: '博采众长 · 怡园水韵', description: '由藕香榭临水南望荷塘曲桥、螺髻亭与画舫斋石舫。', poeticQuote: '尽日凭栏看竹色，有时开户纳花香', cameraPos: [3.6, 2.4, -6.2], lookAt: [8.5, 2.0, 2.8], mode: 'viewpoint' });
+    b.addViewpoint({ name: '复廊月洞门框景', subtitle: '东西双境之眼', description: '立于西院望穿复廊月洞门，东池假山碧水与螺髻亭浑然入框。', cameraPos: [-7.8, 1.65, -3.5], lookAt: [9.8, 2.2, -4.2], mode: 'framing' });
+    b.addViewpoint({ name: '拜石轩松石幽庭', subtitle: '西园文人法帖庭院', description: '自玉延亭畔望向拜石太湖峰、拜石轩与碧梧栖凤馆。', poeticQuote: '静坐参众妙，法谭适我情', cameraPos: [-13.6, 2.2, 1.2], lookAt: [-8.8, 2.4, -6.2], mode: 'viewpoint' });
+    b.addViewpoint({ name: '螺髻峰巅鸟瞰双园', subtitle: '高览一廊分东西格局', description: '自东山高处俯瞰怡园复廊中分西庭东池之集大成布局。', cameraPos: [15.4, 10.2, -11.6], lookAt: [-1.5, 1.8, 1.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     case 'jingsi-yuan': {
     const b = new BlueprintBuilder('jsy', 34, 1.5, 'moss');
-    b.paintEllipseWorld(0, 1.2, 13.5, 10.5, 'water', 0.14, 2.3);
-    b.paintEllipseWorld(0, 1.2, 3.0, 3.0, 'paving', 0.05, 0.8); // Central island for 鹤亭
-    b.paintEllipseWorld(12.5, -10.5, 6.8, 5.8, 'paving', 0.08, 1.1);
+    // Vast central lake 静思湖 + central island for 鹤亭 + 庆云峰 plaza (34x34, world [-25.5,+25.5])
+    b.paintEllipseWorld(0, 1.2, 13.0, 9.8, 'water', 0.1, 2.3);
+    b.paintEllipseWorld(14.2, -11.4, 6.2, 5.4, 'paving', 0.06, 1.1);
+    b.fillRect(4, 3, 8, 29, 'paving'); // North bank promenade
+    b.fillRect(25, 4, 29, 29, 'paving'); // South bank promenade
+    b.fillRect(7, 3, 27, 6, 'paving'); // West bank promenade
+    b.fillRect(7, 27, 27, 30, 'paving'); // East bank promenade
+
+    // Central Island (c=15..19, r=16..19 => x in [-3.0,+4.5], z in [-1.5,+4.5]) + Grounded Bridge Abutments!
+    // 鹤亭廊桥 (-7.2, 1.2, scale 1.2 => ends -11.76 [c=9] & -2.64 [c=15], center -7.2 [c=12])
+    b.fillRect(16, 6, 19, 9, 'paving');
+    b.fillRect(15, 10, 19, 14, 'water');
+    b.fillRect(16, 15, 19, 19, 'paving');
+    // 虹饮石桥 (6.8, 1.2, scale 1.2 => ends +3.32 [c=19] & +10.28 [c=23], center +6.8 [c=21])
+    b.fillRect(15, 20, 19, 22, 'water');
+    b.fillRect(16, 23, 19, 26, 'paving');
+    // Guarantee open water under 小垂虹 front piers (-8.8, 8.7 => c=11, r=22) & dry paving for rear (-10.4, 11.0 => c=10, r=24)
+    b.fillRect(21, 10, 23, 12, 'water');
+    b.fillRect(24, 8, 26, 11, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '静思清远', latticePattern: 'rhombus', useCloudWalls: true });
-    // World-record massive Taihu peak 庆云峰!
-    b.add('rock_taihu_peak', 12.2, -10.2, { name: '庆云峰', label: '庆云峰 · 灵璧太湖奇石', scale: 1.75, rockeryType: '太湖石', architecturalNote: '高9.1米、重136吨，被誉为当代奇石第一峰。' });
-    b.add('hall_main', 0, -14.2, { name: '庞山草堂', plaqueText: '庞山草堂', rotation: 0, scale: 1.22 });
-    b.add('pavilion_hex', 0, 1.2, { name: '鹤亭', plaqueText: '鹤亭', yOffset: 0.05, scale: 1.15 });
-    b.add('corridor_water', -7.2, 1.2, { name: '鹤亭廊桥', plaqueText: '鹤亭桥', rotation: 0, scale: 1.25 });
-    b.add('bridge_arch', 7.2, 1.2, { name: '虹饮石桥', rotation: 0, scale: 1.12 });
-    b.add('tower', -14.2, -9.8, { name: '天香书屋', plaqueText: '天香书屋', rotation: 35, scale: 1.05 });
-    b.add('waterside_lounge', -12.5, 11.2, { name: '小垂虹', plaqueText: '小垂虹', rotation: 145, scale: 1.05 });
-    b.add('study', 13.5, 11.5, { name: '历代奇石馆', plaqueText: '奇石馆', rotation: -145, scale: 1.02 });
-    b.add('rock_yellow_hill', -14.5, 2.5, { scale: 1.2 });
-    b.add('lotus_pond', -3.5, -4.5, { scale: 1.3 });
-    b.add('lotus_pond', 4.5, 6.2, { scale: 1.25 });
-    b.add('tree_willow', -11.2, 6.2, { scale: 1.25 });
-    b.add('tree_pine', 16.5, -13.5, { scale: 1.3 });
-    b.add('tree_maple', 16.2, 4.2, { scale: 1.22 });
-    b.add('tree_osmanthus', -6.8, -14.8, { scale: 1.18 });
-    b.add('bamboo_grove', 18.2, -3.5, { scale: 1.25 });
-    b.tourPath = [[0, 21], [-7.2, 1.2], [0, 1.2], [7.2, 1.2], [12.2, -6.5], [0, -12.5]];
-    b.addSightline('庞山草堂贯鹤亭', '对景', [0, 2.4, -12.5], [0, 2.8, 1.2], '开阔水轴直贯湖心鹤亭与廊桥。');
-    b.addSightline('月门框湖心长桥', '框景', [0, 1.65, 27.5], [0, 2.5, 1.2], '园门圆框收纳碧池、曲桥与巍峨草堂。');
-    b.addViewpoint({ name: '鹤亭桥览广水', subtitle: '吴江现代苏园巨构', description: '俯览静思园广水廊桥、湖心鹤亭与九米庆云峰。', cameraPos: [-12.5, 6.5, 15.5], lookAt: [2.5, 2.0, -3.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '南门框湖心鹤亭', subtitle: '圆门画轴', description: '由南门月洞望向湖心鹤亭。', cameraPos: [0, 1.65, 27.2], lookAt: [0, 2.2, 1.2], mode: 'framing' });
+
+    // World-record massive Lingbi/Taihu Peak 庆云峰 & Core Landmark Architecture
+    b.add('rock_taihu_peak', 14.2, -11.4, { name: '庆云峰', label: '庆云峰 · 灵璧太湖奇石', scale: 1.65, rockeryType: '太湖石', architecturalNote: '高9.1米、重136吨，被誉为当代奇石第一峰。' });
+    b.add('hall_main', 0, -14.8, { name: '庞山草堂', plaqueText: '庞山草堂', coupletUpper: '一峰灵璧擎云起', coupletLower: '半亩清池照鹤飞', rotation: 0, scale: 1.2, architecturalNote: '静思园临水核心大草堂，面南直贯湖心鹤亭与廊桥。' });
+    b.add('pavilion_hex', 0, 1.2, { name: '鹤亭', plaqueText: '鹤亭', yOffset: 0.05, scale: 1.12, architecturalNote: '静思湖心岛六角重亭，西接鹤亭廊桥、东连虹饮石桥。' });
+    b.add('corridor_water', -7.2, 1.2, { name: '鹤亭廊桥', plaqueText: '鹤亭桥', rotation: 0, scale: 1.2, timberFinish: 'vermilion', architecturalNote: '横跨西湖之朱栏长廊桥，两端稳锚西岸与湖心岛青石埠头。' });
+    b.add('bridge_arch', 6.8, 1.2, { name: '虹饮石桥', rotation: 0, scale: 1.2, architecturalNote: '单孔青石拱桥，西接湖心岛、东连静远东岸。' });
+    b.add('tower', -15.2, -11.8, { name: '天香书屋', plaqueText: '天香书屋', coupletUpper: '淡泊明志藏书屋', coupletLower: '宁静致远听水声', rotation: 32, scale: 1.04 });
+    b.add('waterside_lounge', -9.6, 9.8, { name: '小垂虹', plaqueText: '小垂虹', rotation: 145, scale: 1.0, architecturalNote: '吴江垂虹遗韵临水花榭，后半坐岸、前半石柱架于碧池之上。' });
+    b.add('study', 14.6, 13.6, { name: '历代奇石馆', plaqueText: '奇石馆', rotation: -145, scale: 1.0 });
+    // Secondary halls anchoring East & SW quadrants (keeping South Moon Gate -> 鹤亭 axis 100% open!)
+    b.add('hall_mandarin', 16.8, 3.6, { name: '静远堂', plaqueText: '静远堂', rotation: -90, scale: 1.02, timberFinish: 'nanmu', architecturalNote: '东岸礼仪大厅，宁静致远，直面虹饮石桥与湖心鹤亭。' });
+    b.add('study', -16.4, 15.2, { name: '听琴水轩', plaqueText: '听琴轩', rotation: 135, scale: 0.94, roofStyle: 'juanpeng', architecturalNote: '西南幽雅琴斋，串联小垂虹与西岸曲廊。' });
+
+    // Continuous Connected Perimeter Galleries (咏石碑廊 + 东西游廊)
+    b.add('corridor_corner', -19.6, -15.6, { name: '西北转廊', rotation: 0, scale: 1.0 });
+    b.add('corridor_straight', -14.4, -15.6, { name: '咏石碑廊西', rotation: 0, scale: 1.05 });
+    b.add('corridor_straight', -9.4, -15.6, { name: '咏石碑廊中', rotation: 0, scale: 1.05 });
+    b.add('corridor_straight', 9.4, -15.6, { name: '庆云北廊西', rotation: 0, scale: 1.05 });
+    b.add('corridor_straight', 14.4, -15.6, { name: '庆云北廊东', rotation: 0, scale: 1.05 });
+    b.add('corridor_corner', 19.6, -15.6, { name: '东北转廊', rotation: -90, scale: 1.0 });
+    b.add('corridor_straight', 19.6, -10.4, { name: '东岸碑廊北', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', 19.6, -5.4, { name: '东岸碑廊南', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -19.6, -10.4, { name: '西岸长廊北', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -19.6, -5.4, { name: '西岸长廊中', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -19.6, -0.4, { name: '西岸长廊南', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -19.6, 4.6, { name: '西岸水廊', rotation: 90, scale: 1.05 });
+    b.add('corridor_corner', -19.6, 9.8, { name: '西南转廊', rotation: 90, scale: 1.0 });
+
+    // Layered Rockeries (Zero Overlap), Four-Season Flora & Lanterns
+    b.add('rock_yellow_hill', -14.8, -3.2, { name: '西山黄石假山', scale: 1.12 });
+    b.add('rock_scatter', 8.8, -10.4, { name: '庆云配石', scale: 0.95 });
+    b.add('rock_scatter', -5.2, 16.4, { name: '南岸叠石', scale: 0.96 });
+    b.add('rock_taihu_peak', 7.8, 14.6, { name: '奇石馆孤峰', scale: 1.05 });
+
+    b.add('lotus_pond', -3.6, -4.6, { scale: 1.3 });
+    b.add('lotus_pond', 3.8, -4.8, { scale: 1.25 });
+    b.add('lotus_pond', 4.4, 6.2, { scale: 1.25 });
+    b.add('lotus_pond', -3.4, 6.4, { scale: 1.2 });
+    b.add('tree_willow', -12.8, 5.2, { name: '西岸垂柳', scale: 1.24 });
+    b.add('tree_willow', 11.4, 7.6, { name: '东岸垂柳', scale: 1.22 });
+    b.add('tree_pine', 17.8, -13.6, { name: '庆云古松', scale: 1.28 });
+    b.add('tree_pine', -9.2, -11.4, { scale: 1.22 });
+    b.add('tree_maple', 15.8, -4.2, { scale: 1.22 });
+    b.add('tree_maple', -15.6, 6.4, { scale: 1.18 });
+    b.add('tree_osmanthus', -6.6, -14.8, { name: '天香古桂', scale: 1.18 });
+    b.add('tree_osmanthus', 6.6, -14.8, { scale: 1.18 });
+    b.add('tree_plum', 18.8, 11.2, { scale: 1.14 });
+    b.add('tree_magnolia', -12.6, 18.4, { scale: 1.15 });
+    b.add('bamboo_grove', 21.4, -3.5, { scale: 1.24 });
+    b.add('bamboo_grove', 21.2, 16.4, { scale: 1.2 });
+    b.add('bamboo_grove', -21.4, 16.8, { scale: 1.2 });
+    b.add('bamboo_grove', -21.4, -18.2, { scale: 1.2 });
+    b.add('plant_banana', 10.6, 16.2, { scale: 1.06 });
+
+    b.add('lantern_stone', -3.8, -11.8, { scale: 1.0 });
+    b.add('lantern_stone', 3.8, -11.8, { scale: 1.0 });
+    b.add('lantern_stone', -12.4, 2.8, { scale: 0.96 });
+    b.add('lantern_stone', 11.8, 2.8, { scale: 0.96 });
+    b.add('lantern_stone', -3.2, 20.6, { scale: 1.0 });
+    b.add('lantern_stone', 3.2, 20.6, { scale: 1.0 });
+    b.add('lantern_stone', 11.4, -7.8, { scale: 0.96 });
+    b.add('stone_table', 11.2, 11.4, { scale: 0.98 });
+    b.add('stone_table', -12.8, -7.8, { scale: 0.96 });
+
+    b.tourPath = [
+      [0, 21.0], [-10.8, 12.2], [-12.2, 1.2], [-7.2, 1.2], [0, 1.2], [6.8, 1.2],
+      [11.6, 1.2], [14.2, -6.5], [0, -11.8], [-15.2, -7.8], [-19.6, 4.6],
+    ];
+    b.paintPath([[0, 22.0], [0, 14.5], [-10.8, 12.2], [-19.6, 9.8], [-19.6, -15.6], [19.6, -15.6], [19.6, 13.6], [0, 14.5]], 'path', 1.0);
+    b.paintPath([[-19.6, 1.2], [-11.8, 1.2]], 'path', 0.95);
+    b.paintPath([[10.4, 1.2], [19.6, 1.2]], 'path', 0.95);
+
+    b.addSightline('庞山草堂贯鹤亭', '对景', [0, 2.4, -11.8], [0, 2.8, 1.2], '开阔水轴直贯湖心鹤亭、鹤亭廊桥与虹饮石桥。');
+    b.addSightline('月门框湖心长桥', '框景', [0, 1.65, 27.5], [0, 2.5, 1.2], '园门圆框收纳碧池、湖心鹤亭与巍峨庞山草堂。');
+    b.addSightline('仰观吉尼斯庆云峰', '对景', [11.6, 2.2, -4.8], [14.2, 4.5, -11.4], '立于东岸广场仰望九米灵璧太湖奇石庆云峰。');
+
+    b.addViewpoint({ name: '鹤亭桥览广水', subtitle: '吴江现代苏园巨构', description: '俯览静思园广水廊桥、虹饮石桥、湖心鹤亭与九米庆云峰。', poeticQuote: '一峰灵璧擎云起，半亩清池照鹤飞', cameraPos: [-4.2, 6.4, 17.6], lookAt: [1.5, 2.0, -2.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '南门框湖心鹤亭', subtitle: '圆门画轴', description: '由南门月洞望向静思湖心鹤亭与北岸庞山草堂。', cameraPos: [0, 1.65, 27.2], lookAt: [0, 2.2, 1.2], mode: 'framing' });
+    b.addViewpoint({ name: '仰观吉尼斯庆云峰', subtitle: '镇园灵璧奇石 · 咏石碑廊', description: '立于庆云峰南侧广场全幅仰赏九米灵璧巨石，背后曲廊苍松相衬。', cameraPos: [10.4, 2.1, -3.8], lookAt: [14.2, 3.8, -11.4], mode: 'viewpoint' });
+    b.addViewpoint({ name: '庞山草堂南望鹤亭', subtitle: '南北水轴 · 双桥贯岛', description: '自庞山草堂北岸石台平望碧波荷影、湖心鹤亭与左右双桥。', cameraPos: [0.4, 2.3, -11.2], lookAt: [0.0, 1.9, 1.2], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     case 'gaoyi-yuan': {
     const b = new BlueprintBuilder('tps', 30, 1.5, 'moss');
-    b.paintEllipseWorld(0, -12.5, 18, 8.5, 'mound', 0.18, 4.2); // Dramatic Tianping mountain backdrop!
-    b.paintEllipseWorld(0, 4.5, 9.5, 5.2, 'water', 0.14, 2.1);
-    b.addPerimeterWalls({ skipNorth: true, moonGateOn: 'south', moonGatePlaque: '先忧后乐', latticePattern: 'octagonal' });
-    // Towering craggy cliff peaks & blazing autumn maple grove!
-    b.add('rock_yellow_hill', -9.5, -13.5, { name: '万笏朝天奇岩', yOffset: 0.9, scale: 1.65, rockeryType: '黄石' });
-    b.add('rock_yellow_hill', 1.2, -15.2, { name: '天平山主崖', yOffset: 1.1, scale: 1.75, rockeryType: '黄石' });
-    b.add('rock_yellow_hill', 11.2, -12.8, { name: '莲花洞崖壁', yOffset: 0.85, scale: 1.55, rockeryType: '黄石' });
-    b.add('hall_main', 0, -2.5, { name: '范文正公忠烈庙·高义园', plaqueText: '高义园', rotation: 0, scale: 1.15 });
-    b.add('pavilion_square', -10.5, -3.5, { name: '御碑亭', plaqueText: '御碑亭', yOffset: 0.45, scale: 1.05 });
-    b.add('waterside_lounge', 10.5, 4.2, { name: '来燕榭', plaqueText: '来燕榭', rotation: -90, scale: 1.05 });
-    b.add('pavilion_hex', 0.5, -12.5, { name: '望枫台亭', plaqueText: '望枫亭', yOffset: 2.35, scale: 0.95 });
-    b.add('bridge_arch', 0, 4.5, { name: '十景塘石桥', rotation: 0, scale: 1.05 });
-    // Iconic Tianping Ancient Red Maple Forest (中国四大赏枫胜地!)
+    // Dramatic Tianping Mountain Backdrop + 十景塘 Pond (30x30, world [-22.5,+22.5])
+    b.paintEllipseWorld(0, -13.5, 18.0, 7.6, 'mound', 0.16, 4.2);
+    b.paintEllipseWorld(0, 5.2, 9.2, 4.6, 'water', 0.1, 2.1);
+
+    // Precision-grounded abutments & open mirror channel for 十景塘石桥 (0, 5.2, rot: 90, scale: 1.06)
+    // endA (0, 8.27 => r=20, c=15) on South Quay; center (0, 5.2 => r=18, c=15) over water; endB (0, 2.13 => r=16, c=15) on North Quay!
+    b.fillRect(14, 12, 16, 17, 'paving');
+    b.fillRect(17, 13, 19, 16, 'water');
+    b.fillRect(20, 12, 22, 17, 'paving');
+    // Guarantee open water under 来燕榭 front piers (8.2, 5.2 => c=20, r=18) & dry paving for rear (11.1, 5.2 => c=22)
+    b.fillRect(17, 19, 19, 20, 'water');
+    b.fillRect(16, 22, 20, 24, 'paving');
+    // Paved courts for 天平山庄, 古枫林亭 & East/West Corridors
+    b.fillRect(20, 4, 26, 11, 'paving');
+    b.fillRect(20, 19, 26, 26, 'paving');
+    b.fillRect(10, 3, 21, 5, 'paving');
+    b.fillRect(10, 24, 22, 26, 'paving');
+
+    b.addPerimeterWalls({ skipNorth: true, moonGateOn: 'south', moonGatePlaque: '先忧后乐', latticePattern: 'octagonal', useCloudWalls: true });
+
+    // Towering Craggy Tianping Cliff Peaks (Zero Building Clipping!)
+    b.add('rock_yellow_hill', -10.5, -15.6, { name: '万笏朝天奇岩', yOffset: 0.9, scale: 1.6, rockeryType: '黄石' });
+    b.add('rock_yellow_hill', 0.6, -16.8, { name: '天平山主崖', yOffset: 1.1, scale: 1.65, rockeryType: '黄石' });
+    b.add('rock_yellow_hill', 11.4, -15.2, { name: '莲花洞崖壁', yOffset: 0.85, scale: 1.5, rockeryType: '黄石' });
+    b.add('rock_scatter', -4.8, 9.4, { name: '枫林置石', scale: 0.92 });
+
+    // Core Temple-Garden Halls, Pavilions & Secondary Courts
+    b.add('hall_main', 0, -2.4, { name: '范文正公忠烈庙·高义园', plaqueText: '高义园', coupletUpper: '引清泉一勺注地', coupletLower: '看奇峰万笏朝天', rotation: 0, scale: 1.14, architecturalNote: '高义园中轴主堂，背倚天平山万笏朝天奇岩，前临十景塘。' });
+    b.add('pavilion_square', -10.8, -1.8, { name: '御碑亭', plaqueText: '御碑亭', yOffset: 0.25, scale: 1.0, architecturalNote: '乾隆南巡赐建御碑亭，碑铭高义遗风。' });
+    b.add('waterside_lounge', 9.6, 5.2, { name: '来燕榭', plaqueText: '来燕榭', rotation: -90, scale: 1.02, architecturalNote: '十景塘东岸临水花榭，后半坐岸、前半石柱架于镜池之上。' });
+    b.add('pavilion_hex', 5.2, -8.8, { name: '望枫台亭', plaqueText: '望枫亭', yOffset: 1.25, scale: 0.92, architecturalNote: '半山高台六角亭，居高俯瞰四百年范氏古红枫林。' });
+    // Secondary structures grounding SW, NW & SE corners!
+    b.add('hall_mandarin', -11.8, 13.4, { name: '天平山庄大厅', plaqueText: '天平山庄', coupletUpper: '想子美高标水流云在', coupletLower: '忆尧夫旷致月到风来', rotation: 140, scale: 0.98, architecturalNote: '明代范允临旧园大厅，与古红枫林浑然相融。' });
+    b.add('study', -12.4, -8.0, { name: '白云泉精舍', plaqueText: '白云泉', rotation: 18, scale: 0.88, roofStyle: 'juanpeng', architecturalNote: '天平山腰品泉名斋，白居易誉「吴中第一水」。' });
+    b.add('study', 12.6, 13.8, { name: '古枫林雅轩', plaqueText: '醉枫轩', rotation: -140, scale: 0.9, roofStyle: 'juanpeng', architecturalNote: '东南赏枫书轩，霜秋红叶映窗。' });
+
+    // Grounded Bridge & Continuous East/West Corridors
+    b.add('bridge_arch', 0, 5.2, { name: '十景塘石桥', rotation: 90, scale: 1.06 });
+    b.add('corridor_corner', -16.4, -7.8, { name: '西廊北转角', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', -16.4, -2.6, { name: '山庄西廊北', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', -16.4, 2.4, { name: '山庄西廊中', rotation: 90, scale: 1.04 });
+    b.add('corridor_corner', -16.4, 7.6, { name: '西廊南转角', rotation: 90, scale: 0.96 });
+    b.add('corridor_corner', 15.2, -5.0, { name: '东廊北转角', rotation: -90, scale: 0.96 });
+    b.add('corridor_straight', 15.2, 0.2, { name: '山庄东廊北', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', 15.2, 5.2, { name: '山庄东廊中', rotation: 90, scale: 1.04 });
+    b.add('corridor_corner', 15.2, 10.4, { name: '东廊南转角', rotation: 180, scale: 0.96 });
+
+    // Iconic Tianping Ancient Red Maple Forest (中国四大赏枫胜地!) + Multi-Season Accents
     const mapleCoords: [number, number, number][] = [
-      [-13.5, 2.5, 1.35], [-8.8, 9.5, 1.3], [-4.5, -6.5, 1.28], [5.8, -6.2, 1.32],
-      [13.5, -3.5, 1.35], [12.8, 10.8, 1.25], [-14.2, -6.5, 1.25], [6.5, 11.5, 1.22],
+      [-13.0, 4.8, 1.32], [-6.8, 14.8, 1.28], [-5.2, -6.8, 1.26], [4.8, -5.8, 1.26],
+      [12.4, -2.6, 1.28], [17.8, 15.6, 1.24], [-17.8, -11.4, 1.24], [6.4, 14.6, 1.22],
     ];
     for (const [mx, mz, sc] of mapleCoords) {
       b.add('tree_maple', mx, mz, { name: '四百年古红枫', scale: sc });
     }
-    b.add('tree_pine', -5.5, -13.2, { yOffset: 1.1, scale: 1.3 });
-    b.add('tree_pine', 7.2, -13.5, { yOffset: 1.1, scale: 1.28 });
-    b.add('lotus_pond', -4.2, 4.5, { scale: 1.15 });
-    b.tourPath = [[0, 19.5], [0, 4.5], [0, -2.5], [-10.5, -3.5], [10.5, 4.2]];
-    b.addSightline('高义园借万笏朝天山色', '借景', [0, 2.2, 9.5], [1.2, 6.2, -15.2], '园山相接，层林尽染的古枫与雄奇天平山峰融为一体。');
-    b.addViewpoint({ name: '天平霜枫万笏景', subtitle: '借景山林 · 中国赏枫胜地', description: '隔十景塘北望满坡古枫与高义园飞檐，背衬万笏朝天山岩。', poeticQuote: '霜叶红于二月花，万笏朝天映古园', cameraPos: [-3.5, 4.2, 14.5], lookAt: [0.5, 3.2, -8.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '先忧后乐月门框枫', subtitle: '秋枫入框', description: '自先忧后乐门洞框取古枫红叶与天平山影。', cameraPos: [0, 1.65, 24.5], lookAt: [0, 2.8, -4.5], mode: 'framing' });
+    b.add('tree_pine', -5.4, -13.2, { yOffset: 1.0, scale: 1.28 });
+    b.add('tree_pine', 6.8, -14.2, { yOffset: 1.0, scale: 1.26 });
+    b.add('tree_willow', -8.8, 6.2, { scale: 1.18 });
+    b.add('tree_osmanthus', 8.4, 17.6, { scale: 1.14 });
+    b.add('tree_plum', -16.8, 16.8, { scale: 1.12 });
+    b.add('bamboo_grove', 18.8, -9.2, { scale: 1.2 });
+    b.add('bamboo_grove', -19.2, 12.2, { scale: 1.18 });
+    b.add('bamboo_grove', 18.8, 6.4, { scale: 1.18 });
+    b.add('lotus_pond', -4.8, 5.0, { scale: 1.15 });
+    b.add('lotus_pond', 4.6, 5.2, { scale: 1.12 });
+
+    b.add('lantern_stone', -3.0, 9.6, { scale: 0.96 });
+    b.add('lantern_stone', 3.0, 9.6, { scale: 0.96 });
+    b.add('lantern_stone', -3.4, 1.4, { scale: 0.96 });
+    b.add('lantern_stone', 3.4, 1.4, { scale: 0.96 });
+    b.add('lantern_stone', -2.8, 18.2, { scale: 0.96 });
+    b.add('lantern_stone', 2.8, 18.2, { scale: 0.96 });
+    b.add('stone_table', -8.2, 16.2, { scale: 0.96 });
+    b.add('stone_table', 9.2, 10.6, { scale: 0.94 });
+
+    b.tourPath = [
+      [0, 19.2], [0, 9.2], [0, 5.2], [0, 1.8], [-10.8, 1.4], [-16.4, -7.8],
+      [-11.8, -6.5], [6.2, -9.8], [15.2, 5.2], [9.6, 5.2], [11.2, 12.2], [-10.2, 12.2],
+    ];
+    b.paintPath([[0, 19.8], [0, 8.4]], 'path', 1.0);
+    b.paintPath([[0, 2.0], [0, -0.2], [-16.4, -2.6], [-16.4, 7.6], [-11.8, 13.4], [0, 12.6], [12.6, 13.8], [15.2, 10.4], [15.2, -5.0], [6.2, -8.5]], 'path', 0.95);
+
+    b.addSightline('高义园借万笏朝天山色', '借景', [0, 2.2, 9.5], [0.6, 6.2, -16.8], '园山相接，层林尽染的古枫与雄奇天平山峰融为一体。');
+    b.addSightline('先忧后乐月门框枫', '框景', [0, 1.65, 24.5], [0, 2.8, -4.5], '南门圆洞直框十景塘石桥、古枫红叶与万笏山影。');
+    b.addSightline('来燕榭西望御碑枫林', '对景', [7.8, 2.1, 5.2], [-10.8, 2.6, -1.8], '跨十景塘西望层层丹枫掩映御碑亭与白云泉。');
+
+    b.addViewpoint({ name: '天平霜枫万笏景', subtitle: '借景山林 · 中国赏枫胜地', description: '隔十景塘石桥北望满坡古枫与高义园飞檐，背衬万笏朝天山岩。', poeticQuote: '霜叶红于二月花，万笏朝天映古园', cameraPos: [-3.5, 4.2, 14.5], lookAt: [0.5, 3.2, -8.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '先忧后乐月门框枫', subtitle: '秋枫入框', description: '自先忧后乐门洞框取十景塘拱桥、古枫红叶与天平山影。', cameraPos: [0, 1.65, 24.5], lookAt: [0, 2.8, -4.5], mode: 'framing' });
+    b.addViewpoint({ name: '来燕榭赏十景塘枫影', subtitle: '临水观枫 · 拱桥倒影', description: '立于东岸来燕榭平视十景塘镜波、单孔青石拱桥与天平山庄丹枫。', poeticQuote: '引清泉一勺注地，看奇峰万笏朝天', cameraPos: [7.6, 2.2, 7.6], lookAt: [-4.2, 2.4, -2.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '望枫台俯瞰万丈红霞', subtitle: '半山高览天平枫海', description: '自望枫台亭高处俯瞰漫山四百年红枫、十景塘与古亭廊轩。', cameraPos: [10.4, 9.8, -9.8], lookAt: [-2.0, 2.0, 5.2], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     case 'xi-yuan': {
     const b = new BlueprintBuilder('xy', 30, 1.5, 'paving');
-    // Vast iconic 放生池 with central island!
-    b.paintEllipseWorld(0, 0, 14.5, 12.2, 'water', 0.08, 1.4);
-    b.paintEllipseWorld(0, 0, 4.2, 4.2, 'paving', 0.05, 0.5); // Central island!
-    b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '西园禅境', latticePattern: 'swastika' });
-    b.add('pavilion_hex', 0, 0, { name: '湖心亭', plaqueText: '湖心亭', scale: 1.25, timberFinish: 'vermilion' });
-    b.add('bridge_arch', -8.8, 0, { name: '西曲桥', rotation: 0, scale: 1.15 });
-    b.add('bridge_arch', 8.8, 0, { name: '东拱桥', rotation: 0, scale: 1.15 });
-    b.add('bridge_zigzag', 0, 8.2, { name: '放生池九曲桥', rotation: 90, scale: 1.15 });
-    b.add('hall_main', 0, -15.5, { name: '大雄宝殿·后花园厅', plaqueText: '戒幢律寺', rotation: 0, scale: 1.2, timberFinish: 'vermilion' });
-    b.add('waterside_lounge', -14.8, -11.5, { name: '拂尘水榭', plaqueText: '拂尘水榭', rotation: 40 });
-    b.add('waterside_lounge', 14.8, 11.5, { name: '清风亭榭', plaqueText: '清风阁', rotation: -135 });
-    b.add('lotus_pond', -5.8, 5.2, { scale: 1.35 });
-    b.add('lotus_pond', 5.8, -5.2, { scale: 1.35 });
-    b.add('lotus_pond', 5.5, 5.5, { scale: 1.25 });
-    b.add('tree_willow', -15.5, 4.5, { scale: 1.25 });
-    b.add('tree_willow', 15.5, -4.5, { scale: 1.25 });
-    b.add('tree_pine', -11.2, -16.5, { scale: 1.25 });
-    b.add('tree_osmanthus', 11.2, -16.5, { scale: 1.2 });
-    b.tourPath = [[0, 18.5], [0, 8.2], [0, 0], [8.8, 0], [14.8, 11.5]];
+    // Vast iconic 放生池 with central island & 3 precision-grounded bridges (30x30, world [-22.5,+22.5])
+    b.paintEllipseWorld(0, 0, 12.2, 10.6, 'water', 0.06, 1.4);
+
+    // Central Island (c=12..17, r=13..16 => x in [-4.5,+4.5], z in [-3.0,+3.0]) + cardinal shore abutments!
+    b.fillRect(13, 12, 16, 17, 'paving');
+    // 西曲桥 (-6.8, 0, scale 1.24 => ends -10.40 [c=8] & -3.20 [c=12], center -6.8 [c=10])
+    b.fillRect(14, 6, 16, 8, 'paving');
+    b.fillRect(13, 9, 16, 11, 'water');
+    // 东拱桥 (+6.8, 0, scale 1.24 => ends +3.20 [c=17] & +10.40 [c=21], center +6.8 [c=19])
+    b.fillRect(13, 18, 16, 20, 'water');
+    b.fillRect(14, 21, 16, 23, 'paving');
+    // 放生池九曲桥 (0, 6.4, rot: 90, scale 1.15 => ends (-0.58, 9.97)[r=21] & (+0.58, 2.83)[r=16], center (0, 6.4)[r=19])
+    b.fillRect(17, 13, 20, 16, 'water');
+    b.fillRect(21, 12, 23, 17, 'paving');
+    // Guarantee open water under 拂尘水榭 front (-9.95, -7.79 => c=8, r=9) & dry paving for rear (-11.71, -9.89 => c=7, r=8)
+    b.fillRect(9, 8, 11, 10, 'water');
+    b.fillRect(5, 5, 8, 8, 'paving');
+    // Guarantee open water under 清风亭榭 front (9.95, 7.79 => c=21, r=20) & dry paving for rear (11.71, 9.89 => c=22, r=21)
+    b.fillRect(18, 19, 20, 21, 'water');
+    b.fillRect(21, 21, 24, 24, 'paving');
+
+    b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '西园禅境', latticePattern: 'swastika', useCloudWalls: true });
+
+    // Core Temple-Garden Landmarks & 4-Quadrant Halls
+    b.add('pavilion_hex', 0, 0, { name: '湖心亭', plaqueText: '湖心亭', coupletUpper: '佛法无边涵天影', coupletLower: '禅心不染送梵音', scale: 1.22, timberFinish: 'vermilion', architecturalNote: '放生池中心朱栏六角重亭，三桥贯通，取心如止水禅境。' });
+    b.add('bridge_arch', -6.8, 0, { name: '西曲桥', rotation: 0, scale: 1.24 });
+    b.add('bridge_arch', 6.8, 0, { name: '东拱桥', rotation: 0, scale: 1.24 });
+    b.add('bridge_zigzag', 0, 6.4, { name: '放生池九曲桥', rotation: 90, scale: 1.15 });
+
+    b.add('hall_main', 0, -16.2, { name: '大雄宝殿', plaqueText: '戒幢律寺', coupletUpper: '福德桥边通觉路', coupletLower: '智慧水畔见真如', rotation: 0, scale: 1.2, timberFinish: 'vermilion', visualVariant: 'courtyard_hall', architecturalNote: '戒幢律寺中轴庄严宝殿，朱柱飞檐倒映放生池碧波。' });
+    b.add('waterside_lounge', -10.8, -8.8, { name: '拂尘水榭', plaqueText: '拂尘水榭', rotation: 40, scale: 0.98 });
+    b.add('waterside_lounge', 10.8, 8.8, { name: '清风亭榭', plaqueText: '清风阁', rotation: -140, scale: 0.98 });
+    // Secondary authentic temple halls anchoring SW, NE, West & East banks!
+    b.add('hall_mandarin', -14.6, 14.4, { name: '罗汉堂', plaqueText: '罗汉堂', rotation: 145, scale: 0.98, timberFinish: 'vermilion', architecturalNote: '江南彩塑艺术宝库，供奉五百罗汉尊像。' });
+    b.add('tower', 14.8, -14.6, { name: '三宝楼', plaqueText: '三宝楼', rotation: -35, scale: 0.98, timberFinish: 'vermilion', architecturalNote: '东北重檐藏经弘法高楼，登楼可俯瞰放生池与古银杏禅林。' });
+    b.add('study', 16.4, -0.2, { name: '念佛堂', plaqueText: '念佛堂', rotation: -90, scale: 0.92, timberFinish: 'chestnut' });
+    b.add('study', -16.4, -0.2, { name: '禅茶一味轩', plaqueText: '禅茶一味', rotation: 90, scale: 0.92, timberFinish: 'chestnut' });
+
+    // Continuous Connected West & East Temple Lakeside Galleries
+    b.add('corridor_corner', -16.8, -10.4, { name: '西长廊北转角', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', -16.8, -5.4, { name: '西花园北廊', rotation: 90, scale: 1.02 });
+    b.add('corridor_straight', -16.8, 5.2, { name: '西花园南廊', rotation: 90, scale: 1.02 });
+    b.add('corridor_corner', -16.8, 10.4, { name: '西长廊南转角', rotation: 90, scale: 0.96 });
+    b.add('corridor_corner', 16.8, -10.4, { name: '东长廊北转角', rotation: -90, scale: 0.96 });
+    b.add('corridor_straight', 16.8, -5.4, { name: '东花园北廊', rotation: 90, scale: 1.02 });
+    b.add('corridor_straight', 16.8, 5.2, { name: '东花园南廊', rotation: 90, scale: 1.02 });
+    b.add('corridor_corner', 16.8, 10.4, { name: '东长廊南转角', rotation: 180, scale: 0.96 });
+
+    // Zen Rockeries, Lotus Beds (clear of arches!), Ancient Ginkgo & Multi-Season Flora
+    b.add('rock_taihu_peak', -6.8, 12.6, { name: '罗汉湖石峰', scale: 1.02 });
+    b.add('rock_taihu_peak', 8.8, -12.6, { name: '禅林太湖峰', scale: 1.06 });
+    b.add('rock_scatter', -6.6, -15.0, { name: '宝殿西置石', scale: 0.94 });
+
+    b.add('lotus_pond', -5.4, 5.0, { scale: 1.28 });
+    b.add('lotus_pond', 5.6, -5.0, { scale: 1.28 });
+    b.add('lotus_pond', 5.4, 5.2, { scale: 1.22 });
+    b.add('lotus_pond', -5.4, -5.2, { scale: 1.22 });
+    b.add('tree_willow', -13.2, 4.4, { name: '西岸禅柳', scale: 1.22 });
+    b.add('tree_willow', 13.2, -4.4, { name: '东岸禅柳', scale: 1.22 });
+    b.add('tree_pine', -11.6, -17.0, { name: '罗汉古松', scale: 1.24 });
+    b.add('tree_osmanthus', 9.2, -17.2, { name: '寺前丹桂', scale: 1.2 });
+    b.add('tree_maple', -18.2, -15.6, { name: '西园古银杏', scale: 1.28 });
+    b.add('tree_maple', 17.6, 15.8, { name: '东岸古银杏', scale: 1.26 });
+    b.add('tree_magnolia', 8.8, 16.6, { scale: 1.14 });
+    b.add('tree_plum', -7.2, 17.2, { scale: 1.12 });
+    b.add('bamboo_grove', -19.2, 8.8, { scale: 1.2 });
+    b.add('bamboo_grove', 19.2, -8.8, { scale: 1.2 });
+    b.add('plant_banana', 13.8, 16.2, { scale: 1.04 });
+
+    b.add('lantern_stone', -2.8, 12.2, { scale: 0.98 });
+    b.add('lantern_stone', 2.8, 12.2, { scale: 0.98 });
+    b.add('lantern_stone', -3.4, -12.4, { scale: 0.98 });
+    b.add('lantern_stone', 3.4, -12.4, { scale: 0.98 });
+    b.add('lantern_stone', -11.4, 2.4, { scale: 0.94 });
+    b.add('lantern_stone', 11.4, -2.4, { scale: 0.94 });
+    b.add('stone_table', -12.4, 8.2, { scale: 0.94 });
+    b.add('stone_table', 12.4, -8.2, { scale: 0.94 });
+
+    b.tourPath = [
+      [0, 18.2], [0, 10.6], [0, 6.4], [0, 0], [6.8, 0], [12.0, 0],
+      [16.8, -5.4], [12.8, -11.8], [0, -12.2], [-10.8, -8.8], [-16.8, -5.4], [-11.8, 0], [-6.8, 0],
+    ];
+    b.paintPath([[0, 19.0], [0, 10.2]], 'path', 1.0);
+    b.paintPath([[-16.8, 10.4], [-16.8, -10.4], [0, -12.4], [16.8, -10.4], [16.8, 10.4], [0, 12.8], [-12.0, 13.0]], 'path', 0.95);
+    b.paintPath([[-16.4, 0], [-10.4, 0]], 'path', 0.95);
+    b.paintPath([[10.4, 0], [16.4, 0]], 'path', 0.95);
+
     b.addSightline('放生池中轴湖心亭', '对景', [0, 2.2, 16.5], [0, 3.0, 0], '九曲桥直引湖心六角朱亭，锦鲤麤龟悠游碧水。');
-    b.addViewpoint({ name: '放生池湖心亭全景', subtitle: '寺观园林 · 碧波禅影', description: '双桥贯通湖心朱亭，碧水连天，锦鲤荷香满池。', cameraPos: [-11.5, 5.5, 15.2], lookAt: [0, 2.0, 0], mode: 'viewpoint' });
-    b.addViewpoint({ name: '禅园月门框湖心亭', subtitle: '中轴框景', description: '自山门月洞直望九曲桥与湖心亭。', cameraPos: [0, 1.65, 24.5], lookAt: [0, 2.2, 0], mode: 'framing' });
+    b.addSightline('双拱桥横贯湖心', '对景', [-11.8, 2.2, 0], [11.8, 2.4, 0], '东西双拱桥如长虹卧波，串联西茶轩、湖心亭与念佛堂。');
+
+    b.addViewpoint({ name: '放生池湖心亭全景', subtitle: '寺观园林 · 碧波禅影', description: '三桥贯通湖心朱亭，碧水连天，锦鲤荷香满池，两岸游廊古银杏环抱。', poeticQuote: '佛法无边看一池碧水，禅心不染听两岸清风', cameraPos: [-11.2, 5.2, 14.8], lookAt: [0, 2.0, 0], mode: 'viewpoint' });
+    b.addViewpoint({ name: '禅园月门框湖心亭', subtitle: '中轴框景', description: '自山门月洞直望九曲桥、湖心朱亭与大雄宝殿飞檐。', cameraPos: [0, 1.65, 24.5], lookAt: [0, 2.2, 0], mode: 'framing' });
+    b.addViewpoint({ name: '西曲桥望湖心朱亭', subtitle: '单孔拱桥 · 禅池倒影', description: '自西岸石台平视西曲拱桥与湖心朱亭倒映放生池镜波。', cameraPos: [-12.4, 2.1, 3.6], lookAt: [1.5, 2.2, -1.2], mode: 'viewpoint' });
+    b.addViewpoint({ name: '三宝楼高瞰西园禅林', subtitle: '东北高览放生池与罗汉堂', description: '自东北三宝楼高处俯瞰西园寺园合一之恢宏水景布局。', cameraPos: [15.4, 11.4, -14.8], lookAt: [-1.5, 1.8, 1.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     case 'wufeng-yuan': {
     const b = new BlueprintBuilder('wfy', 22, 1.5, 'paving');
-    b.paintEllipseWorld(0, 1.8, 7.2, 4.8, 'water', 0.14, 1.8);
-    b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '五峰清胜', latticePattern: 'ice_crack' });
+    // Waisted Lotus Pond fronting the Five Towering Ming-Dynasty Taihu Peaks (22x22, world [-16.5,+16.5])
+    b.paintEllipseWorld(0, 1.8, 6.4, 4.2, 'water', 0.1, 1.8);
+    // Guarantee open water under 五峰石桥 center (0, 2.2 => c=10..11, r=12) & dry paved abutments at (-2.7, 2.2)[c=9] & (+2.7, 2.2)[c=12]!
+    b.fillRect(10, 10, 14, 11, 'water');
+    b.fillRect(12, 7, 13, 9, 'paving');
+    b.fillRect(12, 12, 13, 14, 'paving');
+    // Guarantee open water under 临水旱船 prow (-4.5, -1.0 => c=8, r=10) & dry paving for stern (-10.0, 0.2 => c=4, r=11)
+    b.fillRect(9, 7, 11, 9, 'water');
+    b.fillRect(9, 3, 12, 5, 'paving');
+
+    b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '五峰清胜', latticePattern: 'ice_crack', useCloudWalls: true });
+
     // Five iconic towering Taihu scholar peaks (五老峰!)
     const peaks: [number, number, number, string][] = [
-      [-6.8, -5.8, 1.38, '携云峰'],
-      [-3.4, -7.2, 1.48, '飞雪峰'],
-      [0.2, -6.5, 1.58, '丈人峰'],
-      [3.8, -7.0, 1.44, '观音峰'],
-      [7.2, -5.6, 1.35, '三老峰'],
+      [-6.8, -5.8, 1.36, '携云峰'],
+      [-3.4, -7.2, 1.46, '飞雪峰'],
+      [0.2, -6.4, 1.56, '丈人峰'],
+      [3.8, -7.0, 1.42, '观音峰'],
+      [7.2, -5.6, 1.34, '三老峰'],
     ];
     for (const [px, pz, sc, nm] of peaks) {
       b.add('rock_taihu_peak', px, pz, { name: nm, label: nm, scale: sc, rockeryType: '太湖石' });
     }
-    b.add('hall_main', 0, 9.8, { name: '五峰山房', plaqueText: '五峰山房', rotation: 180, scale: 1.05 });
-    b.add('pavilion_hex', -8.8, 3.2, { name: '旱船亭', plaqueText: '旱船亭', rotation: 75, scale: 0.92 });
-    b.add('study', 8.8, 2.5, { name: '漱石山房', plaqueText: '漱石山房', rotation: -85, scale: 0.92 });
-    b.add('bridge_arch', 0, 2.2, { name: '五峰石桥', scale: 0.88 });
-    b.add('lotus_pond', -2.8, 1.5, { scale: 1.0 });
-    b.add('tree_pine', -9.8, -8.5, { scale: 1.18 });
-    b.add('tree_maple', 9.8, -8.2, { scale: 1.15 });
-    b.add('bamboo_grove', 0.2, -11.5, { scale: 1.2 });
-    b.tourPath = [[0, 14.5], [0, 7.5], [0, 2.2], [-8.2, 3.2], [8.2, 2.5]];
-    b.addSightline('五峰山房对五老奇峰', '对景', [0, 2.1, 8.2], [0.2, 3.6, -6.5], '明代五座太湖孤峰一字排开如五老临风。');
-    b.addViewpoint({ name: '五峰山房赏五老峰', subtitle: '明代石峰绝响', description: '隔池仰赏丈人、携云等五座高耸太湖石峰并峙。', cameraPos: [0, 2.3, 6.3], lookAt: [0, 3.0, -6.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '月洞门框五峰', subtitle: '峰林框景', description: '由南墙圆门框取碧水与五老石峰。', cameraPos: [0, 1.65, 18.2], lookAt: [0, 2.8, -5.5], mode: 'framing' });
+
+    // Core SW Main Hall (keeping South Moon Gate -> 五峰石桥 -> 五老峰 central axis 100% open!)
+    b.add('hall_main', -5.4, 10.6, { name: '五峰山房', plaqueText: '五峰山房', coupletUpper: '五峰插汉云根古', coupletLower: '一水涵空荷气清', rotation: 165, scale: 0.98, architecturalNote: '西南观峰主厅，廊前直仰五座丈余明代太湖孤峰。' });
+    b.add('stone_boat', -7.2, -0.4, { name: '临水旱船', plaqueText: '旱船', rotation: 12, scale: 0.88, architecturalNote: '西岸贴水旱船，船尾泊西岸、船首探水仰观五老石峰。' });
+    b.add('study', 9.0, 5.4, { name: '漱石山房', plaqueText: '漱石山房', rotation: -90, scale: 0.9, architecturalNote: '东岸清雅书斋，临池听水赏峰。' });
+    // Authentic background courts anchoring NW & NE corners (eliminating bare north quadrants!)
+    b.add('study', -9.4, -11.4, { name: '柳荫轩', plaqueText: '柳荫轩', rotation: 22, scale: 0.88, roofStyle: 'juanpeng', architecturalNote: '西北峰后幽轩，修竹垂柳映衬太湖云根。' });
+    b.add('pavilion_half', 11.4, -10.8, { name: '东壁观峰半亭', plaqueText: '观峰亭', rotation: -35, scale: 0.9, architecturalNote: '东北依墙半亭，坐亭南望五老峰背与满池荷影。' });
+
+    // Grounded Bridge & Continuous North/East/West Perimeter Galleries
+    b.add('bridge_arch', 0, 2.2, { name: '五峰石桥', rotation: 0, scale: 0.92 });
+    b.add('corridor_straight', -3.6, -12.4, { name: '五峰北廊西', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', 1.2, -12.4, { name: '五峰北廊中', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', 6.0, -12.4, { name: '五峰北廊东', rotation: 0, scale: 0.96 });
+    b.add('corridor_corner', 12.2, -6.4, { name: '东廊北转角', rotation: -90, scale: 0.9 });
+    b.add('corridor_straight', 12.2, -1.4, { name: '东壁观荷廊', rotation: 90, scale: 0.96 });
+    b.add('corridor_corner', 12.2, 10.4, { name: '东廊南转角', rotation: 180, scale: 0.9 });
+    b.add('corridor_straight', 7.2, 10.4, { name: '南庭东廊', rotation: 0, scale: 0.94 });
+    b.add('corridor_corner', -12.2, -6.8, { name: '西廊北转角', rotation: 0, scale: 0.9 });
+    b.add('corridor_straight', -12.2, -1.8, { name: '西壁游廊北', rotation: 90, scale: 0.96 });
+    b.add('corridor_straight', -12.2, 3.2, { name: '西壁游廊南', rotation: 90, scale: 0.96 });
+    b.add('corridor_corner', -12.2, 8.4, { name: '西廊南转角', rotation: 90, scale: 0.9 });
+
+    // Lush Four-Season Flora & Ornaments
+    b.add('lotus_pond', -2.6, -1.4, { scale: 0.98 });
+    b.add('lotus_pond', 3.4, -0.8, { scale: 1.0 });
+    b.add('lotus_pond', 2.4, 4.4, { scale: 0.94 });
+    b.add('tree_pine', -13.4, -12.8, { name: '五峰古松', scale: 1.16 });
+    b.add('tree_maple', 9.8, -8.4, { scale: 1.14 });
+    b.add('tree_willow', -6.8, 4.4, { name: '柳荫垂柳', scale: 1.12 });
+    b.add('tree_osmanthus', 5.2, 12.6, { name: '南庭古桂', scale: 1.1 });
+    b.add('tree_plum', 13.6, 13.2, { scale: 1.08 });
+    b.add('tree_magnolia', -13.6, 13.4, { scale: 1.08 });
+    b.add('bamboo_grove', 0.2, -14.2, { scale: 1.18 });
+    b.add('bamboo_grove', 13.8, -13.6, { scale: 1.14 });
+    b.add('plant_banana', 6.8, 7.6, { scale: 0.98 });
+    b.add('lantern_stone', -3.0, 5.8, { scale: 0.92 });
+    b.add('lantern_stone', 3.2, 5.8, { scale: 0.92 });
+    b.add('lantern_stone', -2.8, 13.6, { scale: 0.92 });
+    b.add('lantern_stone', 2.8, 13.6, { scale: 0.92 });
+    b.add('lantern_stone', 8.8, -2.6, { scale: 0.9 });
+    b.add('stone_table', 6.2, 12.4, { scale: 0.9 });
+    b.add('stone_table', -8.8, 5.2, { scale: 0.88 });
+
+    b.tourPath = [
+      [0, 13.8], [0, 7.2], [-3.2, 2.2], [0, 2.2], [3.2, 2.2], [9.0, 2.5],
+      [12.2, -6.4], [1.2, -12.4], [-9.4, -8.6], [-12.2, 3.2], [-5.4, 7.5],
+    ];
+    b.paintPath([[0, 14.5], [0, 7.0], [-3.4, 2.2]], 'path', 0.95);
+    b.paintPath([[3.4, 2.2], [12.2, 10.4], [7.2, 10.4], [0, 8.2], [-12.2, 8.4], [-12.2, -6.8], [-9.4, -12.4], [12.2, -12.4], [12.2, -1.4]], 'path', 0.95);
+
+    b.addSightline('五峰山房对五老奇峰', '对景', [-2.2, 2.1, 7.2], [0.2, 3.4, -6.4], '明代五座太湖孤峰一字排开如五老临风。');
+    b.addSightline('月门框五老石峰', '框景', [0, 1.65, 18.2], [0.2, 3.0, -6.4], '由南墙圆门直框五峰石桥与五老石峰。');
+
+    b.addViewpoint({ name: '五峰山房赏五老峰', subtitle: '明代石峰绝响', description: '隔荷池与五峰石桥仰赏携云、飞雪、丈人、观音、三老五座高耸太湖石峰并峙。', poeticQuote: '五峰插汉云根古，一水涵空荷气清', cameraPos: [-1.4, 2.3, 6.4], lookAt: [0.2, 3.0, -6.4], mode: 'viewpoint' });
+    b.addViewpoint({ name: '月洞门框五峰', subtitle: '峰林框景', description: '由南墙圆门框取碧水拱桥与五老石峰。', cameraPos: [0, 1.65, 18.2], lookAt: [0.2, 2.8, -5.5], mode: 'framing' });
+    b.addViewpoint({ name: '旱船侧望五老奇峰', subtitle: '贴水舫亭 · 孤峰倒影', description: '自西岸旱船斜望五老孤峰、五峰石桥与东岸漱石山房。', cameraPos: [-4.6, 2.0, 2.4], lookAt: [2.4, 2.6, -6.2], mode: 'viewpoint' });
+    b.addViewpoint({ name: '东壁半亭俯瞰荷池', subtitle: '东北高览峰池合璧', description: '自东北半亭南望五老峰背、荷池拱桥与五峰山房。', cameraPos: [9.8, 5.2, -9.8], lookAt: [-1.8, 1.8, 3.2], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
@@ -1810,8 +2861,11 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.fillRect(13, 7, 17, 22, 'water');
     // Clean west/southwest wing water-terrace platform for I.M. Pei's octagonal pavilion (never blocking the north canvas wall!)
     b.fillRect(15, 6, 17, 8, 'paving');
-    b.paintEllipseWorld(-15.2, -2.5, 4.0, 6.5, 'moss', 0.05, 1.0); // West bamboo court
-    b.paintEllipseWorld(15.2, -2.0, 4.0, 6.5, 'moss', 0.05, 2.0); // East wisteria/bamboo court
+    // Crisp minimalist granite quay landings grounding BOTH ends of 水面几何木桥 (-3.7, 3.2 => c=12, r=17 & +4.1, 3.9 => c=17, r=17) while keeping r=13..16 & center r=17,c=13..16 pure mirror water!
+    b.fillRect(17, 11, 17, 12, 'paving');
+    b.fillRect(17, 17, 17, 18, 'paving');
+    b.paintEllipseWorld(-15.6, -2.5, 3.8, 6.5, 'moss', 0.05, 1.0); // West bamboo court
+    b.paintEllipseWorld(15.6, -2.0, 3.8, 6.5, 'moss', 0.05, 2.0); // East wisteria/bamboo court
     b.paintEllipseWorld(0, -13.2, 14.5, 4.2, 'moss', 0.06, 3.0); // Borrowed tree grove behind north wall
 
     b.addPerimeterWalls({
@@ -1863,18 +2917,18 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
       });
     }
 
-    // Minimalist foreground water walkway with slim horizontal wood/granite rail (matching real south pool edge!)
-    b.add('bridge_zigzag', 0.2, 3.2, {
+    // Minimalist foreground water walkway grounded on BOTH granite quay landings with pure mirror water beneath!
+    b.add('bridge_zigzag', 0.2, 3.6, {
       name: '水面几何木桥',
       rotation: 0,
       scale: 1.12,
       visualVariant: 'subo_geometric',
     });
 
-    // I.M. Pei Modern Geometric Octagonal Pavilion cleanly positioned on the west/southwest water wing!
-    b.add('pavilion_hex', -10.4, 2.2, {
+    // I.M. Pei Modern Geometric Octagonal Pavilion cleanly separated from West Wing (zero building overlap!)
+    b.add('pavilion_hex', -9.8, 2.4, {
       name: '几何八角凉亭',
-      scale: 1.02,
+      scale: 1.0,
       visualVariant: 'subo_geometric',
       architecturalNote: '极简抽象苏州飞檐之现代八角钢构水亭，偏置西翼水面而不遮挡北壁片石画卷。',
     });
@@ -1887,22 +2941,53 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
       visualVariant: 'subo_geometric',
       architecturalNote: '钢构玻璃与几何天窗构成现代主义观园序厅，北望一览无余的片石水墨长卷。',
     });
-    b.add('study', -15.2, -1.5, {
+    b.add('study', -16.6, -1.8, {
       name: '竹林禅院·西馆',
       rotation: 90,
-      scale: 1.04,
+      scale: 1.02,
       visualVariant: 'subo_geometric',
     });
-    b.add('study', 15.2, -1.5, {
+    b.add('study', 15.8, -1.6, {
       name: '紫藤园·东轩',
       rotation: -90,
+      scale: 1.02,
+      visualVariant: 'subo_geometric',
+    });
+    // Connected Minimalist Geometric Galleries framing East & South-West museum courts (never obstructing north vista or VP2!)
+    b.add('corridor_straight', 14.8, 3.8, {
+      name: '东翼几何连廊北',
+      rotation: 90,
       scale: 1.04,
       visualVariant: 'subo_geometric',
     });
-    b.add('corridor_straight', 12.2, 7.6, {
-      name: '东翼几何连廊',
+    b.add('corridor_straight', 14.8, 8.8, {
+      name: '东翼几何连廊南',
       rotation: 90,
-      scale: 1.12,
+      scale: 1.04,
+      visualVariant: 'subo_geometric',
+    });
+    b.add('corridor_corner', 14.8, 14.0, {
+      name: '东南几何转廊',
+      rotation: 180,
+      scale: 1.0,
+      visualVariant: 'subo_geometric',
+    });
+    b.add('corridor_straight', 9.6, 14.0, {
+      name: '南庭东几何廊',
+      rotation: 0,
+      scale: 1.04,
+      visualVariant: 'subo_geometric',
+    });
+    b.add('corridor_straight', -9.6, 14.0, {
+      name: '南庭西几何廊',
+      rotation: 0,
+      scale: 1.04,
+      visualVariant: 'subo_geometric',
+    });
+    b.add('corridor_corner', -14.8, 14.0, {
+      name: '西南几何转廊',
+      rotation: 90,
+      scale: 1.0,
       visualVariant: 'subo_geometric',
     });
     b.add('wall_lattice', -11.2, 7.2, {
@@ -1920,16 +3005,18 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.add('tree_willow', -0.6, -13.6, { name: '借景高柳', scale: 1.45 });
     b.add('bamboo_grove', -11.8, -10.5, { name: '北壁修竹', scale: 1.35 });
     b.add('bamboo_grove', 11.6, -10.5, { name: '东隅翠竹', scale: 1.32 });
-    b.add('tree_maple', -15.2, -12.2, { name: '西庭红枫', scale: 1.2 });
-    b.add('tree_maple', 15.2, -11.6, { name: '紫藤园红枫', scale: 1.2 });
-    b.add('tree_magnolia', 14.6, 6.2, { name: '文徵明古紫藤新株', scale: 1.15 });
+    b.add('tree_maple', -15.6, -12.2, { name: '西庭红枫', scale: 1.2 });
+    b.add('tree_maple', 15.6, -11.6, { name: '紫藤园红枫', scale: 1.2 });
+    b.add('tree_magnolia', 17.8, 6.2, { name: '文徵明古紫藤新株', scale: 1.15 });
     b.add('bamboo_grove', -16.2, 7.2, { name: '翠竹微庭院', scale: 1.28 });
-    b.add('bamboo_grove', -15.2, -6.5, { name: '孝顺竹丛', scale: 1.2 });
-    b.add('bamboo_grove', 16.0, 2.8, { name: '东院修竹', scale: 1.18 });
+    b.add('bamboo_grove', -15.8, -6.5, { name: '孝顺竹丛', scale: 1.2 });
+    b.add('bamboo_grove', 18.2, 2.8, { name: '东院修竹', scale: 1.18 });
     b.add('lantern_stone', -4.2, 8.8, { scale: 0.85 });
     b.add('lantern_stone', 4.2, 8.8, { scale: 0.85 });
+    b.add('lantern_stone', -4.2, 18.2, { scale: 0.85 });
+    b.add('lantern_stone', 4.2, 18.2, { scale: 0.85 });
 
-    b.tourPath = [[0, 18.5], [0, 8.2], [0.2, 3.2], [-9.2, 3.5], [10.8, 5.2], [-8.2, 7.2]];
+    b.tourPath = [[0, 18.5], [0, 8.2], [-3.7, 3.2], [0.2, 3.6], [4.1, 3.9], [10.8, 6.2], [-8.2, 7.2]];
     b.paintPath([[0, 18.5], [0, 8.2], [-10.5, 8.2], [11.2, 8.2]], 'paving', 1.2);
     b.addSightline('大厅北望片石云山', '对景', [0.3, 2.0, 7.2], [0, 2.1, -5.0], '自南池畔无遮挡平望，镜面浅池、黑砾滩与北粉墙泰山片石如米芾水墨长卷。');
     b.addSightline('六角几何洞窗框翠竹', '框景', [-7.2, 1.65, 7.2], [-16.2, 2.0, 7.2], '极简六角几何洞窗将西庭翠竹剪裁成水墨画框。');
@@ -1973,179 +3060,432 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     // 可园 (Ke Yuan — 书院园林, 与沧浪亭一水相望)
     case 'ke-yuan': {
     const b = new BlueprintBuilder('ky', 26, 1.5, 'paving');
-    b.paintEllipseWorld(-1.2, -0.5, 8.2, 6.2, 'water', 0.13, 1.9); // 挹清池
-    b.paintEllipseWorld(-11.2, 9.2, 4.8, 4.4, 'mound', 0.14, 2.6); // 西南土石山 for 浩歌亭
+    // Academy Pool 挹清池 + Southwest Hill for 浩歌亭 (26x26, world [-19.5,+19.5])
+    b.paintEllipseWorld(-1.2, -0.5, 7.6, 6.0, 'water', 0.1, 1.9);
+    b.paintEllipseWorld(-11.2, 9.6, 4.0, 3.6, 'mound', 0.12, 2.6);
+
+    // Precision-grounded abutments & open mirror channel for 挹清石桥 (-1.2, 0.2, rot: 0, scale: 0.96)
+    // endA (-4.0, 0.2 => c=10, r=13) on West shore pier; center (-1.2, 0.2 => c=12, r=13) over water; endB (+1.6, 0.2 => c=14, r=13) on East pier!
+    b.fillRect(10, 11, 15, 13, 'water');
+    b.fillRect(12, 8, 14, 10, 'paving');
+    b.fillRect(12, 14, 14, 17, 'paving');
+    // Guarantee open water under 坐春舻 mid/prow (c=7..10, r=9..11) & dry paving for stern (c=4..6, r=7..9)
+    b.fillRect(9, 7, 11, 10, 'water');
+    b.fillRect(7, 4, 9, 6, 'paving');
+    // Guarantee open water under 濯缨处 front piers (-2.8, 5.5 => c=11, r=16) & dry paving for rear (-2.8, 8.2 => r=18)
+    b.fillRect(15, 9, 16, 12, 'water');
+    b.fillRect(17, 9, 20, 13, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '可园', latticePattern: 'ice_crack', useCloudWalls: true });
-    b.add('hall_main', 11.2, 0.5, { name: '挹清堂', plaqueText: '挹清堂', coupletUpper: '检诗书百卷通今博古', coupletLower: '赏池水一泓正本清源', rotation: -90, scale: 1.08, architecturalNote: '东岸书院主厅，临水高台开敞，名联「检诗书百卷通今博古，赏池水一泓正本清源」。' });
-    b.add('tower', -1.2, -11.5, { name: '博约楼', plaqueText: '博约楼', rotation: 0, scale: 1.05, architecturalNote: '二层藏书重楼，昔藏古籍八万余卷，登楼可南眺沧浪亭苍翠山林。' });
-    b.add('hall_mandarin', 11.5, 11.8, { name: '学古堂', plaqueText: '学古堂', rotation: 180, scale: 0.98, visualVariant: 'courtyard_hall' });
-    b.add('stone_boat', -9.8, -6.5, { name: '坐春舻', plaqueText: '坐春舻', rotation: 28, scale: 1.0 });
-    b.add('pavilion_hex', -11.2, 9.2, { name: '浩歌亭', plaqueText: '浩歌亭', rotation: 45, scale: 0.98, architecturalNote: '立于西南山巅，与隔水沧浪亭遥遥相对，成「一水双亭」奇观。' });
-    b.add('waterside_lounge', -3.2, 9.2, { name: '濯缨处', plaqueText: '濯缨处', rotation: 180, scale: 0.95 });
-    b.add('bridge_arch', -1.2, 0.2, { name: '挹清石桥', rotation: 0, scale: 0.92 });
-    b.add('corridor_straight', 5.2, -11.5, { name: '北岸书院廊', rotation: 0, scale: 1.0 });
-    b.add('rock_yellow_hill', -12.8, 6.2, { name: '西南土石山', scale: 1.1 });
-    b.add('rock_taihu_peak', -12.2, 0.8, { name: '池西孤峰', scale: 1.08 });
-    b.add('lotus_pond', -4.2, -1.8, { scale: 1.15 });
-    b.add('lotus_pond', 2.4, 1.8, { scale: 1.1 });
-    b.add('tree_osmanthus', 12.8, -6.5, { name: '百年金桂', scale: 1.2 });
-    b.add('tree_magnolia', 7.2, 13.5, { name: '古广玉兰', scale: 1.15 });
-    b.add('tree_willow', -7.8, 3.2, { scale: 1.15 });
-    b.add('tree_maple', -14.2, 12.5, { scale: 1.15 });
-    b.add('bamboo_grove', -14.5, -11.8, { scale: 1.2 });
-    b.add('lantern_stone', 7.2, 2.8);
-    b.add('lantern_stone', -5.5, 7.2);
-    b.tourPath = [[0, 15.8], [11.2, 5.5], [7.2, 0.5], [-1.2, 0.2], [-1.2, -8.2], [-9.8, -5.2], [-10.5, 8.8]];
-    b.addSightline('挹清堂西望坐春舻', '对景', [8.2, 2.2, 0.5], [-9.8, 2.2, -6.5], '书院主厅隔澄池望西北旱船与博约楼。');
-    b.addSightline('南墙漏窗借沧浪', '借景', [2.5, 1.7, 15.5], [2.5, 2.2, 20.5], '南侧花墙漏窗隔河互借沧浪亭古林。');
-    b.addViewpoint({ name: '挹清堂临池望楼', subtitle: '书院主厅平望碧池与博约楼', description: '自挹清堂前轩平眺挹清池，倒映北岸博约楼与坐春舻。', poeticQuote: '检诗书百卷通今博古，赏池水一泓正本清源。', cameraPos: [7.5, 2.4, 1.2], lookAt: [-2.2, 2.2, -4.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '花墙漏窗借沧浪', subtitle: '跨水互借双园框景', description: '由南门框取园内挹清池与博约楼书香清境。', poeticQuote: '沧浪一水隔尘嚣，旧筑山林未寂寥。', cameraPos: [0, 1.65, 20.6], lookAt: [-1.0, 2.0, -2.0], mode: 'framing' });
-    b.addViewpoint({ name: '浩歌亭高览池山', subtitle: '西南山巅全景俯瞰', description: '高览可园三分水面、书院厅楼与山林古树。', cameraPos: [-14.2, 10.2, 13.5], lookAt: [0.5, 1.8, -0.5], mode: 'viewpoint' });
+
+    // Academy Halls, Library Tower, Stone Boat & Secondary Courts
+    b.add('hall_main', 11.4, 0.5, { name: '挹清堂', plaqueText: '挹清堂', coupletUpper: '检诗书百卷通今博古', coupletLower: '赏池水一泓正本清源', rotation: -90, scale: 1.06, architecturalNote: '东岸书院主厅，临水高台开敞，名联「检诗书百卷通今博古，赏池水一泓正本清源」。' });
+    b.add('tower', -1.2, -12.0, { name: '博约楼', plaqueText: '博约楼', coupletUpper: '近水楼台先得月', coupletLower: '向阳花木易为春', rotation: 0, scale: 1.04, architecturalNote: '二层藏书重楼，昔藏古籍八万余卷，登楼可南眺沧浪亭苍翠山林。' });
+    b.add('hall_mandarin', 11.2, 12.6, { name: '学古堂', plaqueText: '学古堂', rotation: 180, scale: 0.96, visualVariant: 'courtyard_hall', architecturalNote: '正谊书院核心讲堂，庄重明朗。' });
+    b.add('stone_boat', -8.0, -5.2, { name: '坐春舻', plaqueText: '坐春舻', rotation: -28, scale: 0.98, architecturalNote: '池西北临水旱船，船尾泊岸、船首直探碧波，取黄庭坚春风坐化雅意。' });
+    b.add('pavilion_hex', -11.2, 9.6, { name: '浩歌亭', plaqueText: '浩歌亭', yOffset: 1.15, rotation: 45, scale: 0.96, architecturalNote: '立于西南山巅，与隔水沧浪亭遥遥相对，成「一水双亭」奇观。' });
+    b.add('waterside_lounge', -2.8, 6.8, { name: '濯缨处', plaqueText: '濯缨处', rotation: 180, scale: 0.94, architecturalNote: '池南临水轩榭，后坐南岸、前柱架水，呼应沧浪濯缨古韵。' });
+    // Secondary Academy Studies grounding NE & NW corners
+    b.add('study', 11.8, -12.0, { name: '正谊书院斋', plaqueText: '正谊书院', rotation: -35, scale: 0.9, roofStyle: 'juanpeng', architecturalNote: '东北书斋，承接博约楼与东岸曲廊。' });
+    b.add('study', -13.8, -11.8, { name: '墨池书轩', plaqueText: '墨池轩', rotation: 35, scale: 0.88, roofStyle: 'juanpeng', architecturalNote: '西北清静读经斋室，修竹古梅环伺。' });
+
+    // Grounded Bridge & Continuous Connected Academy Galleries
+    b.add('bridge_arch', -1.2, 0.2, { name: '挹清石桥', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', 5.4, -12.0, { name: '北岸书院廊', rotation: 0, scale: 1.04 });
+    b.add('corridor_corner', 15.0, -7.2, { name: '东廊北转角', rotation: -90, scale: 0.92 });
+    b.add('corridor_straight', 15.0, -2.2, { name: '挹清北后廊', rotation: 90, scale: 0.96 });
+    b.add('corridor_straight', 15.0, 6.2, { name: '学古东连廊', rotation: 90, scale: 1.02 });
+    b.add('corridor_corner', 15.0, 11.4, { name: '东廊南转角', rotation: 180, scale: 0.92 });
+    b.add('corridor_corner', -15.4, -6.2, { name: '西廊北转角', rotation: 0, scale: 0.92 });
+    b.add('corridor_straight', -15.4, -1.2, { name: '西岸书院廊北', rotation: 90, scale: 1.02 });
+    b.add('corridor_straight', -15.4, 3.8, { name: '西岸书院廊南', rotation: 90, scale: 1.02 });
+    b.add('corridor_corner', -15.4, 9.0, { name: '西廊南转角', rotation: 90, scale: 0.92 });
+
+    // Rockeries (Zero Building Overlap!) & Four-Season Botanical Framing
+    b.add('rock_yellow_hill', -12.4, 2.8, { name: '西南土石山', scale: 1.0 });
+    b.add('rock_taihu_peak', -6.8, -11.4, { name: '池西孤峰', scale: 0.98 });
+    b.add('rock_scatter', 5.2, 7.6, { name: '学古前庭石', scale: 0.9 });
+
+    b.add('lotus_pond', -4.2, -2.4, { scale: 1.15 });
+    b.add('lotus_pond', 2.4, -2.6, { scale: 1.12 });
+    b.add('lotus_pond', 2.2, 3.2, { scale: 1.08 });
+    b.add('tree_osmanthus', 11.4, -6.4, { name: '百年金桂', scale: 1.18 });
+    b.add('tree_magnolia', 6.4, 14.2, { name: '古广玉兰', scale: 1.15 });
+    b.add('tree_willow', -7.8, 3.8, { scale: 1.14 });
+    b.add('tree_willow', 6.4, -4.6, { scale: 1.12 });
+    b.add('tree_maple', -14.8, 13.4, { scale: 1.15 });
+    b.add('tree_pine', -7.2, -15.2, { scale: 1.18 });
+    b.add('tree_plum', 15.6, -15.2, { scale: 1.1 });
+    b.add('bamboo_grove', -16.4, -15.0, { scale: 1.18 });
+    b.add('bamboo_grove', 16.4, 15.6, { scale: 1.16 });
+    b.add('plant_banana', -6.8, 13.8, { scale: 1.02 });
+
+    b.add('lantern_stone', 7.2, 2.8, { scale: 0.94 });
+    b.add('lantern_stone', -5.6, 7.2, { scale: 0.94 });
+    b.add('lantern_stone', -3.6, -8.8, { scale: 0.94 });
+    b.add('lantern_stone', 3.4, -8.8, { scale: 0.94 });
+    b.add('lantern_stone', -2.6, 15.8, { scale: 0.94 });
+    b.add('lantern_stone', 2.6, 15.8, { scale: 0.94 });
+    b.add('stone_table', 6.2, 10.6, { scale: 0.94 });
+    b.add('stone_table', -9.4, -12.6, { scale: 0.92 });
+
+    b.tourPath = [
+      [0, 15.8], [6.4, 10.2], [7.2, 0.5], [1.6, 0.2], [-1.2, 0.2], [-4.0, 0.2],
+      [-15.4, -1.2], [-8.0, -5.2], [-1.2, -8.6], [11.8, -9.2], [11.2, 8.8],
+    ];
+    b.paintPath([[0, 16.4], [0, 10.2], [7.2, 10.2], [7.2, 0.2], [1.6, 0.2]], 'path', 0.95);
+    b.paintPath([[-4.0, 0.2], [-15.4, 3.8], [-15.4, -6.2], [-13.8, -11.8], [-1.2, -9.2], [11.8, -12.0], [15.0, -7.2], [15.0, 11.4], [7.2, 10.2]], 'path', 0.95);
+
+    b.addSightline('挹清堂西望坐春舻', '对景', [8.2, 2.2, 0.5], [-8.0, 2.2, -5.2], '书院主厅隔澄池拱桥望西北旱船与博约楼。');
+    b.addSightline('南墙月门框挹清池', '框景', [0, 1.65, 20.6], [-1.2, 2.2, -2.5], '南侧月门框取挹清石桥与博约重楼。');
+
+    b.addViewpoint({ name: '挹清堂临池望楼', subtitle: '书院主厅平望碧池与博约楼', description: '自挹清堂前轩平眺挹清池与挹清石桥，倒映北岸博约楼与坐春舻。', poeticQuote: '检诗书百卷通今博古，赏池水一泓正本清源。', cameraPos: [7.5, 2.4, 1.4], lookAt: [-2.2, 2.2, -4.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '花墙漏窗借沧浪', subtitle: '跨水互借双园框景', description: '由南门框取园内挹清池、濯缨处与博约楼书香清境。', poeticQuote: '沧浪一水隔尘嚣，旧筑山林未寂寥。', cameraPos: [0, 1.65, 20.6], lookAt: [-1.0, 2.0, -2.0], mode: 'framing' });
+    b.addViewpoint({ name: '坐春舻泊影听风', subtitle: '旱船临波望挹清堂', description: '自西北坐春舻船首东南望挹清石桥、东岸挹清堂与古桂满庭。', cameraPos: [-5.4, 2.0, -3.2], lookAt: [7.5, 2.2, 0.8], mode: 'viewpoint' });
+    b.addViewpoint({ name: '浩歌亭高览池山', subtitle: '西南山巅全景俯瞰', description: '高览可园三分水面、书院厅楼与环池曲廊。', cameraPos: [-14.2, 10.2, 13.5], lookAt: [0.5, 1.8, -0.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     // 畅园 (Chang Yuan — 螺蛳壳里做道场, 清代袖珍精园典范)
     case 'chang-yuan': {
     const b = new BlueprintBuilder('cy', 22, 1.5, 'paving');
-    b.paintEllipseWorld(0, 0.2, 5.2, 6.4, 'water', 0.12, 1.5);
-    b.paintEllipseWorld(-9.5, 7.8, 3.8, 3.4, 'mound', 0.14, 3.1); // 西南土石山 for 待月亭
+    // Intimate Central Jewel-Box Pond & SW Mound (22x22, world [-16.5,+16.5])
+    b.paintEllipseWorld(0, 0.2, 5.2, 6.0, 'water', 0.1, 1.5);
+    b.paintEllipseWorld(-9.4, 8.6, 3.4, 3.2, 'mound', 0.12, 3.1);
+
+    // Guarantee open water under 涤我尘襟 front piers (5.0, 0.8 => c=14, r=11) & dry paving for rear (7.5, 0.8 => c=16)
+    b.fillRect(10, 13, 12, 14, 'water');
+    b.fillRect(9, 15, 13, 17, 'paving');
+    // Precision-grounded abutments & open cove for 平石小曲桥 (0, 3.8, rot: 8, scale: 0.92)
+    // endA (-2.9, 3.7 => c=9, r=13) on West pier; center (0, 3.8 => c=11, r=13) over water; endB (+2.9, 3.9 => c=12, r=13) on East pier!
+    b.fillRect(12, 10, 15, 11, 'water');
+    b.fillRect(12, 7, 14, 9, 'paving');
+    b.fillRect(12, 12, 14, 14, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'east', moonGatePlaque: '畅园', latticePattern: 'begonia', useCloudWalls: true });
-    b.add('hall_main', 0, -10.2, { name: '桐华书屋', plaqueText: '桐华书屋', coupletUpper: '满园春色堪入画', coupletLower: '一池秋水总宜诗', rotation: 0, scale: 1.0, roofStyle: 'juanpeng', architecturalNote: '北岸核心主厅，南出临水月台，将小池全幅收于眼底。' });
-    b.add('study', -9.8, -1.8, { name: '留云山房', plaqueText: '留云山房', coupletUpper: '春秋多佳日', coupletLower: '山水有清音', rotation: 85, scale: 0.92, architecturalNote: '西岸倚山书轩，门悬名联「满园春色堪入画，一池秋水总宜诗」。' });
-    b.add('waterside_lounge', 8.8, 0.8, { name: '涤我尘襟', plaqueText: '涤我尘襟', rotation: -90, scale: 0.92, architecturalNote: '东岸临水小榭，三面环水，微风清波洗却尘嚣。' });
-    b.add('study', 8.5, 9.8, { name: '延晖成趣轩', plaqueText: '延晖成趣', rotation: -145, scale: 0.88 });
-    b.add('pavilion_hex', -9.5, 7.8, { name: '待月亭', plaqueText: '待月亭', rotation: 40, scale: 0.86, architecturalNote: '踞西南假山之巅，与东北桐华书屋成黄金对角线。' });
-    b.add('bridge_zigzag', 0, 1.5, { name: '平石小曲桥', rotation: 12, scale: 0.85 });
-    b.add('corridor_corner', -10.2, -10.2, { name: '西北环池曲廊', rotation: 0, scale: 0.92 });
-    b.add('rock_yellow_hill', -11.5, 5.2, { name: '西南山洞假山', scale: 1.0 });
-    b.add('rock_taihu_peak', -5.8, -5.8, { name: '太湖石峰', scale: 0.95 });
-    b.add('lotus_pond', -1.8, -1.8, { scale: 0.95 });
-    b.add('tree_maple', -7.2, 3.8, { name: '临水鸡爪槭', scale: 1.05 });
-    b.add('tree_osmanthus', 5.8, -9.2, { name: '百年古桂', scale: 1.05 });
-    b.add('tree_magnolia', 11.2, -7.8, { name: '白玉兰', scale: 1.02 });
-    b.add('tree_plum', -12.2, 11.2, { name: '百年腊梅', scale: 1.0 });
-    b.add('bamboo_grove', 11.8, 5.8, { scale: 1.05 });
-    b.add('lantern_stone', 2.6, -7.5, { scale: 0.88 });
-    b.tourPath = [[12.5, 0], [8.8, 0.8], [0, 1.5], [-8.2, 6.8], [-8.8, -1.8], [0, -7.5]];
-    b.addSightline('桐华书屋对角望待月亭', '对景', [0, 2.0, -7.8], [-9.5, 3.0, 7.8], '斜向对角拉深小园纵深，石桥碧波尽入画幅。');
+
+    // Core Jewel-Box Pavilions & Studios
+    b.add('hall_main', 0, -10.4, { name: '桐华书屋', plaqueText: '桐华书屋', coupletUpper: '满园春色堪入画', coupletLower: '一池秋水总宜诗', rotation: 0, scale: 0.98, roofStyle: 'juanpeng', architecturalNote: '北岸核心主厅，南出临水月台，将小池全幅收于眼底。' });
+    b.add('study', -10.2, -3.4, { name: '留云山房', plaqueText: '留云山房', coupletUpper: '春秋多佳日', coupletLower: '山水有清音', rotation: 85, scale: 0.9, architecturalNote: '西岸倚山书轩，静看闲云驻窗。' });
+    b.add('waterside_lounge', 6.2, 0.8, { name: '涤我尘襟', plaqueText: '涤我尘襟', rotation: -90, scale: 0.92, architecturalNote: '东岸临水船厅小榭，后坐东岸、前柱入水，清波洗尘。' });
+    b.add('study', 8.6, 10.4, { name: '延晖成趣轩', plaqueText: '延晖成趣', coupletUpper: '花如解语应多事', coupletLower: '石不能言最可人', rotation: -145, scale: 0.88 });
+    b.add('pavilion_hex', -9.4, 8.6, { name: '待月亭', plaqueText: '待月亭', yOffset: 1.05, rotation: 40, scale: 0.86, architecturalNote: '踞西南假山之巅，与东北桐华书屋成黄金对角线。' });
+    b.add('pavilion_half', 13.0, 5.4, { name: '惠风半亭', plaqueText: '惠风', rotation: -90, scale: 0.84, architecturalNote: '东壁依墙小亭，衔接东墙月门与延晖成趣轩。' });
+
+    // Grounded Bridge & Continuous Ring Corridor (环池复折游廊 — zero floating stubs!)
+    b.add('bridge_zigzag', 0, 3.8, { name: '平石小曲桥', rotation: 8, scale: 0.92 });
+    b.add('corridor_corner', -10.4, -10.4, { name: '西北环池曲廊', rotation: 0, scale: 0.94 });
+    b.add('corridor_straight', -5.6, -10.4, { name: '北廊西段', rotation: 0, scale: 0.94 });
+    b.add('corridor_straight', -10.4, -6.2, { name: '西廊北段', rotation: 90, scale: 0.84 });
+    b.add('corridor_straight', 4.8, -10.4, { name: '北廊东段', rotation: 0, scale: 0.94 });
+    b.add('corridor_corner', 9.6, -10.4, { name: '东北环池转廊', rotation: -90, scale: 0.94 });
+    b.add('corridor_straight', 9.6, -5.4, { name: '东岸复折廊', rotation: 90, scale: 0.98 });
+    b.add('corridor_straight', -3.6, 10.6, { name: '南岸曲廊西', rotation: 0, scale: 0.98 });
+    b.add('corridor_straight', 1.4, 10.6, { name: '南岸曲廊东', rotation: 0, scale: 0.98 });
+
+    // Rockeries (Zero Building Overlaps!) & Four-Season Flora
+    b.add('rock_yellow_hill', -10.8, 2.8, { name: '西南山洞假山', scale: 0.94 });
+    b.add('rock_taihu_peak', -5.8, -6.6, { name: '太湖石峰', scale: 0.88 });
+    b.add('rock_scatter', 3.4, 7.2, { name: '南庭置石', scale: 0.82 });
+
+    b.add('lotus_pond', -1.8, -1.6, { scale: 0.95 });
+    b.add('lotus_pond', 2.0, 0.2, { scale: 0.92 });
+    b.add('tree_maple', -6.8, 4.4, { name: '临水鸡爪槭', scale: 1.04 });
+    b.add('tree_osmanthus', 5.8, -6.8, { name: '百年古桂', scale: 1.05 });
+    b.add('tree_magnolia', 12.6, -7.8, { name: '白玉兰', scale: 1.04 });
+    b.add('tree_plum', -13.0, 12.2, { name: '百年腊梅', scale: 1.02 });
+    b.add('tree_pine', -13.4, -12.8, { scale: 1.08 });
+    b.add('tree_willow', -5.4, -2.6, { scale: 1.04 });
+    b.add('bamboo_grove', 13.0, 10.2, { scale: 1.06 });
+    b.add('bamboo_grove', 13.0, -13.2, { scale: 1.08 });
+    b.add('plant_banana', 1.8, 13.2, { scale: 0.96 });
+
+    b.add('lantern_stone', 2.6, -7.2, { scale: 0.88 });
+    b.add('lantern_stone', -2.6, -7.2, { scale: 0.88 });
+    b.add('lantern_stone', -3.6, 5.4, { scale: 0.86 });
+    b.add('lantern_stone', 3.6, 5.4, { scale: 0.86 });
+    b.add('lantern_stone', 12.2, 1.2, { scale: 0.88 });
+    b.add('stone_table', -5.2, 13.0, { scale: 0.88 });
+    b.add('stone_table', 12.4, -2.6, { scale: 0.86 });
+
+    b.tourPath = [
+      [12.5, 0.8], [9.6, -5.4], [0, -7.4], [-10.2, -6.2], [-3.2, 3.8],
+      [0, 3.8], [3.2, 3.8], [8.6, 7.6], [-3.6, 10.6], [-8.8, 7.2],
+    ];
+    b.paintPath([[13.5, 0], [9.6, -10.4], [-10.4, -10.4], [-10.4, -3.4], [-3.2, 3.8]], 'path', 0.9);
+    b.paintPath([[3.2, 3.8], [8.6, 10.4], [-3.6, 10.6], [-8.8, 8.6]], 'path', 0.9);
+
+    b.addSightline('桐华书屋对角望待月亭', '对景', [0, 2.0, -7.8], [-9.4, 3.0, 8.6], '斜向对角拉深小园纵深，曲桥碧波尽入画幅。');
+    b.addSightline('东月门框畅园池影', '框景', [17.8, 1.65, 0], [-1.5, 1.8, -1.5], '东门洞收纳涤我尘襟、小池与桐华书屋。');
+
     b.addViewpoint({ name: '桐华书屋对角望亭', subtitle: '小中见大 · 黄金对角线', description: '自桐华书屋前庭斜望碧池曲桥、涤我尘襟水榭与山巅待月亭。', poeticQuote: '满园春色堪入画，一池秋水总宜诗。', cameraPos: [1.5, 2.2, -7.0], lookAt: [-3.5, 2.0, 4.2], mode: 'viewpoint' });
-    b.addViewpoint({ name: '东月门框畅园池影', subtitle: '一门收尽袖珍山水', description: '立于东墙月洞门外，一池清波、平桥与桐华书屋豁然入框。', cameraPos: [17.8, 1.65, 0], lookAt: [-1.5, 1.8, -1.5], mode: 'framing' });
+    b.addViewpoint({ name: '东月门框畅园池影', subtitle: '一门收尽袖珍山水', description: '立于东墙月洞门外，一池清波、平石小曲桥与桐华书屋豁然入框。', cameraPos: [17.8, 1.65, 0], lookAt: [-1.5, 1.8, -1.5], mode: 'framing' });
+    b.addViewpoint({ name: '涤我尘襟平望小池', subtitle: '水榭凭栏 · 留云山房对景', description: '立于东岸涤我尘襟船厅西望碧池莲叶、西山洞壑与留云山房。', poeticQuote: '春秋多佳日，山水有清音', cameraPos: [4.2, 2.0, 0.8], lookAt: [-8.2, 2.0, -1.2], mode: 'viewpoint' });
+    b.addViewpoint({ name: '待月亭巅俯察幽池', subtitle: '西南山巅纵览清代精园', description: '自西南高亭俯瞰畅园环池复折游廊与玲珑水庭。', cameraPos: [-11.8, 8.8, 11.6], lookAt: [1.0, 1.6, -1.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     // 曲园 (Qu Yuan — 俞樾故居, 前宅后园 L形曲尺布局)
     case 'qu-yuan': {
     const b = new BlueprintBuilder('qy', 22, 1.5, 'paving');
-    // Winding narrow crescent creek on west side
-    b.paintEllipseWorld(-6.8, 1.2, 3.2, 6.2, 'water', 0.14, 2.7);
-    b.paintEllipseWorld(6.5, -9.2, 4.5, 3.2, 'moss', 0.08, 1.4); // 小竹里馆 courtyard
+    // Winding narrow crescent creek on West side + 竹里馆 Moss Court (22x22, world [-16.5,+16.5])
+    b.paintEllipseWorld(-6.6, 1.2, 2.8, 5.8, 'water', 0.1, 2.7);
+    b.paintEllipseWorld(7.2, -9.8, 4.2, 3.0, 'moss', 0.08, 1.4);
+
+    // Precision-grounded East-West bridge abutments & creek channel for 曲水小桥 (-6.6, 1.8, rot: 0, scale: 0.86)
+    // endA (-9.1, 1.8 => c=4, r=12) on West bank; center (-6.6, 1.8 => c=6, r=12) over water; endB (-4.1, 1.8 => c=8, r=12) on East bank!
+    b.fillRect(9, 6, 14, 7, 'water');
+    b.fillRect(11, 3, 13, 5, 'paving');
+    b.fillRect(11, 8, 13, 9, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '曲园', latticePattern: 'ice_crack', useCloudWalls: true });
-    // Southeast residential halls (前宅五进)
-    b.add('hall_main', 6.2, 4.2, { name: '春在堂', plaqueText: '春在堂', rotation: 180, scale: 0.96, visualVariant: 'courtyard_hall', architecturalNote: '悬曾国藩手书「春在堂」匾，为晚清经学大师俞樾著书立说主厅。' });
-    b.add('hall_main', 6.2, 11.5, { name: '乐知堂', plaqueText: '乐知堂', rotation: 180, scale: 0.92, visualVariant: 'courtyard_hall' });
+
+    // Southeast Residential Halls (前宅五进)
+    b.add('hall_main', 6.6, 4.2, { name: '春在堂', plaqueText: '春在堂', coupletUpper: '花落春仍在', coupletLower: '天高日自明', rotation: 180, scale: 0.96, visualVariant: 'courtyard_hall', architecturalNote: '悬曾国藩手书「春在堂」匾，为晚清经学大师俞樾著书立说主厅。' });
+    b.add('hall_main', 6.6, 11.4, { name: '乐知堂', plaqueText: '乐知堂', coupletUpper: '且住为佳何必穷胜事', coupletLower: '集思广益岂惟助清谈', rotation: 180, scale: 0.92, visualVariant: 'courtyard_hall' });
     // Dividing wall with moon gate between house & L-shaped garden
     b.add('gate_moon', 1.8, -2.5, { name: '曲园内月门', plaqueText: '曲则全', rotation: 0, scale: 0.95 });
     b.add('wall_lattice', 6.4, -2.5, { rotation: 0, latticePattern: 'ice_crack', scale: 0.95 });
-    // North & West L-shaped garden (回峰阁, 曲水亭, 达斋, 小竹里馆)
-    b.add('tower', -11.5, -2.5, { name: '回峰阁', plaqueText: '回峰阁', rotation: 90, scale: 0.92 });
-    b.add('pavilion_hex', -8.2, 9.2, { name: '曲水亭', plaqueText: '曲水亭', rotation: 35, scale: 0.88 });
-    b.add('study', -3.2, -9.8, { name: '达斋', plaqueText: '达斋', rotation: 0, scale: 0.9 });
-    b.add('study', 6.8, -9.8, { name: '小竹里馆', plaqueText: '小竹里馆', rotation: 0, scale: 0.88 });
-    b.add('bridge_arch', -6.8, 1.8, { name: '曲水小桥', rotation: 90, scale: 0.78 });
-    b.add('corridor_corner', -10.5, -9.8, { name: '诗碑曲廊', rotation: 90, scale: 0.92 });
-    b.add('rock_taihu_peak', -3.2, -3.5, { name: '回峰太湖石', scale: 1.05 });
-    b.add('rock_scatter', -10.5, 4.5, { scale: 0.92 });
-    b.add('lotus_pond', -6.8, -1.5, { scale: 0.9 });
-    b.add('bamboo_grove', 10.8, -8.5, { name: '小竹里修竹', scale: 1.15 });
-    b.add('bamboo_grove', 3.2, -10.8, { scale: 1.1 });
-    b.add('tree_plum', -11.8, 9.8, { name: '古腊梅', scale: 1.05 });
-    b.add('plant_banana', 10.5, -4.5, { scale: 1.0 });
-    b.add('tree_maple', -1.8, 9.8, { scale: 1.05 });
-    b.tourPath = [[6.2, 14.5], [1.8, -2.5], [6.8, -6.5], [-3.2, -6.5], [-6.8, 1.8], [-8.2, 7.2]];
-    b.addSightline('曲水亭望回峰阁', '对景', [-8.2, 1.8, 7.2], [-11.5, 3.0, -2.5], '曲尺西园以弯月细池串联曲水亭与回峰阁。');
-    b.addViewpoint({ name: '曲水亭畔望回峰', subtitle: '曲尺西园核心山水视角', description: '立于曲水亭前，弯月细池绕石而流，湖石峰掩映回峰阁。', poeticQuote: '小小园林曲尺形，回峰阁外竹青青。', cameraPos: [-4.8, 2.2, 5.8], lookAt: [-8.8, 2.2, -2.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '小竹里馆洞门框影', subtitle: '粉墙修竹经典文人画框', description: '由曲园内月门窥望小竹里馆翠竹与湖石疏影。', poeticQuote: '曲则全，枉则直。', cameraPos: [1.8, 1.65, 0.6], lookAt: [5.2, 1.8, -8.5], mode: 'framing' });
+    b.add('wall_lattice', 11.0, -2.5, { rotation: 0, latticePattern: 'begonia', scale: 0.95 });
+
+    // North & West L-Shaped Scholar's Garden (回峰阁, 曲水亭, 认春轩, 达斋, 小竹里馆)
+    b.add('tower', -11.8, -2.5, { name: '回峰阁', plaqueText: '回峰阁', rotation: 90, scale: 0.92 });
+    b.add('pavilion_hex', -8.2, 9.6, { name: '曲水亭', plaqueText: '曲水亭', rotation: 35, scale: 0.88 });
+    b.add('study', -1.6, 11.2, { name: '认春轩', plaqueText: '认春轩', rotation: 180, scale: 0.86, roofStyle: 'juanpeng', architecturalNote: '西园南隅花轩，凭窗春色满径。' });
+    b.add('study', -3.2, -10.2, { name: '达斋', plaqueText: '达斋', rotation: 0, scale: 0.9 });
+    b.add('study', 7.4, -10.2, { name: '小竹里馆', plaqueText: '小竹里馆', rotation: 0, scale: 0.88 });
+
+    // Grounded Bridge & Continuous Connected 诗碑曲廊 Chain (zero stubs!)
+    b.add('bridge_arch', -6.6, 1.8, { name: '曲水小桥', rotation: 0, scale: 0.86 });
+    b.add('corridor_corner', -11.8, -10.2, { name: '诗碑曲廊', rotation: 0, scale: 0.92 });
+    b.add('corridor_straight', -7.4, -10.2, { name: '北壁诗碑廊西', rotation: 0, scale: 0.9 });
+    b.add('corridor_straight', 2.0, -10.2, { name: '竹里连廊', rotation: 0, scale: 0.92 });
+    b.add('corridor_straight', -11.8, 3.6, { name: '西岸曲廊', rotation: 90, scale: 0.98 });
+    b.add('corridor_corner', -11.8, 8.6, { name: '曲水南转廊', rotation: 90, scale: 0.88 });
+
+    // Rockeries (Zero Building Overlaps!), Four-Season Flora & Ornaments
+    b.add('rock_taihu_peak', -3.2, -3.8, { name: '回峰太湖石', scale: 1.02 });
+    b.add('rock_scatter', -2.6, 5.2, { name: '东岸湖石', scale: 0.86 });
+    b.add('rock_taihu_peak', 12.2, -6.2, { name: '竹里峰石', scale: 0.92 });
+
+    b.add('lotus_pond', -6.6, -1.6, { scale: 0.9 });
+    b.add('lotus_pond', -6.6, 4.8, { scale: 0.86 });
+    b.add('bamboo_grove', 12.4, -9.8, { name: '小竹里修竹', scale: 1.15 });
+    b.add('bamboo_grove', 3.4, -12.8, { scale: 1.1 });
+    b.add('bamboo_grove', -13.6, -13.2, { scale: 1.12 });
+    b.add('tree_plum', -12.6, 12.4, { name: '古腊梅', scale: 1.05 });
+    b.add('tree_pine', -8.4, -6.8, { scale: 1.08 });
+    b.add('tree_willow', -4.2, -0.4, { scale: 1.06 });
+    b.add('tree_osmanthus', 12.8, 7.6, { scale: 1.06 });
+    b.add('tree_maple', -1.8, 7.4, { scale: 1.04 });
+    b.add('plant_banana', 10.8, -5.2, { scale: 1.0 });
+    b.add('plant_banana', 1.8, 12.6, { scale: 0.96 });
+
+    b.add('lantern_stone', 1.8, 0.6, { scale: 0.88 });
+    b.add('lantern_stone', -3.4, 2.8, { scale: 0.86 });
+    b.add('lantern_stone', -8.8, 3.2, { scale: 0.86 });
+    b.add('lantern_stone', 2.4, -6.8, { scale: 0.88 });
+    b.add('lantern_stone', 2.4, 13.8, { scale: 0.88 });
+    b.add('stone_table', 6.8, -6.4, { scale: 0.88 });
+    b.add('stone_table', -5.2, 11.4, { scale: 0.86 });
+
+    b.tourPath = [
+      [6.6, 14.5], [1.8, 2.2], [1.8, -2.5], [7.4, -6.5], [-3.2, -6.5],
+      [-4.1, 1.8], [-6.6, 1.8], [-9.1, 1.8], [-11.8, 3.6], [-8.2, 6.8], [-1.6, 8.2],
+    ];
+    b.paintPath([[6.6, 14.8], [1.8, 10.6], [1.8, -6.8], [7.4, -6.8]], 'path', 0.9);
+    b.paintPath([[1.8, -6.8], [-11.8, -10.2], [-11.8, 8.6], [-8.2, 8.6], [-1.6, 8.6]], 'path', 0.9);
+    b.paintPath([[-11.8, 1.8], [-9.1, 1.8]], 'path', 0.85);
+    b.paintPath([[-4.1, 1.8], [1.8, 1.8]], 'path', 0.85);
+
+    b.addSightline('曲水亭望回峰阁', '对景', [-8.2, 1.8, 7.2], [-11.8, 3.0, -2.5], '曲尺西园以弯月细池与曲水小桥串联曲水亭与回峰阁。');
+    b.addSightline('小竹里馆洞门框影', '框景', [1.8, 1.65, 0.6], [6.4, 1.8, -9.2], '由曲园内月门窥望小竹里馆翠竹与湖石疏影。');
+
+    b.addViewpoint({ name: '曲水亭畔望回峰', subtitle: '曲尺西园核心山水视角', description: '立于曲水亭前，弯月细池绕石而流，曲水小桥跨溪而过，湖石峰掩映回峰阁。', poeticQuote: '小小园林曲尺形，回峰阁外竹青青。', cameraPos: [-4.6, 2.2, 5.8], lookAt: [-8.8, 2.2, -2.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '小竹里馆洞门框影', subtitle: '粉墙修竹经典文人画框', description: '由曲园内月门窥望小竹里馆翠竹与湖石疏影。', poeticQuote: '曲则全，枉则直。', cameraPos: [1.8, 1.65, 0.6], lookAt: [5.8, 1.8, -8.5], mode: 'framing' });
+    b.addViewpoint({ name: '达斋南望曲水石桥', subtitle: '经学书斋 · 溪桥柳岸', description: '自达斋前庭南望弯月细溪、青石拱桥与曲水亭飞檐。', poeticQuote: '花落春仍在，天高日自明', cameraPos: [-4.2, 2.1, -6.2], lookAt: [-6.8, 1.8, 4.2], mode: 'viewpoint' });
+    b.addViewpoint({ name: '回峰阁俯瞰曲尺园', subtitle: '高览前宅后园精巧格局', description: '自西侧回峰阁高处纵览曲园L形西园北庭与春在堂大宅。', cameraPos: [-13.2, 9.2, -10.8], lookAt: [1.5, 1.8, 2.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     // 寒山寺 (Han Shan Si — 古运河照壁 + 大雄宝殿 + 六角钟楼 + 唐风普明宝塔)
     case 'hanshan-si': {
     const b = new BlueprintBuilder('hss', 28, 1.5, 'paving');
-    // Western Grand Canal river outside the west entrance + inner pagoda courtyard lotus pond
-    b.fillRect(0, 0, 27, 4, 'water');
-    b.paintEllipseWorld(10.5, -7.8, 4.5, 3.6, 'water', 0.12, 2.2);
-    b.paintEllipseWorld(12.2, 0.5, 4.8, 5.2, 'mound', 0.12, 3.5); // Pagoda courtyard terrace mound
+    // Western Grand Canal Towpath (c=0..1), Grand Canal Water (c=2..4), Inner Pagoda Pond & Mound (28x28, world [-21,+21])
+    b.fillRect(0, 0, 27, 1, 'paving'); // 枫桥古街西岸石堤 (grounds 解脱桥 west abutment!)
+    b.fillRect(0, 2, 27, 4, 'water'); // 京杭古运河
+    b.fillRect(0, 5, 27, 6, 'paving'); // 寒山寺山门码头 (grounds 解脱桥 east abutment!)
+    b.paintEllipseWorld(10.5, -6.8, 4.2, 3.2, 'water', 0.1, 2.2);
+    b.paintEllipseWorld(12.2, 0.5, 4.6, 5.0, 'mound', 0.1, 3.5);
 
     b.addPerimeterWalls({ skipWest: true, minZ: -19.5, moonGateOn: 'south', moonGatePlaque: '妙利宗风', latticePattern: 'swastika', useCloudWalls: true });
-    // Grand Canal front screen wall & stone bridge 解脱桥
-    b.add('bridge_arch', -14.8, 0, { name: '解脱桥', rotation: 0, scale: 1.08 });
+
+    // Grounded Grand Canal Stone Bridge 解脱桥 (west end -18.8 [c=1] on Towpath, center -15.7 [c=3] over Canal, east end -12.6 [c=5] on Temple Quay!)
+    b.add('bridge_arch', -15.7, 0, { name: '解脱桥', rotation: 0, scale: 1.06 });
     b.add('wall_white', -10.8, 0, { name: '寒山寺照壁', plaqueText: '寒山寺', rotation: 90, scale: 1.15, visualVariant: 'cloud_wall' });
-    // Central temple axis (facing west toward Grand Canal)
-    b.add('hall_main', -2.5, 0, { name: '大雄宝殿', plaqueText: '妙利宗风', coupletUpper: '夜半钟声传千载', coupletLower: '枫桥一曲动吴天', rotation: -90, scale: 1.18, timberFinish: 'vermilion', visualVariant: 'courtyard_hall' });
-    // South courtyard: 钟楼 + 花篮厅
-    b.add('pavilion_hex', -2.5, 11.2, { name: '寒山寺钟楼', plaqueText: '钟楼', scale: 1.15, timberFinish: 'vermilion', architecturalNote: '双层六角钟楼，除夕夜半钟声传遍姑苏。' });
-    b.add('hall_mandarin', 7.2, 11.8, { name: '花篮厅·枫江第一楼', plaqueText: '枫江第一楼', rotation: 180, scale: 1.02 });
-    // North courtyard: 诗碑长廊
-    b.add('corridor_straight', -2.5, -11.2, { name: '诗碑长廊', plaqueText: '枫桥夜泊碑', rotation: 0, scale: 1.25 });
-    b.add('wall_lattice', 3.5, -11.2, { name: '碑廊万字漏窗', rotation: 0, latticePattern: 'swastika' });
-    // East courtyard: 唐风五层普明宝塔!
-    b.add('tower', 12.2, 0.5, { name: '普明宝塔', plaqueText: '普明宝塔', rotation: -90, scale: 1.22, timberFinish: 'vermilion', visualVariant: 'pagoda', architecturalNote: '仿唐五层四面楼阁式方塔，领起寒山寺天际线。' });
-    b.add('rock_yellow_hill', 7.5, -2.5, { name: '塔院须弥山石', scale: 1.08 });
-    b.add('lotus_pond', 10.5, -7.8, { scale: 1.12 });
-    // Iconic 江枫 red maples, willows, pines & ginkgo along the canal and courtyard
-    b.add('tree_maple', -11.5, 6.8, { name: '江枫古红枫', scale: 1.28 });
-    b.add('tree_maple', -11.5, -6.8, { name: '枫桥红枫', scale: 1.25 });
-    b.add('tree_maple', 15.8, -8.5, { name: '塔院银杏红枫', scale: 1.22 });
-    b.add('tree_pine', 4.5, 4.5, { name: '大殿古柏', scale: 1.25 });
-    b.add('tree_pine', 4.5, -4.5, { name: '禅院罗汉松', scale: 1.22 });
-    b.add('tree_willow', -11.8, 12.5, { name: '运河垂柳', scale: 1.2 });
-    b.add('bamboo_grove', 16.5, 9.8, { scale: 1.2 });
-    b.add('lantern_stone', -6.8, 3.2);
-    b.add('lantern_stone', -6.8, -3.2);
-    b.tourPath = [[-9.5, 3.5], [-6.5, 0], [-2.5, 7.2], [7.2, 7.5], [7.5, 0.5], [-2.5, -8.5]];
-    b.addSightline('运河照壁望唐塔', '对景', [-9.2, 2.4, 4.2], [12.2, 6.5, 0.5], '西望大雄宝殿飞檐与普明宝塔叠影，重现千年夜泊诗境。');
+
+    // Central Temple Axis (facing West toward Grand Canal)
+    b.add('hall_main', -2.5, 0, { name: '大雄宝殿', plaqueText: '妙利宗风', coupletUpper: '夜半钟声传千载', coupletLower: '枫桥一曲动吴天', rotation: -90, scale: 1.16, timberFinish: 'vermilion', visualVariant: 'courtyard_hall' });
+    // South Courtyard: 钟楼 + 花篮厅 + 藏经楼
+    b.add('pavilion_hex', -2.5, 11.4, { name: '寒山寺钟楼', plaqueText: '钟楼', scale: 1.14, timberFinish: 'vermilion', architecturalNote: '双层六角钟楼，除夕夜半钟声传遍姑苏。' });
+    b.add('hall_mandarin', 6.8, 12.2, { name: '花篮厅·枫江第一楼', plaqueText: '枫江第一楼', rotation: 180, scale: 1.0 });
+    b.add('study', 15.2, 12.6, { name: '藏经阁', plaqueText: '藏经阁', rotation: -135, scale: 0.9, timberFinish: 'vermilion', architecturalNote: '东南禅林书楼，与花篮厅、普明宝塔相呼应。' });
+    // North Courtyard: 寒拾殿 (grounding NE quadrant!) + Connected 诗碑长廊
+    b.add('hall_main', 12.2, -13.4, { name: '寒拾殿', plaqueText: '和合祖庭', coupletUpper: '寒山拾得本同心', coupletLower: '和合二仙留古迹', rotation: 0, scale: 0.98, timberFinish: 'vermilion', architecturalNote: '东北祖师殿，尊寒山、拾得为和合二仙，坐北朝南俯望塔院荷池。' });
+    // Continuous Connected 诗碑长廊 & West Canal Galleries (zero stubs!)
+    b.add('corridor_corner', -10.2, -12.4, { name: '碑廊西转角', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', -5.0, -12.4, { name: '诗碑长廊西', plaqueText: '枫桥夜泊碑', rotation: 0, scale: 1.04 });
+    b.add('corridor_straight', 0.0, -12.4, { name: '诗碑长廊中', rotation: 0, scale: 1.04 });
+    b.add('corridor_straight', 5.0, -12.4, { name: '诗碑长廊东', rotation: 0, scale: 1.04 });
+    b.add('wall_lattice', 2.4, -10.6, { name: '碑廊万字漏窗', rotation: 0, latticePattern: 'swastika' });
+    b.add('corridor_straight', -10.2, -7.2, { name: '运河西廊北', rotation: 90, scale: 1.0 });
+    b.add('corridor_straight', -10.2, 7.2, { name: '运河西廊南', rotation: 90, scale: 1.0 });
+    b.add('corridor_corner', -10.2, 12.2, { name: '钟楼西转廊', rotation: 90, scale: 0.96 });
+    b.add('corridor_straight', -6.0, 12.2, { name: '钟楼连廊', rotation: 0, scale: 0.82 });
+
+    // East Courtyard: 唐风五层普明宝塔!
+    b.add('tower', 12.2, 0.5, { name: '普明宝塔', plaqueText: '普明宝塔', rotation: -90, scale: 1.2, timberFinish: 'vermilion', visualVariant: 'pagoda', architecturalNote: '仿唐五层四面楼阁式方塔，领起寒山寺天际线。' });
+    // Zero-overlap Temple Rockeries
+    b.add('rock_yellow_hill', 5.2, -4.8, { name: '塔院须弥山石', scale: 1.02 });
+    b.add('rock_taihu_peak', 5.4, 5.4, { name: '禅庭湖石峰', scale: 1.04 });
+    b.add('lotus_pond', 10.5, -6.8, { scale: 1.1 });
+    b.add('lotus_pond', -15.6, -9.2, { scale: 1.15 });
+    b.add('lotus_pond', -15.6, 9.2, { scale: 1.15 });
+
+    // Iconic 江枫 Red Maples, Willows, Ancient Pines & Ginkgo
+    b.add('tree_maple', -12.2, 6.2, { name: '江枫古红枫', scale: 1.26 });
+    b.add('tree_maple', -12.2, -6.2, { name: '枫桥红枫', scale: 1.24 });
+    b.add('tree_maple', 16.4, -7.8, { name: '塔院银杏红枫', scale: 1.22 });
+    b.add('tree_maple', -19.2, 6.5, { name: '西堤江枫', scale: 1.2 });
+    b.add('tree_pine', 4.2, 1.2, { name: '大殿古柏', scale: 1.22 });
+    b.add('tree_pine', 17.6, -15.6, { name: '寒拾古松', scale: 1.2 });
+    b.add('tree_osmanthus', 16.8, 6.2, { name: '塔院金桂', scale: 1.16 });
+    b.add('tree_willow', -12.4, 13.8, { name: '运河垂柳', scale: 1.2 });
+    b.add('tree_willow', -19.2, -7.2, { name: '古街垂柳', scale: 1.18 });
+    b.add('tree_plum', -6.8, -16.2, { scale: 1.1 });
+    b.add('bamboo_grove', 17.8, 16.6, { scale: 1.18 });
+    b.add('bamboo_grove', 17.8, -1.8, { scale: 1.16 });
+    b.add('plant_banana', 2.2, 15.2, { scale: 1.02 });
+
+    b.add('lantern_stone', -19.0, 2.4, { scale: 0.94 });
+    b.add('lantern_stone', -19.0, -2.4, { scale: 0.94 });
+    b.add('lantern_stone', -6.8, 3.2, { scale: 0.96 });
+    b.add('lantern_stone', -6.8, -3.2, { scale: 0.96 });
+    b.add('lantern_stone', 7.4, 2.4, { scale: 0.96 });
+    b.add('lantern_stone', 7.4, -1.4, { scale: 0.96 });
+    b.add('stone_table', 11.4, 8.2, { scale: 0.94 });
+    b.add('stone_table', -5.4, -8.4, { scale: 0.92 });
+
+    b.tourPath = [
+      [-19.2, 0], [-15.7, 0], [-12.2, 0], [-8.2, 3.5], [-2.5, 6.8], [6.8, 7.6],
+      [7.8, 0.5], [12.2, -9.8], [0, -9.2], [-10.2, -7.2],
+    ];
+    b.paintPath([[-19.2, -14.0], [-19.2, 14.0]], 'path', 0.95);
+    b.paintPath([[-12.4, 0], [-8.0, 0], [-8.0, 12.2], [15.2, 12.6], [7.8, 0.5], [12.2, -10.8], [-10.2, -12.4], [-10.2, 12.2]], 'path', 0.95);
+
+    b.addSightline('运河照壁望唐塔', '对景', [-8.8, 2.4, 4.2], [12.2, 6.5, 0.5], '西望大雄宝殿飞檐与普明宝塔叠影，重现千年夜泊诗境。');
+    b.addSightline('碑廊花窗窥钟楼', '框景', [2.4, 1.65, -13.2], [-2.5, 2.2, 11.4], '自碑廊万字漏窗框取南院六角钟楼与江枫。');
+
     b.addViewpoint({ name: '运河照壁望唐塔', subtitle: '古运河江枫与普明宝塔构图', description: '立于解脱桥东岸望向明黄照壁、大雄宝殿与巍峨普明宝塔。', poeticQuote: '姑苏城外寒山寺，夜半钟声到客船。', cameraPos: [-7.5, 4.2, 7.8], lookAt: [5.5, 4.5, 0.2], mode: 'viewpoint' });
-    b.addViewpoint({ name: '碑廊花窗窥钟楼', subtitle: '诗碑长廊框景视角', description: '自碑廊万字漏窗望向南院六角钟楼与江枫。', poeticQuote: '月落乌啼霜满天，江枫渔火对愁眠。', cameraPos: [3.5, 1.65, -13.8], lookAt: [-1.5, 2.2, 9.5], mode: 'framing' });
-    b.addViewpoint({ name: '塔院高瞰禅林秋色', subtitle: '普明宝塔俯瞰古寺全貌', description: '高览寒山寺粉墙黛瓦、红枫古柏与普明宝塔。', cameraPos: [15.5, 14.2, -13.5], lookAt: [-1.0, 2.5, 0.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '碑廊花窗窥钟楼', subtitle: '诗碑长廊框景视角', description: '自碑廊万字漏窗望向南院六角钟楼与江枫。', poeticQuote: '月落乌啼霜满天，江枫渔火对愁眠。', cameraPos: [2.4, 1.65, -13.4], lookAt: [-1.5, 2.2, 9.5], mode: 'framing' });
+    b.addViewpoint({ name: '古运河解脱桥望寒山', subtitle: '枫桥古街 · 运河拱桥入寺', description: '立于古运河西堤望向解脱石桥、江枫垂柳、寒山寺照壁与巍峨普明宝塔。', cameraPos: [-19.4, 2.5, 5.4], lookAt: [2.5, 3.2, -0.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '塔院高瞰禅林秋色', subtitle: '普明宝塔俯瞰古寺全貌', description: '高览寒山寺粉墙黛瓦、红枫古柏、寒拾殿与普明宝塔。', cameraPos: [15.5, 14.2, -13.5], lookAt: [-1.0, 2.5, 0.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
 
     // 严家花园 (Yanjia Garden — 前宅五进明式楠木尚贤堂 + 春夏秋冬四季小园)
     case 'yanjia-huayuan': {
     const b = new BlueprintBuilder('yjy', 28, 1.5, 'paving');
-    b.paintEllipseWorld(-9.2, 0.2, 5.8, 4.8, 'water', 0.13, 1.8); // 夏景区荷池
-    b.paintEllipseWorld(-4.8, -1.8, 3.2, 2.8, 'mound', 0.14, 2.4); // 洞天假山
-    b.paintEllipseWorld(-11.5, 11.2, 4.5, 4.2, 'moss', 0.08, 1.1); // 春景区
+    // Summer Pond, Cave Mountain & Spring Moss Court (28x28, world [-21,+21])
+    b.paintEllipseWorld(-9.4, -0.2, 5.4, 4.6, 'water', 0.1, 1.8);
+    b.paintEllipseWorld(-4.6, -1.8, 3.0, 2.6, 'mound', 0.12, 2.4);
+    b.paintEllipseWorld(-11.5, 11.8, 4.5, 4.2, 'moss', 0.08, 1.1);
+
+    // Guarantee open water under 夏园水榭 front piers (-12.0, -2.6 => c=6, r=12) & dry paving for rear (-14.4, -3.8 => c=4, r=11)
+    b.fillRect(11, 6, 15, 8, 'water');
+    b.fillRect(10, 3, 12, 5, 'paving');
+    // Precision-grounded abutments & open cove for 夏园曲桥 (-9.0, 2.2, rot: 26, scale: 0.95)
+    // endA (-11.9, 3.1 => c=6, r=16) on West shore; center (-9.0, 2.2 => c=8, r=15) over water; endB (-6.1, 1.3 => c=9, r=14) on East rock shore!
+    b.fillRect(16, 4, 17, 6, 'paving');
+    b.fillRect(14, 9, 16, 11, 'paving');
+
     b.addPerimeterWalls({ moonGateOn: 'south', moonGatePlaque: '羡园', latticePattern: 'begonia', useCloudWalls: true });
-    // Central-East 5-jin mansion axis
-    b.add('hall_main', 8.8, 12.2, { name: '怡宾厅·门厅', plaqueText: '羡园', rotation: 180, scale: 1.0, visualVariant: 'courtyard_hall' });
-    b.add('hall_mandarin', 8.8, 2.2, { name: '尚贤堂（明代全楠木大厅）', plaqueText: '尚贤堂', coupletUpper: '结德言而为佩', coupletLower: '援雅范以自绥', rotation: 180, scale: 1.12, timberFinish: 'nanmu', visualVariant: 'courtyard_hall' });
-    b.add('tower', 8.8, -10.8, { name: '明是楼·眺农楼', plaqueText: '眺农楼', rotation: 0, scale: 1.04, visualVariant: 'courtyard_hall' });
-    // Dividing lattice wall + flower gate between mansion & 4-season gardens
+
+    // Central-East 5-Jin Mansion Axis
+    b.add('hall_main', 8.8, 12.4, { name: '怡宾厅·门厅', plaqueText: '羡园', rotation: 180, scale: 1.0, visualVariant: 'courtyard_hall' });
+    b.add('hall_mandarin', 9.4, 2.2, { name: '尚贤堂（明代全楠木大厅）', plaqueText: '尚贤堂', coupletUpper: '结德言而为佩', coupletLower: '援雅范以自绥', rotation: 180, scale: 1.08, timberFinish: 'nanmu', visualVariant: 'courtyard_hall' });
+    b.add('tower', 8.8, -10.8, { name: '明是楼·眺农楼', plaqueText: '眺农楼', coupletUpper: '阁邻佛寺经盈耳', coupletLower: '窗对灵岩翠满晴', rotation: 0, scale: 1.02, visualVariant: 'courtyard_hall' });
+
+    // Complete Dividing Lattice Wall + Flower Gate between Mansion & Four-Season Gardens
+    b.add('wall_lattice', 2.2, 11.4, { rotation: 90, latticePattern: 'swastika' });
     b.add('wall_lattice', 2.2, 6.2, { rotation: 90, latticePattern: 'begonia' });
     b.add('gate_begonia', 2.2, 1.2, { name: '四季园花洞门', plaqueText: '四季幽芳', rotation: 90 });
     b.add('wall_lattice', 2.2, -5.2, { rotation: 90, latticePattern: 'ice_crack' });
-    // Spring / Summer / Autumn / Winter Season Gardens on the West!
-    b.add('study', -10.8, 11.5, { name: '友于书屋（春景区）', plaqueText: '友于书屋', rotation: 145, scale: 0.94 });
-    b.add('waterside_lounge', -14.8, 0.2, { name: '夏园水榭', plaqueText: '洞天碧鲜', rotation: 90, scale: 0.96 });
-    b.add('bridge_zigzag', -9.2, 0.5, { name: '夏园曲桥', rotation: 15, scale: 0.9 });
-    b.add('hall_main', -9.5, -10.5, { name: '闻木樨香堂（秋景区）', plaqueText: '闻木樨香', coupletUpper: '奇石尽含千古秀', coupletLower: '桂花香动万山秋', rotation: 0, scale: 0.98 });
-    b.add('pavilion_square', -1.8, -13.2, { name: '冬梅赏雪亭（冬景区）', plaqueText: '冬梅亭', rotation: 0, scale: 0.88 });
-    b.add('rock_yellow_hill', -4.8, -1.8, { name: '夏园洞天假山', scale: 1.15 });
-    b.add('rock_taihu_peak', -5.2, -8.8, { name: '秋园奇石', scale: 1.1 });
-    b.add('lotus_pond', -9.2, -1.8, { scale: 1.15 });
-    b.add('tree_magnolia', -14.5, 13.5, { name: '春园百年玉兰', scale: 1.2 });
-    b.add('plant_banana', -6.8, 13.8, { scale: 1.08 });
-    b.add('tree_osmanthus', -14.2, -8.5, { name: '秋园百年金桂', scale: 1.25 });
-    b.add('tree_maple', -14.5, -13.5, { name: '秋园红枫', scale: 1.18 });
-    b.add('tree_plum', 1.8, -14.2, { name: '冬园红梅腊梅', scale: 1.15 });
-    b.add('tree_pine', -4.2, -15.2, { name: '冬园古罗汉松', scale: 1.18 });
-    b.add('lantern_stone', 4.8, 6.8);
-    b.add('lantern_stone', -11.8, 4.8);
-    b.tourPath = [[8.8, 16.5], [8.8, 7.2], [2.2, 1.2], [-10.8, 8.2], [-9.2, 0.5], [-9.5, -7.2], [-1.8, -10.5]];
-    b.addSightline('夏园水榭望洞天假山', '对景', [-12.5, 2.0, 0.2], [-4.8, 3.0, -1.8], '夏景区荷池曲桥对望黄石洞天假山。');
+    b.add('wall_lattice', 2.2, -10.2, { rotation: 90, latticePattern: 'rhombus' });
+
+    // Spring / Summer / Autumn / Winter Four-Season Gardens on the West!
+    b.add('study', -10.8, 11.8, { name: '友于书屋（春景区）', plaqueText: '友于书屋', rotation: 145, scale: 0.94 });
+    b.add('waterside_lounge', -12.6, -3.0, { name: '夏园水榭', plaqueText: '洞天碧鲜', rotation: 62, scale: 0.94, architecturalNote: '夏景区临池花榭，后半坐岸、前半石柱架于荷池之上，直面洞天假山。' });
+    b.add('bridge_zigzag', -9.0, 2.2, { name: '夏园曲桥', rotation: 26, scale: 0.95 });
+    b.add('hall_main', -10.6, -11.4, { name: '闻木樨香堂（秋景区）', plaqueText: '闻木樨香', coupletUpper: '奇石尽含千古秀', coupletLower: '桂花香动万山秋', rotation: 0, scale: 0.96 });
+    b.add('pavilion_square', -1.8, -13.4, { name: '冬梅赏雪亭（冬景区）', plaqueText: '冬梅亭', rotation: 0, scale: 0.88 });
+
+    // Continuous Connected Four-Season West Gallery & Mansion East Gallery (zero stubs!)
+    b.add('corridor_corner', -16.8, -11.2, { name: '秋园西转廊', rotation: 0, scale: 0.96 });
+    b.add('corridor_straight', -16.8, -6.0, { name: '四季曲廊北', rotation: 90, scale: 1.02 });
+    b.add('corridor_straight', -16.8, -1.0, { name: '四季曲廊中', rotation: 90, scale: 1.02 });
+    b.add('corridor_straight', -16.8, 4.0, { name: '四季曲廊南', rotation: 90, scale: 1.02 });
+    b.add('corridor_corner', -16.8, 9.2, { name: '春园西转廊', rotation: 90, scale: 0.96 });
+
+    b.add('corridor_corner', 15.8, -10.8, { name: '眺农东转廊', rotation: -90, scale: 0.96 });
+    b.add('corridor_straight', 15.8, -5.6, { name: '尚贤东长廊北', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', 15.8, -0.6, { name: '尚贤东长廊中', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', 15.8, 4.4, { name: '尚贤东长廊南', rotation: 90, scale: 1.04 });
+    b.add('corridor_straight', 15.8, 9.4, { name: '怡宾东连廊', rotation: 90, scale: 1.04 });
+    b.add('corridor_corner', 15.8, 14.6, { name: '怡宾东转角', rotation: 180, scale: 0.96 });
+
+    // Zero-Overlap Rockeries & Four-Season Botanical Signature Plants
+    b.add('rock_yellow_hill', -4.2, -1.8, { name: '夏园洞天假山', scale: 1.1 });
+    b.add('rock_taihu_peak', -4.2, -8.6, { name: '秋园奇石', scale: 1.06 });
+    b.add('rock_scatter', -3.6, 8.8, { name: '春园置石', scale: 0.92 });
+
+    b.add('lotus_pond', -9.2, -2.0, { scale: 1.12 });
+    b.add('lotus_pond', -8.0, 0.2, { scale: 1.02 });
+    b.add('tree_magnolia', -14.8, 14.8, { name: '春园百年玉兰', scale: 1.2 });
+    b.add('plant_banana', -6.8, 14.2, { scale: 1.08 });
+    b.add('tree_osmanthus', -14.6, -8.2, { name: '秋园百年金桂', scale: 1.24 });
+    b.add('tree_osmanthus', 14.2, 17.0, { name: '羡园丹桂', scale: 1.16 });
+    b.add('tree_maple', -14.8, -15.4, { name: '秋园红枫', scale: 1.18 });
+    b.add('tree_willow', -12.8, 4.6, { name: '夏园垂柳', scale: 1.14 });
+    b.add('tree_plum', 1.4, -15.6, { name: '冬园红梅腊梅', scale: 1.15 });
+    b.add('tree_pine', -5.2, -16.4, { name: '冬园古罗汉松', scale: 1.18 });
+    b.add('bamboo_grove', -18.2, 14.8, { scale: 1.16 });
+    b.add('bamboo_grove', 18.0, -15.2, { scale: 1.16 });
+    b.add('bamboo_grove', 18.0, 16.4, { scale: 1.14 });
+
+    b.add('lantern_stone', 4.8, 6.8, { scale: 0.94 });
+    b.add('lantern_stone', 12.8, 6.8, { scale: 0.94 });
+    b.add('lantern_stone', -11.8, 5.2, { scale: 0.92 });
+    b.add('lantern_stone', -6.4, -7.2, { scale: 0.92 });
+    b.add('lantern_stone', 6.4, 16.6, { scale: 0.94 });
+    b.add('lantern_stone', 11.2, 16.6, { scale: 0.94 });
+    b.add('stone_table', -7.6, 12.6, { scale: 0.94 });
+    b.add('stone_table', 5.2, -5.8, { scale: 0.92 });
+
+    b.tourPath = [
+      [8.8, 16.8], [8.8, 7.2], [2.2, 1.2], [-6.1, 1.3], [-9.0, 2.2], [-11.8, 3.2],
+      [-10.8, 8.2], [-16.8, -1.0], [-10.6, -7.6], [-1.8, -10.5], [8.8, -6.5],
+    ];
+    b.paintPath([[8.8, 17.4], [8.8, -7.2], [15.8, -10.8], [15.8, 14.6], [8.8, 15.2]], 'path', 0.95);
+    b.paintPath([[8.8, 1.2], [2.2, 1.2], [-6.1, 1.3]], 'path', 0.95);
+    b.paintPath([[-11.8, 3.2], [-16.8, 4.0], [-16.8, -11.2], [-10.6, -8.2], [-1.8, -10.5]], 'path', 0.95);
+
+    b.addSightline('夏园水榭望洞天假山', '对景', [-11.8, 2.0, -2.2], [-4.2, 3.0, -1.8], '夏景区荷池曲桥对望黄石洞天假山。');
+    b.addSightline('四季园花门框景', '框景', [5.2, 1.65, 1.2], [-9.0, 2.0, 1.8], '自尚贤堂西侧透过海棠花门窥见夏园池桥与洞天峰石。');
+
     b.addViewpoint({ name: '夏园荷池望洞天假山', subtitle: '姚承祖夏景区池山曲桥全景', description: '立于夏园西南岸望向荷池曲桥、洞天假山与闻木樨香堂。', poeticQuote: '胜地四时浓荫里，洞天一派碧鲜中。', cameraPos: [-11.5, 2.4, 5.8], lookAt: [-5.5, 2.2, -2.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '四季园花门框景', subtitle: '花洞门隔宅入园', description: '自尚贤堂西侧透过海棠花门窥见夏园池桥与洞天峰石。', poeticQuote: '奇石尽含千古秀，桂花香动万山秋。', cameraPos: [5.2, 1.65, 1.2], lookAt: [-8.5, 2.0, -1.5], mode: 'framing' });
+    b.addViewpoint({ name: '四季园花门框景', subtitle: '花洞门隔宅入园', description: '自尚贤堂西侧透过海棠花门窥见夏园池桥与洞天峰石。', poeticQuote: '奇石尽含千古秀，桂花香动万山秋。', cameraPos: [3.8, 1.65, 1.2], lookAt: [-8.5, 2.0, 0.4], mode: 'framing' });
+    b.addViewpoint({ name: '闻木樨香堂秋桂石庭', subtitle: '秋景区百年金桂与太湖奇石', description: '立于秋园百年桂荫下东望秋园奇石、冬梅亭与眺农楼飞檐。', cameraPos: [-12.2, 2.1, -6.4], lookAt: [-3.2, 2.4, -10.6], mode: 'viewpoint' });
     b.addViewpoint({ name: '眺农楼俯瞰四季小园', subtitle: '高楼纵览五进大宅与四季园', description: '自眺农楼高层俯瞰严家花园春夏秋冬四园与中轴楠木厅。', poeticQuote: '阁邻佛寺经盈耳，窗对灵岩翠满晴。', cameraPos: [13.5, 12.2, -13.5], lookAt: [-2.5, 1.8, 1.0], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
@@ -2153,14 +3493,24 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     // 启园 (Qi Yuan — 依山傍太湖, 跳过南墙直面太湖烟波 + 康熙御码头长堤)
     case 'qi-yuan': {
     const b = new BlueprintBuilder('qy_taihu', 32, 1.5, 'paving');
-    // Vast open Lake Taihu on South edge (rows 25..31) + Inner Mirror Lake (镜湖)
+    // Open Lake Taihu on South (r=25..31) + Inner Mirror Lake (镜湖) + Moli Foothill (32x32, world [-24,+24])
     b.fillRect(25, 0, 31, 31, 'water');
-    b.paintEllipseWorld(0, -1.5, 11.2, 7.2, 'water', 0.13, 2.4);
-    // North foothill of Moli Peak (莫厘余脉)
-    b.paintEllipseWorld(0, -16.5, 16.5, 5.2, 'mound', 0.16, 1.7);
-    // Stone causeway & Imperial Pier extending into Lake Taihu (康熙御码头)!
-    b.fillRect(24, 14, 30, 17, 'paving');
-    b.paintEllipseWorld(0, 11.5, 16.5, 2.2, 'paving', 0.04, 0.5);
+    b.paintEllipseWorld(0, -1.5, 10.6, 6.8, 'water', 0.1, 2.4);
+    b.paintEllipseWorld(0, -16.8, 16.5, 4.8, 'mound', 0.14, 1.7);
+
+    // Lakeside Embankment (r=23..24) + Lake Taihu Channel under 御堤石桥 (r=25..27) + Outer Imperial Pier Island (r=28..30)!
+    b.fillRect(22, 2, 24, 29, 'paving');
+    b.fillRect(25, 0, 27, 31, 'water');
+    b.fillRect(28, 14, 30, 17, 'paving'); // 康熙御码头 outer island (grounds 御堤石桥 south end at (0, 18.4)!)
+
+    // Guarantee open water under 湖滨水榭 front piers (-9.5, -1.5 => c=9, r=15) & dry paving for rear (-12.2, -1.5 => c=7)
+    b.fillRect(13, 9, 16, 11, 'water');
+    b.fillRect(12, 5, 17, 8, 'paving');
+    // Precision-grounded abutments & open bay for 镜湖九曲桥 (0, 3.6, rot: 0, scale: 1.06)
+    // endA (-3.3, 3.1 => c=13, r=18) on West pier; center (0, 3.6 => c=16, r=18) over water; endB (+3.3, 4.1 => c=18, r=18) on East pier!
+    b.fillRect(16, 14, 19, 17, 'water');
+    b.fillRect(17, 12, 19, 13, 'paving');
+    b.fillRect(17, 18, 19, 19, 'paving');
 
     // Open lakeside view: skipSouth & skip water-bound walls
     b.addPerimeterWalls({
@@ -2172,35 +3522,76 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
       useCloudWalls: true,
     });
 
-    // Imperial Pier & Stele Pavilion in Lake Taihu!
-    b.add('pavilion_square', 0, 20.8, { name: '康熙御碑亭·御码头', plaqueText: '御码头', rotation: 180, scale: 1.05, timberFinish: 'vermilion', architecturalNote: '百米石堤探入太湖烟波，镌乾隆、刘墉、于右任碑刻。' });
-    b.add('bridge_arch', 0, 14.5, { name: '御堤石桥', rotation: 90, scale: 0.95 });
-    // Lakeside corridor separating inner Mirror Lake & outer Lake Taihu
-    b.add('corridor_straight', -8.5, 11.2, { name: '复古湖滨长廊·西', rotation: 0, scale: 1.25 });
-    b.add('corridor_straight', 8.5, 11.2, { name: '复古湖滨长廊·东', rotation: 0, scale: 1.25 });
-    b.add('wall_lattice', -4.2, 11.2, { name: '太湖观浪漏窗', rotation: 0, latticePattern: 'ice_crack' });
-    b.add('wall_lattice', 4.2, 11.2, { name: '水波纹漏窗', rotation: 0, latticePattern: 'begonia' });
-    // Inner Mirror Lake Halls & Pavilions
-    b.add('hall_main', 0, -10.8, { name: '镜湖厅（四面厅）', plaqueText: '镜湖厅', rotation: 0, scale: 1.15 });
-    b.add('hall_mandarin', -12.5, -14.8, { name: '融春堂', plaqueText: '融春堂', rotation: 25, scale: 1.0 });
-    b.add('pavilion_hex', 11.8, -14.2, { name: '柳毅井·桔香亭', plaqueText: '柳毅井', rotation: -20, scale: 1.0 });
-    b.add('waterside_lounge', -13.5, -0.5, { name: '湖滨水榭', plaqueText: '涵波榭', rotation: 90, scale: 0.98 });
-    b.add('bridge_zigzag', 0, -1.5, { name: '镜湖九曲桥', rotation: 10, scale: 1.08 });
-    b.add('rock_taihu_peak', 12.2, -2.5, { name: '洞庭太湖奇峰', scale: 1.25 });
-    b.add('rock_yellow_hill', -7.2, -16.2, { name: '莫厘山石', scale: 1.15 });
-    b.add('lotus_pond', -4.5, -2.5, { scale: 1.22 });
-    b.add('lotus_pond', 4.8, 0.5, { scale: 1.18 });
-    b.add('tree_maple', -15.5, -9.2, { name: '百年古银杏', scale: 1.28 });
-    b.add('tree_osmanthus', 14.5, -9.5, { name: '三百年古杨梅', scale: 1.25 });
-    b.add('tree_willow', -15.2, 8.2, { name: '太湖烟柳', scale: 1.22 });
-    b.add('tree_willow', 15.2, 8.2, { name: '湖堤垂柳', scale: 1.22 });
-    b.add('tree_pine', 4.5, -17.5, { scale: 1.25 });
-    b.add('lantern_stone', -2.2, 16.5);
-    b.add('lantern_stone', 2.2, 16.5);
-    b.tourPath = [[0, -18.5], [0, -8.5], [0, -1.5], [0, 11.2], [0, 18.2]];
-    b.addSightline('镜湖厅南望御码头', '借景', [0, 2.3, -8.5], [0, 2.5, 20.8], '穿镜湖、湖滨长廊直达伸入太湖烟波的康熙御码头。');
-    b.addViewpoint({ name: '康熙御码头极目太湖', subtitle: '百米石堤直入三万六千顷烟波', description: '自康熙御码头回望复古湖滨长廊、镜湖厅与莫厘余脉青峰。', poeticQuote: '脉接莫厘七十二峰，波联五湖三万六千顷。', cameraPos: [4.8, 3.2, 18.2], lookAt: [0, 2.2, -2.5], mode: 'viewpoint' });
-    b.addViewpoint({ name: '滨湖长廊花窗剪碧浪', subtitle: '复古长廊分隔内外双湖框景', description: '穿行于内湖镜湖与外太湖之间的长廊，透过漏窗框取太湖御码头。', poeticQuote: '御堤烟浪接天远，古井泉声带梦长。', cameraPos: [-4.2, 1.65, 8.2], lookAt: [-4.2, 1.5, 19.5], mode: 'framing' });
+    // Imperial Pier & Stele Pavilion in Lake Taihu + Grounded 御堤石桥 spanning open Taihu water!
+    b.add('pavilion_square', 0, 20.6, { name: '康熙御碑亭·御码头', plaqueText: '御码头', coupletUpper: '御堤烟浪接天远', coupletLower: '古井泉声带梦长', rotation: 180, scale: 1.04, timberFinish: 'vermilion', architecturalNote: '百米石堤探入太湖烟波，镌乾隆、刘墉、于右任碑刻。' });
+    b.add('bridge_arch', 0, 15.6, { name: '御堤石桥', rotation: 90, scale: 0.96, architecturalNote: '青石拱桥跨太湖活水，南北连接复古湖滨长廊与康熙御码头。' });
+
+    // Continuous Connected Lakeside & Side Galleries (zero floating stubs!)
+    b.add('corridor_corner', -17.8, 11.2, { name: '湖滨西转廊', rotation: 90, scale: 1.0 });
+    b.add('corridor_straight', -12.6, 11.2, { name: '复古湖滨长廊·西外', rotation: 0, scale: 1.05 });
+    b.add('corridor_straight', -7.6, 11.2, { name: '复古湖滨长廊·西内', rotation: 0, scale: 1.05 });
+    b.add('wall_lattice', -3.8, 11.2, { name: '太湖观浪漏窗', rotation: 0, latticePattern: 'ice_crack' });
+    b.add('wall_lattice', 3.8, 11.2, { name: '水波纹漏窗', rotation: 0, latticePattern: 'begonia' });
+    b.add('corridor_straight', 7.6, 11.2, { name: '复古湖滨长廊·东内', rotation: 0, scale: 1.05 });
+    b.add('corridor_straight', 12.6, 11.2, { name: '复古湖滨长廊·东外', rotation: 0, scale: 1.05 });
+    b.add('corridor_corner', 17.8, 11.2, { name: '湖滨东转廊', rotation: 180, scale: 1.0 });
+    b.add('corridor_straight', -17.8, 6.0, { name: '西堤游廊南', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -17.8, 1.0, { name: '西堤游廊中', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', -17.8, -4.0, { name: '西堤游廊北', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', 17.8, 6.0, { name: '东堤游廊南', rotation: 90, scale: 1.05 });
+    b.add('corridor_straight', 17.8, 1.0, { name: '东堤游廊北', rotation: 90, scale: 1.05 });
+
+    // Inner Mirror Lake Halls, Waterside Lounge & Secondary Pavilion
+    b.add('hall_main', 0, -10.8, { name: '镜湖厅（四面厅）', plaqueText: '镜湖厅', coupletUpper: '脉接莫厘七十二峰', coupletLower: '波联五湖三万六千顷', rotation: 0, scale: 1.14 });
+    b.add('hall_mandarin', -13.8, -14.8, { name: '融春堂', plaqueText: '融春堂', rotation: 24, scale: 0.98 });
+    b.add('pavilion_hex', 13.0, -14.2, { name: '柳毅井·桔香亭', plaqueText: '柳毅井', rotation: -20, scale: 0.98 });
+    b.add('waterside_lounge', -10.8, -1.5, { name: '湖滨水榭', plaqueText: '涵波榭', rotation: 90, scale: 0.98, architecturalNote: '镜湖西岸临水花榭，后半坐岸、前半石柱落水。' });
+    b.add('study', 15.4, 3.8, { name: '桔香书屋', plaqueText: '桔香书屋', rotation: -90, scale: 0.92, roofStyle: 'juanpeng', architecturalNote: '东岸果林书屋，秋日洞庭红橘满枝。' });
+    b.add('bridge_zigzag', 0, 3.6, { name: '镜湖九曲桥', rotation: 0, scale: 1.06 });
+
+    // Zero-Overlap Rockeries & Dongshan Famous Ancient Orchard Flora
+    b.add('rock_taihu_peak', 12.0, -3.6, { name: '洞庭太湖奇峰', scale: 1.2 });
+    b.add('rock_yellow_hill', 6.6, -18.0, { name: '莫厘山石', scale: 1.06 });
+    b.add('rock_scatter', -6.6, -8.2, { name: '镜湖北置石', scale: 0.9 });
+
+    b.add('lotus_pond', -4.6, -2.8, { scale: 1.2 });
+    b.add('lotus_pond', 4.8, -2.4, { scale: 1.18 });
+    b.add('lotus_pond', -10.2, 16.5, { scale: 1.16 });
+    b.add('lotus_pond', 10.2, 16.5, { scale: 1.16 });
+    b.add('tree_maple', -16.2, -9.2, { name: '百年古银杏', scale: 1.28 });
+    b.add('tree_osmanthus', 14.8, -8.8, { name: '三百年古杨梅', scale: 1.25 });
+    b.add('tree_willow', -14.8, 8.2, { name: '太湖烟柳', scale: 1.22 });
+    b.add('tree_willow', 14.8, 8.2, { name: '湖堤垂柳', scale: 1.22 });
+    b.add('tree_pine', -4.6, -18.2, { name: '莫厘古松', scale: 1.24 });
+    b.add('tree_plum', 18.8, -14.8, { name: '洞庭红橘梅林', scale: 1.14 });
+    b.add('tree_magnolia', -19.2, -16.6, { scale: 1.14 });
+    b.add('bamboo_grove', 19.6, -5.8, { scale: 1.18 });
+    b.add('bamboo_grove', -19.6, -11.4, { scale: 1.16 });
+    b.add('plant_banana', 11.4, 7.2, { scale: 1.02 });
+
+    b.add('lantern_stone', -2.2, 18.6, { scale: 0.96 });
+    b.add('lantern_stone', 2.2, 18.6, { scale: 0.96 });
+    b.add('lantern_stone', -3.6, 12.6, { scale: 0.94 });
+    b.add('lantern_stone', 3.6, 12.6, { scale: 0.94 });
+    b.add('lantern_stone', -3.8, -7.2, { scale: 0.94 });
+    b.add('lantern_stone', 3.8, -7.2, { scale: 0.94 });
+    b.add('stone_table', 11.8, 5.2, { scale: 0.94 });
+    b.add('stone_table', -12.6, 6.2, { scale: 0.94 });
+
+    b.tourPath = [
+      [0, -18.5], [0, -7.6], [-10.8, -1.5], [-17.8, 11.2], [-3.3, 3.6], [0, 3.6], [3.3, 3.6],
+      [0, 12.2], [0, 15.6], [0, 19.2],
+    ];
+    b.paintPath([[0, -19.5], [0, -7.6], [-13.8, -12.2], [-17.8, -4.0], [-17.8, 11.2], [17.8, 11.2], [17.8, 1.0], [13.0, -12.2], [0, -7.6]], 'path', 0.95);
+    b.paintPath([[0, 11.2], [0, 12.8]], 'path', 0.95);
+    b.paintPath([[0, 18.4], [0, 20.6]], 'path', 0.95);
+
+    b.addSightline('镜湖厅南望御码头', '借景', [0, 2.3, -8.5], [0, 2.5, 20.6], '穿镜湖、湖滨长廊与御堤石桥直达伸入太湖烟波的康熙御码头。');
+    b.addSightline('滨湖花窗剪太湖浪', '框景', [-3.8, 1.65, 8.2], [-3.8, 1.5, 19.5], '复古长廊漏窗裁剪内湖镜波与外太湖御码头。');
+
+    b.addViewpoint({ name: '康熙御码头极目太湖', subtitle: '百米石堤直入三万六千顷烟波', description: '自康熙御码头回望御堤石桥、复古湖滨长廊、镜湖厅与莫厘余脉青峰。', poeticQuote: '脉接莫厘七十二峰，波联五湖三万六千顷。', cameraPos: [4.8, 3.2, 19.2], lookAt: [0, 2.2, -2.5], mode: 'viewpoint' });
+    b.addViewpoint({ name: '滨湖长廊花窗剪碧浪', subtitle: '复古长廊分隔内外双湖框景', description: '穿行于内湖镜湖与外太湖之间的长廊，透过漏窗框取太湖御码头。', poeticQuote: '御堤烟浪接天远，古井泉声带梦长。', cameraPos: [-3.8, 1.65, 8.2], lookAt: [-3.8, 1.5, 19.5], mode: 'framing' });
+    b.addViewpoint({ name: '涵波榭东望镜湖奇峰', subtitle: '镜湖西榭 · 九曲桥与洞庭太湖峰', description: '立于西岸涵波榭东望镜湖碧波、九曲曲桥、洞庭太湖奇峰与桔香书屋。', cameraPos: [-8.2, 2.1, -1.2], lookAt: [8.5, 2.2, -1.5], mode: 'viewpoint' });
     b.addViewpoint({ name: '镜湖厅四面揽湖山', subtitle: '四面厅高览内湖假山与外湖云水', description: '自镜湖厅高处俯览内镜湖假山、复古长廊与浩瀚太湖御码头。', cameraPos: [14.5, 12.2, -13.5], lookAt: [0, 1.8, 3.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
   }
