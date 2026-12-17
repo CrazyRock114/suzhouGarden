@@ -725,14 +725,18 @@ export const GardenExperienceView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSplitDossierOpen((v) => !v)}
-              aria-label={splitDossierOpen ? '收起对照图志抽屉' : '展开对照图志抽屉'}
+              aria-label={
+                splitDossierOpen
+                  ? '收起实景参考对照与园林八维图志'
+                  : '展开实景参考对照与园林八维图志'
+              }
               aria-pressed={splitDossierOpen}
               className={`hidden items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
                 splitDossierOpen
                   ? 'border-[#181F26] bg-[#181F26] text-[#F6F2E9]'
                   : 'border-[#2E3A42]/18 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]'
               }`}
-              title="在三维园林模型旁同步展开八维博物图志对照阅读"
+              title="展开实景参考对照与园林八维图志"
             >
               {splitDossierOpen ? (
                 <PanelRightClose className="h-3.5 w-3.5 text-[#E5B977]" />
@@ -1194,23 +1198,27 @@ export const GardenExperienceView: React.FC = () => {
             </div>
           )}
 
-          {/* OPTIONAL RIGHT SPLIT-READING DRAWER: Encyclopedic Notes alongside 3D */}
-          {splitDossierOpen && experienceMode !== 'deconstruct' && (
-            <div className="museum-scroll absolute inset-y-0 right-0 z-30 h-full w-full max-w-[480px] shrink-0 overflow-y-auto border-l border-[#2E3A42]/16 bg-[#F6F2E9] p-4 shadow-xl animate-ink-in lg:static lg:z-auto">
+          {/* OPTIONAL RIGHT SPLIT-READING DRAWER: Real-Photo Reference & Encyclopedic Notes alongside 3D */}
+          {splitDossierOpen && (
+            <div
+              className={`museum-scroll absolute inset-y-0 right-0 z-40 h-full w-full max-w-[480px] shrink-0 overflow-y-auto border-l border-[#2E3A42]/16 bg-[#F6F2E9] p-4 shadow-xl animate-ink-in ${
+                experienceMode === 'tour' ? 'lg:static lg:z-auto' : ''
+              }`}
+            >
               <div className="mb-3 flex items-center justify-between border-b border-[#2E3A42]/12 pb-2.5">
                 <div className="flex items-center gap-2">
                   <span className="seal-stamp px-1.5 py-0.5 text-[10px]">
-                    对照阅览
+                    实景对照
                   </span>
                   <span className="font-serif-sc text-sm font-bold text-[#181F26]">
-                    {garden.name} · 八维图志
+                    {garden.name} · 实景参考与八维图志
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSplitDossierOpen(false)}
-                  aria-label="关闭对照图志抽屉"
-                  title="关闭对照图志抽屉"
+                  aria-label="关闭实景参考对照与八维图志抽屉"
+                  title="关闭实景参考对照与八维图志抽屉"
                   className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
                 >
                   <X className="h-4 w-4" />

@@ -4386,7 +4386,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['wall_lattice', -0.06, -0.24, 90, '王府西园花墙', undefined, 0.98],
       ['wall_lattice', -0.06, 0.62, 90, '南庭隔墙', undefined, 0.96],
       ['bridge_arch', -0.46, 0.12, 12, '西园青石拱桥', undefined, 0.92, 'chestnut'],
-      ['corridor_straight', -0.20, -0.16, 90, '文徵明五百古紫藤花架', '五百古藤', 0.92, 'chestnut'],
+      ['corridor_straight', -0.20, -0.16, 90, '文徵明手植明代古紫藤架', '五百古藤', 0.92, 'chestnut', 'wisteria_arbor'],
     ],
     corridorChains: [
       { anchor: 'ne', runX: 1, runZ: 4, name: '东路彩画长廊', scale: 0.96 },
@@ -5338,7 +5338,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
   },
 
-  // 46. 东山雕花楼 — iconic 春在楼 carved multi-jin courtyard_hall + spacious carved court & rear miniature curved pool
+  // 46. 东山雕花楼 — iconic 春在楼 carved multi-jin carved_atrium_hall + spacious carved court & rear miniature curved pool
   'dongshan-diaohualou': {
     gridSize: 26,
     baseCell: 'paving',
@@ -5355,7 +5355,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['moss', 0.56, 0.58, 0.24, 0.22],
     ],
     structs: [
-      ['tower', 0.0, -0.22, 180, '春在楼（雕花主楼）', '春在楼', { scale: 1.02, variant: 'courtyard_hall', hasDougong: true }],
+      ['tower', 0.0, -0.22, 0, '春在楼（雕花主楼）', '春在楼', { scale: 1.02, variant: 'carved_atrium_hall', hasDougong: true }],
       [
         'hall_main',
         0.0,
@@ -5445,9 +5445,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
   },
 
-  // 47. 雕花楼（任本堂） — 仁本堂 multi-jin carved tower courtyard_hall + Tangli village wharf & lakeside Taihu shoreline
+  // 47. 雕花楼（任本堂） — 仁本堂 carved_atrium_hall + 6,000㎡ Tangli village "三山一水" garden & lakeside Taihu shoreline
   'renbentang-diaohualou': {
-    gridSize: 32,
+    gridSize: 28,
     baseCell: 'paving',
     timber: 'chestnut',
     lattice: 'begonia',
@@ -5472,40 +5472,40 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     structs: [
       [
-        'hall_mandarin',
+        'hall_main',
         -0.48,
         0.08,
-        180,
+        0,
         '仁本堂雕花正楼',
         '仁本堂',
         {
-          scale: 1.12,
-          variant: 'courtyard_hall',
-          timber: 'nanmu',
+          scale: 1.06,
+          variant: 'carved_atrium_hall',
+          timber: 'vermilion',
           hasDougong: true,
           coupletUpper: '仁孝为本传百代',
           coupletLower: '雕镂夺造冠西山',
         },
       ],
-      ['tower', -0.48, -0.46, 0, '百鸟朝凤后楼', '百鸟朝凤', { scale: 1.04, variant: 'courtyard_hall', hasDougong: true }],
-      ['pavilion_square', -0.48, 0.54, 180, '徐氏宗族古戏台', '古戏楼', { scale: 0.98, timber: 'vermilion' }],
-      ['pavilion_square', -0.56, 0.82, 180, '堂里古村太湖水埠', '堂里古埠', { scale: 0.94 }],
-      ['study', 0.12, -0.62, 0, '仁孝家训书斋', '仁孝为本', { scale: 0.94, timber: 'nanmu' }],
-      ['tower', 0.54, -0.58, -25, '望湖高阁', '望湖阁', { scale: 1.08, yOff: 0.95, hasDougong: true }],
-      ['waterside_lounge', 0.64, 0.22, -90, '堂里临水轩', '西山雕花', { scale: 0.98 }],
+      ['tower', -0.48, -0.46, 0, '百鸟朝凤后楼', '百鸟朝凤', { scale: 0.98, variant: 'courtyard_hall', hasDougong: true }],
+      ['pavilion_square', -0.48, 0.54, 180, '堂里前庭花亭', '堂里遗韵', { scale: 0.9, timber: 'chestnut' }],
+      ['pavilion_square', -0.56, 0.82, 180, '堂里古村太湖水埠', '堂里古埠', { scale: 0.88 }],
+      ['study', 0.12, -0.62, 0, '仁孝家训书斋', '仁孝为本', { scale: 0.9, timber: 'nanmu' }],
+      ['tower', 0.54, -0.58, -25, '望湖观景小楼', '望湖阁', { scale: 1.0, yOff: 0.95, hasDougong: true }],
+      ['waterside_lounge', 0.64, 0.22, -90, '堂里临水轩', '西山雕花', { scale: 0.94 }],
     ],
     passages: [
-      ['gate_begonia', -0.48, 0.34, 0, '锦绣前程砖雕门楼', '锦绣前程', 0.98],
-      ['gate_moon', -0.04, 0.04, 90, '大花园月洞门', '仁孝为本', 0.98],
-      ['wall_lattice', -0.04, -0.36, 90, '雕楼花园北隔墙', undefined, 0.96],
-      ['wall_lattice', -0.04, 0.42, 90, '雕楼花园南隔墙', undefined, 0.96],
-      ['bridge_zigzag', 0.36, 0.14, 14, '西山大湖九曲桥', undefined, 1.06],
-      ['bridge_arch', 0.34, 0.6, 0, '堂里南湾石拱桥', undefined, 0.94],
+      ['gate_begonia', -0.48, 0.34, 0, '锦绣前程砖雕门楼', '锦绣前程', 0.94],
+      ['gate_moon', -0.04, 0.04, 90, '后园月洞门', '仁孝为本', 0.94],
+      ['wall_lattice', -0.04, -0.36, 90, '雕楼花园北隔墙', undefined, 0.92],
+      ['wall_lattice', -0.04, 0.42, 90, '雕楼花园南隔墙', undefined, 0.92],
+      ['bridge_zigzag', 0.36, 0.14, 14, '西山清池曲桥', undefined, 0.98],
+      ['bridge_arch', 0.34, 0.6, 0, '堂里南湾石拱桥', undefined, 0.9],
     ],
     corridorChains: [
-      { anchor: 'nw', runX: 2, runZ: 4, name: '西备弄雕花长廊', scale: 1.0 },
-      { anchor: 'ne', runX: 2, runZ: 4, name: '百米雕花水廊', scale: 1.0 },
-      { anchor: 'edge_w', nx: -0.78, nz: 0.46, runZ: 2, name: '西厢戏台接廊', scale: 0.94 },
+      { anchor: 'nw', runX: 2, runZ: 4, name: '西备弄雕花长廊', scale: 0.94 },
+      { anchor: 'ne', runX: 2, runZ: 4, name: '东园临水曲廊', scale: 0.94 },
+      { anchor: 'edge_w', nx: -0.78, nz: 0.46, runZ: 2, name: '西厢雕花接廊', scale: 0.9 },
     ],
     rocks: [
       ['rock_taihu_peak', 0.34, -0.42, 0.98, undefined, '西山层叠湖石峰'],
@@ -5555,16 +5555,16 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     tour: [[-0.48, 0.72], [-0.48, 0.54], [-0.48, 0.34], [-0.48, -0.16], [-0.04, 0.04], [0.36, 0.14], [0.54, -0.38]],
     sightlines: [
-      ['百米长廊望仁本雕楼', '框景', [0.64, 2.4, 0.22], [-0.48, 3.6, 0.08], '东园百米长廊隔碧湖九曲桥西望康乾仁本堂重檐雕楼群。'],
-      ['北门月洞框雕楼大园', '框景', [0.0, 1.65, -1.14], [0.0, 2.8, 0.1], '北月门框出大花园曲桥、望湖石峰与仁本堂古楼。'],
-      ['南湾拱桥映九曲太湖水', '对景', [0.16, 2.0, 0.62], [0.54, 3.8, -0.58], '立于堂里南湾石拱桥西岸北望满月桥影、九曲大湖与望湖高阁。'],
-      ['望湖高阁南吞太湖烟', '借景', [0.54, 5.2, -0.58], [-0.56, 2.4, 0.82], '北坡望湖阁高览1.7万平雕花古楼瓦海与堂里太湖水埠。'],
+      ['东园曲廊望仁本雕楼', '框景', [0.64, 2.4, 0.22], [-0.48, 3.6, 0.08], '东园临水曲廊隔清池曲桥西望康乾仁本堂雕花正楼。'],
+      ['北门月洞框三山清池', '框景', [0.0, 1.65, -1.14], [0.0, 2.8, 0.1], '北月门框出后园清池曲桥、三座太湖石峰与仁本堂雕花楼。'],
+      ['南湾拱桥映三山清池', '对景', [0.16, 2.0, 0.62], [0.54, 3.8, -0.58], '立于堂里南湾石拱桥西岸北望满月桥影、后园清池与观景小楼。'],
+      ['观景小楼览三山一水', '借景', [0.54, 5.2, -0.58], [-0.56, 2.4, 0.82], '北坡望湖观景小楼俯览六千平米堂里仁本堂雕花宅园、三山一水与太湖水埠。'],
     ],
     viewpoints: [
-      { name: '堂里南湾拱桥湖景', subtitle: '后园全景 · 叠石红枫', description: '步入东园南湾开阔池畔北望石拱桥、九曲桥、自然层叠假山与红枫簇拥下的仁本堂雕花阁群。', poeticQuote: '仁孝为本传百代，雕镂夺造冠西山', cam: [0.16, 2.35, 0.66], look: [0.42, 2.8, -0.24], mode: 'viewpoint' },
+      { name: '堂里南湾拱桥湖景', subtitle: '后园全景 · 三山一水', description: '步入东园南湾开阔池畔北望石拱桥、清池曲桥、自然层叠假山与红枫簇拥下的仁本堂雕花阁群。', poeticQuote: '仁孝为本传百代，雕镂夺造冠西山', cam: [0.16, 2.35, 0.66], look: [0.42, 2.8, -0.24], mode: 'viewpoint' },
       { name: '锦绣门楼瞻三雕艺', subtitle: '清构震撼', description: '立于西路锦绣前程门楼天井仰望康乾仁本堂与百鸟朝凤楼。', cam: [-0.48, 2.6, 0.44], look: [-0.48, 3.2, -0.2], mode: 'viewpoint' },
-      { name: '长廊海棠窗框雕楼', subtitle: '大园框景', description: '自北月门望入西山雕花楼大花园湖桥与仁本堂。', cam: [0.0, 1.65, -1.15], look: [0.0, 2.6, 0.15], mode: 'framing' },
-      { name: '望湖高阁吞太湖烟', subtitle: '压轴全景', description: '登望湖高阁俯瞰1.7万平米仁本堂大园、百米雕花水廊与太湖水埠。', cam: [0.74, 8.6, -0.72], look: [-0.15, 2.0, 0.18], mode: 'viewpoint' },
+      { name: '长廊海棠窗框雕楼', subtitle: '庭园框景', description: '自北月门望入西山堂里雕花楼清池曲桥、太湖石峰与仁本堂。', cam: [0.0, 1.65, -1.15], look: [0.0, 2.6, 0.15], mode: 'framing' },
+      { name: '观景小楼览三山池', subtitle: '压轴全景', description: '登望湖观景小楼俯瞰约六千平米堂里仁本堂雕花宅园、三山一水清池曲廊与太湖水埠。', cam: [0.74, 8.6, -0.72], look: [-0.15, 2.0, 0.18], mode: 'viewpoint' },
     ],
   },
 };

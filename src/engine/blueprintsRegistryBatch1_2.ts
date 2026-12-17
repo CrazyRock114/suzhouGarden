@@ -316,7 +316,7 @@ function buildTianxiangXiaozhu(garden: GardenRecord): GardenBlueprint {
     scale: 1.06,
     timberFinish: 'chestnut',
     latticePattern: 'rhombus',
-    visualVariant: 'courtyard_hall',
+    visualVariant: 'republican_villa',
     architecturalNote: d.structDesc(0, '西宅核心二层清水青砖绿釉瓦民国洋楼，兼具西洋券廊与中式飞檐。'),
   });
   b.add('hall_mandarin', -10.2, 4.4, {
@@ -4170,7 +4170,7 @@ function buildTaoshiHuayuan(garden: GardenRecord): GardenBlueprint {
 /**
  * 18. 雷氏别墅花园 (Leishi Bieshu Huayuan)
  * 庙堂巷百年国药“雷允上”后裔花园：
- * 北立雷氏青砖洋楼（courtyard_hall）、西侧本草花厅与百草半亭、东南太湖石假山沁芳亭、药圃青石拱桥与东西连续游廊
+ * 西立雷氏青砖洋楼（republican_villa）、南侧本草花厅与北侧百草半亭、东北太湖石假山沁芳亭、药圃九曲桥与拱券长廊
  */
 function buildLeishiBieshu(garden: GardenRecord): GardenBlueprint {
   const b = new BlueprintBuilder('lsbs', 22, 1.5, 'paving');
@@ -4200,7 +4200,7 @@ function buildLeishiBieshu(garden: GardenRecord): GardenBlueprint {
     scale: 1.08,
     timberFinish: 'vermilion',
     latticePattern: 'rhombus',
-    visualVariant: 'courtyard_hall',
+    visualVariant: 'republican_villa',
     architecturalNote: d.structDesc(0, '二层清水青砖西洋拱券柱廊别墅，双翼券廊舒展面向苏式方池，庙堂巷民国风华代表。'),
   });
   // South classical 本草花厅 facing north across the medicinal herb garden
@@ -5967,7 +5967,12 @@ function buildBaoshengSi(garden: GardenRecord): GardenBlueprint {
   // Prominent Tang Stone Sutra Pillar 唐代尊胜陀罗尼经幢 centered cleanly in forecourt facing 斗鸭池
   b.add('lantern_stone', 6.4, -1.2, {
     name: d.structName(1, '唐代尊胜陀罗尼经幢'),
-    scale: 1.85,
+    scale: 1.25,
+    visualVariant: 'sutra_pillar',
+    architecturalNote: d.structDesc(
+      1,
+      '唐大中八年镌造八角石雕佛经幢，莲瓣须弥座、八面经文幢身与重檐宝盖，峙立罗汉古物馆前庭遥映斗鸭池。',
+    ),
   });
 
   // Southern dividing wall & 甫里园门 moon gate (leaving central 斗鸭池-to-罗汉古物馆 sightline completely open!)

@@ -106,7 +106,21 @@ export interface GardenElement {
   rockeryType?: RockeryType;
   architecturalNote?: string;
   structuralSpec?: ElementStructuralSpec;
-  visualVariant?: 'subo_geometric' | 'subo_sliced_stone' | 'pagoda' | 'cloud_wall' | 'courtyard_hall';
+  visualVariant?:
+    | 'subo_geometric'
+    | 'subo_sliced_stone'
+    | 'pagoda'
+    | 'cloud_wall'
+    | 'courtyard_hall'
+    | 'blue_glass_mandarin'
+    | 'floating_boat_tuisiyuan'
+    | 'labyrinth_grotto'
+    | 'carved_atrium_hall'
+    | 'republican_villa'
+    | 'stone_paifang'
+    | 'wisteria_arbor'
+    | 'sutra_pillar'
+    | 'nanmu_grand_hall';
 }
 
 export type SightlineTechnique = '框景' | '对景' | '借景' | '漏景' | '夹景';
@@ -221,5 +235,19 @@ export interface ElementCatalogItem {
   defaultLatticePattern?: LatticePattern;
   defaultRockeryType?: RockeryType;
   structuralSpec?: ElementStructuralSpec;
-  visualVariant?: 'subo_geometric' | 'subo_sliced_stone' | 'pagoda' | 'cloud_wall' | 'courtyard_hall';
+  visualVariant?:
+    | 'subo_geometric'
+    | 'subo_sliced_stone'
+    | 'pagoda'
+    | 'cloud_wall'
+    | 'courtyard_hall'
+    | 'blue_glass_mandarin'
+    | 'floating_boat_tuisiyuan'
+    | 'labyrinth_grotto'
+    | 'carved_atrium_hall'
+    | 'republican_villa'
+    | 'stone_paifang'
+    | 'wisteria_arbor'
+    | 'sutra_pillar'
+    | 'nanmu_grand_hall';
 }

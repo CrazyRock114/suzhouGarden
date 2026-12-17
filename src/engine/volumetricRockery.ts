@@ -2687,6 +2687,277 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
 }
 
 // ============================================================================
+// Variant 3B: Lion Grove 2-Tier Labyrinth Karst Grotto (狮子林多层迷宫太湖石洞壑)
+// ============================================================================
+
+function getLabyrinthGrottoGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeometry {
+  const key = `labyrinth_grotto_${style}_${seedBucket}`;
+  const cached = rockeryGeoCache.get(key);
+  if (cached) return cached;
+
+  const rand = mulberry32(481927 + seedBucket * 6133);
+  const noise = new Noise3D(27409 + seedBucket * 977);
+  const cragSide = seedBucket % 2 === 0 ? 1 : -1;
+  const bendZ = (rand() - 0.5) * 0.22;
+  const bendX = (rand() - 0.5) * 0.18;
+
+  // Lower tier intersecting cruciform arched walkthrough caverns (下层十字交错拱洞)
+  const evalLowerCaves = (x: number, y: number, z: number): number => {
+    const floorD = 0.04 - y;
+
+    // Primary front-to-back Z tunnel
+    const cx = Math.sin(z * 0.65) * (0.18 + bendZ);
+    const dx = x - cx;
+    const hwZ = 0.74 - Math.max(0, y - 0.85) * 0.22;
+    const archZ = (Math.hypot(dx / Math.max(0.28, hwZ), (y - 1.05) / 0.96) - 1.0) * 0.78;
+    const boxZ = Math.max(Math.abs(dx) - 0.72, Math.max(floorD, y - 1.42));
+    const tunnelZ = Math.max(floorD, smin(boxZ, archZ, 0.2));
+
+    // Intersecting transverse X tunnel
+    const cz = Math.cos(x * 0.55) * (0.16 + bendX);
+    const dz = z - cz;
+    const hwX = 0.62 - Math.max(0, y - 0.78) * 0.2;
+    const archX = (Math.hypot(dz / Math.max(0.26, hwX), (y - 0.96) / 0.86) - 1.0) * 0.72;
+    const boxX = Math.max(Math.abs(dz) - 0.6, Math.max(floorD, y - 1.28));
+    const tunnelX = Math.max(floorD, smin(boxX, archX, 0.18));
+
+    return smin(tunnelZ, tunnelX, 0.22);
+  };
+
+  // Upper tier intersecting grotto caverns & porous Taihu sky-oculi (上层穿行石洞 + 漏孔天窗)
+  const upperTunnels: KarstTunnelSpec[] = [
+    // Upper transverse cave above the stone bridge deck (y ≈ 2.28 -> 3.55)
+    {
+      cx: 0.0,
+      cy: 2.86,
+      cz: -0.06,
+      dirX: Math.cos(0.14 * cragSide),
+      dirZ: Math.sin(0.14 * cragSide),
+      rx: 0.66,
+      ry: 0.62,
+      bendAmp: 0.08,
+      bendFreq: 0.9,
+      tiltY: 0.05,
+      halfLen: 2.45,
+    },
+    // Upper front-to-back viewing portal opening onto the stone linking bridge
+    {
+      cx: -cragSide * 0.12,
+      cy: 2.94,
+      cz: 0.18,
+      dirX: Math.sin(0.1 * cragSide),
+      dirZ: Math.cos(0.1 * cragSide),
+      rx: 0.58,
+      ry: 0.56,
+      bendAmp: 0.05,
+      bendFreq: 1.1,
+      tiltY: 0.02,
+      halfLen: 1.85,
+    },
+    // Upper karst oculus piercing beneath the rearing lion mane peak
+    {
+      cx: cragSide * 0.54,
+      cy: 3.92,
+      cz: 0.06,
+      dirX: Math.sin(0.18 * cragSide),
+      dirZ: Math.cos(0.18 * cragSide),
+      rx: 0.27,
+      ry: 0.31,
+      bendAmp: 0.04,
+      bendFreq: 1.4,
+      tiltY: 0.03,
+    },
+    // Left flank high peering hole (漏窗洞)
+    {
+      cx: -cragSide * 1.18,
+      cy: 3.12,
+      cz: 0.16,
+      dirX: Math.sin(-0.22 * cragSide),
+      dirZ: Math.cos(-0.22 * cragSide),
+      rx: 0.25,
+      ry: 0.29,
+      bendAmp: 0.03,
+      bendFreq: 1.5,
+      tiltY: -0.03,
+    },
+    // Vertical chimney sky-well connecting lower cavern intersection to upper grotto
+    {
+      cx: -cragSide * 0.24,
+      cy: 2.15,
+      cz: -0.38,
+      dirX: 0.12,
+      dirZ: 0.99,
+      rx: 0.32,
+      ry: 0.34,
+      bendAmp: 0.03,
+      bendFreq: 1.2,
+      tiltY: 0.04,
+      halfLen: 0.72,
+    },
+  ];
+
+  // Recessed Taihu karst pockmark hollows ("涡洞 / 皱漏")
+  const karstPockets: Array<[number, number, number, number, number, number]> = [
+    [-1.78, 1.54, 1.22, 0.34, 0.36, 0.32],
+    [1.76, 1.46, 1.18, 0.32, 0.38, 0.32],
+    [-1.68, 2.66, 0.96, 0.3, 0.32, 0.3],
+    [1.72, 2.58, 0.92, 0.32, 0.32, 0.3],
+    [cragSide * 0.24, 3.68, 0.88, 0.32, 0.28, 0.3],
+    [-cragSide * 0.82, 3.54, -0.78, 0.3, 0.32, 0.3],
+    [cragSide * 1.38, 1.88, -1.24, 0.34, 0.34, 0.32],
+    [-cragSide * 1.42, 1.62, -1.18, 0.32, 0.36, 0.3],
+  ];
+
+  const evalBase = (x: number, y: number, z: number): number => {
+    // 1. Four deeply rooted corner karst piers anchoring the cruciform lower labyrinth (minY <= -0.30m)
+    let d = sdEllipsoid(x, y, z, -1.56, 1.26, 0.96, 0.86, 1.56, 0.84);
+    d = smin(d, sdEllipsoid(x, y, z, 1.58, 1.24, 0.92, 0.86, 1.54, 0.84), 0.26);
+    d = smin(d, sdEllipsoid(x, y, z, -1.52, 1.3, -0.98, 0.88, 1.6, 0.86), 0.26);
+    d = smin(d, sdEllipsoid(x, y, z, 1.56, 1.28, -0.94, 0.88, 1.58, 0.86), 0.26);
+
+    // Wide grounded root skirts + outer karst spurs (anchored below y = -0.30m so zero edges hover!)
+    d = smin(d, sdEllipsoid(x, y, z, -1.72, -0.06, 0.98, 1.04, 0.5, 0.96), 0.22);
+    d = smin(d, sdEllipsoid(x, y, z, 1.72, -0.06, 0.92, 1.04, 0.5, 0.96), 0.22);
+    d = smin(d, sdEllipsoid(x, y, z, -1.68, -0.06, -1.0, 1.06, 0.5, 0.98), 0.22);
+    d = smin(d, sdEllipsoid(x, y, z, 1.7, -0.06, -0.96, 1.06, 0.5, 0.98), 0.22);
+    d = smin(d, sdEllipsoid(x, y, z, -2.26, 0.62, 0.42, 0.58, 0.92, 0.68), 0.24);
+    d = smin(d, sdEllipsoid(x, y, z, 2.24, 0.58, -0.34, 0.58, 0.88, 0.66), 0.24);
+
+    // 2. Mid-level vault ceiling slab & second-tier karst cliffs flanking the upper cavern
+    const midDeck = sdEllipsoid(x, y, z, 0.0, 2.18, -0.08, 2.18, 0.62, 1.52);
+    const upperHaunchL = sdEllipsoid(x, y, z, -1.48, 2.88, -0.14, 0.88, 1.04, 1.08);
+    const upperHaunchR = sdEllipsoid(x, y, z, 1.5, 2.84, -0.06, 0.86, 1.02, 1.06);
+    const upperBridgeVault = sdEllipsoid(x, y, z, 0.06 * cragSide, 3.66, -0.16, 1.88, 0.62, 1.04);
+    const frontOverhang = sdEllipsoid(x, y, z, -0.22 * cragSide, 3.68, 0.64, 1.18, 0.46, 0.54);
+    d = smin(d, midDeck, 0.3);
+    d = smin(d, upperHaunchL, 0.28);
+    d = smin(d, upperHaunchR, 0.28);
+    d = smin(d, upperBridgeVault, 0.3);
+    d = smin(d, frontOverhang, 0.24);
+
+    // 3. Sculpted craggy lion-profile upper peaks (狮子林九狮峰群: 昂首雄狮 + 伏狮 + 卧狮)
+    const lionTorso = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      cragSide * 0.28,
+      3.56,
+      -0.18,
+      cragSide * 0.52,
+      4.98,
+      0.08,
+      0.66,
+      0.34,
+    );
+    const lionHead = sdEllipsoid(x, y, z, cragSide * 0.72, 4.72, 0.36, 0.42, 0.38, 0.44);
+    const lionSpine = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      cragSide * 0.16,
+      3.92,
+      -0.12,
+      -cragSide * 0.86,
+      4.26,
+      -0.28,
+      0.52,
+      0.28,
+    );
+    const cubPeakL = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      -cragSide * 1.44,
+      3.16,
+      0.06,
+      -cragSide * 1.26,
+      4.34,
+      0.26,
+      0.58,
+      0.24,
+    );
+    const cubPeakR = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      cragSide * 1.62,
+      2.96,
+      -0.24,
+      cragSide * 1.48,
+      3.96,
+      -0.06,
+      0.54,
+      0.24,
+    );
+    d = smin(d, lionTorso, 0.28);
+    d = smin(d, lionHead, 0.2);
+    d = smin(d, lionSpine, 0.26);
+    d = smin(d, cubPeakL, 0.24);
+    d = smin(d, cubPeakR, 0.24);
+
+    // Ground roots solidly below grade (minY <= -0.30m)
+    d = smax(d, -0.32 - y, 0.06);
+
+    // 4. Carve lower cruciform arched caves
+    const lowerCaves = evalLowerCaves(x, y, z);
+    d = smax(d, -lowerCaves, 0.15);
+
+    // 5. Carve upper tier arched cavern & Taihu sky-oculi
+    for (let i = 0; i < upperTunnels.length; i++) {
+      const ad = sdCurvedTunnel(x, y, z, upperTunnels[i]);
+      d = smax(d, -ad, 0.12);
+    }
+
+    // 6. Carve deep porous Taihu karst pockmarks
+    for (let i = 0; i < karstPockets.length; i++) {
+      const p = karstPockets[i];
+      const pd = sdEllipsoid(x, y, z, p[0], p[1], p[2], p[3], p[4], p[5]);
+      d = smax(d, -pd, 0.09);
+    }
+
+    return d;
+  };
+
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
+    const wx = x + noise.fbm2(x * 1.02, y * 0.9, z * 1.02) * 0.22;
+    const wy = y + noise.fbm2(x * 1.02 + 9.7, y * 0.9 - 6.1, z * 1.02 + 7.4) * 0.18;
+    const wz = z + noise.fbm2(x * 1.02 - 5.9, y * 0.9 + 12.3, z * 1.02 - 4.4) * 0.22;
+
+    const ridged = noise.ridged2(wx * 1.58, wy * 1.32, wz * 1.58);
+    const fbm = noise.fbm3(wx * 2.2, wy * 2.0, wz * 2.2);
+    const pockRaw = noise.sample(wx * 3.05 + 3.8, wy * 2.85 - 5.9, wz * 3.05 + 2.1);
+    const microCav = smoothstep(0.3, 0.78, pockRaw) * 0.11;
+    const groundFade = smoothstep(-0.3, 0.14, y);
+
+    return base + ((0.52 - ridged) * 0.25 + fbm * 0.12 + microCav) * groundFade;
+  };
+
+  const geo = extractSurfaceNets(
+    { evalFull, evalCoarse: evalBase, narrowMargin: 0.3 },
+    {
+      bounds: { minX: -2.95, maxX: 2.95, minY: -0.44, maxY: 5.3, minZ: -2.25, maxZ: 2.25 },
+      nx: 20,
+      ny: 22,
+      nz: 18,
+      smoothPasses: 2,
+      lambda: 0.36,
+      mu: -0.38,
+      uvScale: 0.24,
+      style,
+      noise,
+      baseY: -0.32,
+      topY: 5.05,
+      aoRadiusScale: 1.2,
+    },
+  );
+
+  markShared(geo);
+  rockeryGeoCache.set(key, geo);
+  return geo;
+}
+
+// ============================================================================
 // Variant 4: Scattered Garden Rocks (散点置石 · 主石 + 辅石 + 蹲石 + 卧石)
 // ============================================================================
 
@@ -3266,6 +3537,94 @@ function getCaveFloorGeometry(seedBucket: number): THREE.BufferGeometry {
   return merged;
 }
 
+/**
+ * Cruciform grounded flagstones, ascending Taihu stone labyrinth steps, and an arched
+ * carved stone linking bridge spanning across the upper cavern of Lion Grove's labyrinth grotto.
+ */
+function getLabyrinthBridgeAndStepsGeometry(seedBucket: number): THREE.BufferGeometry {
+  const key = `foundation_labyrinth_bridge_steps_v1_${seedBucket}`;
+  const cached = foundationGeoCache.get(key);
+  if (cached) return cached;
+
+  const rand = mulberry32(741901 + seedBucket * 3187);
+  const parts: THREE.BufferGeometry[] = [];
+  const baseFloorY = -0.26;
+
+  // 1. Cruciform grounded flagstones paving both intersecting lower cave passages
+  for (let i = 0; i < 6; i++) {
+    const z = -1.72 + i * 0.68;
+    const g = new THREE.BoxGeometry(1.36 + (rand() - 0.5) * 0.14, 0.32, 0.64, 2, 1, 2);
+    g.rotateY((rand() - 0.5) * 0.08);
+    g.translate((rand() - 0.5) * 0.08, -0.1, z);
+    parts.push(normalizeForMerge(g));
+    g.dispose();
+  }
+  for (const sx of [-1.75, -1.08, 1.08, 1.75]) {
+    const g = new THREE.BoxGeometry(0.66, 0.32, 1.18 + (rand() - 0.5) * 0.12, 2, 1, 2);
+    g.rotateY((rand() - 0.5) * 0.08);
+    g.translate(sx, -0.1, (rand() - 0.5) * 0.08);
+    parts.push(normalizeForMerge(g));
+    g.dispose();
+  }
+
+  // 2. Solid winding stone steps climbing the front-left rock spur up to the upper cavern bridge
+  const stepCount = 7;
+  for (let s = 0; s < stepCount; s++) {
+    const t = s / (stepCount - 1);
+    const topY = 0.24 + t * 2.02;
+    const h = topY - baseFloorY;
+    const w = 0.72 - t * 0.08;
+    const d = 0.58;
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.rotateY(-0.38 + t * 0.32);
+    g.translate(-2.05 + t * 0.82, baseFloorY + h * 0.5, 1.62 - t * 1.06);
+    parts.push(normalizeForMerge(g));
+    g.dispose();
+  }
+
+  // 3. Gently arched carved stone linking bridge spanning across the upper cavern (x = -1.35 .. +1.35)
+  const segs = 5;
+  for (let i = 0; i < segs; i++) {
+    const u0 = -1 + (i / segs) * 2;
+    const u1 = -1 + ((i + 1) / segs) * 2;
+    const um = (u0 + u1) * 0.5;
+    const xPos = um * 1.38;
+    const archRise = (1 - um * um) * 0.18;
+    const slope = -um * 0.26;
+    const slab = new THREE.BoxGeometry(0.62, 0.24, 0.68);
+    slab.rotateZ(slope);
+    slab.translate(xPos, 2.26 + archRise, 0.52);
+    parts.push(normalizeForMerge(slab));
+    slab.dispose();
+
+    // Low chiseled stone edge curbs along the bridge sides
+    for (const sz of [-0.28, 0.28]) {
+      const curb = new THREE.BoxGeometry(0.6, 0.14, 0.1);
+      curb.rotateZ(slope);
+      curb.translate(xPos, 2.43 + archRise, 0.52 + sz);
+      parts.push(normalizeForMerge(curb));
+      curb.dispose();
+    }
+  }
+
+  // Solid bridge end abutments embedded into left & right upper rockery haunches
+  for (const sx of [-1.42, 1.42]) {
+    const abut = new THREE.BoxGeometry(0.56, 0.52, 0.84);
+    abut.translate(sx, 2.06, 0.5);
+    parts.push(normalizeForMerge(abut));
+    abut.dispose();
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!merged) throw new Error('Failed to build labyrinth bridge and steps geometry');
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  markShared(merged);
+  foundationGeoCache.set(key, merged);
+  return merged;
+}
+
 // ============================================================================
 // Conforming Snow Cache Wrapper
 // ============================================================================
@@ -3756,7 +4115,29 @@ export function buildVolumetricRockeryGroup(
   const rockMat = createVolumetricRockMaterial(style, helpers);
   const snowMat = helpers.createSnowMaterial();
 
-  if (variant === 'taihu_peak') {
+  if (el.visualVariant === 'labyrinth_grotto') {
+    // Stacked 2-tier Lion Grove porous Taihu karst labyrinth with intersecting caves & upper stone bridge
+    const bridgeMat = helpers.createStoneMaterial(0xbac1c5);
+    const bridgeMesh = new THREE.Mesh(getLabyrinthBridgeAndStepsGeometry(seedBucket), bridgeMat);
+    parts.foundation.add(bridgeMesh);
+
+    const rockGeo = getLabyrinthGrottoGeometry(seedBucket, style);
+    const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+    parts.timber.add(rockMesh);
+
+    const snowGeo = getCachedSnowGeometry(
+      `snow_labyrinth_grotto_${style}_${seedBucket}`,
+      rockGeo,
+      2.45,
+      0.58,
+      0.56,
+      0.038,
+    );
+    const snowMesh = new THREE.Mesh(snowGeo, snowMat);
+    snowMesh.userData.winterSnow = true;
+    snowMesh.visible = false;
+    parts.roof.add(snowMesh);
+  } else if (variant === 'taihu_peak') {
     const spireText = `${el.name ?? ''}${el.label ?? ''}${el.plaqueText ?? ''}`;
     const isHeroSpire = /冠云|瑞云|庆云|峰|奇石/.test(spireText);
     const isCanonicalGuanyun = /冠云/.test(spireText);

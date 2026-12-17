@@ -1,7 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
+  CheckCircle2,
+  Circle,
   Compass,
+  ExternalLink,
   Eye,
   Flower2,
   Hammer,
@@ -16,6 +20,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import {
+  OFFICIAL_UNESCO9_LANDMARKS,
+  VERIFIED_PHOTO_REFS,
+  type OfficialLandmarkItem,
+} from '../../data/officialLandmarks';
 import { useMuseumStore } from '../../store/museumStore';
 import type { GardenBlueprint } from '../../types/blueprint';
 import type { GardenDossier, GardenEra, GardenRecord } from '../../types/garden';
@@ -25,6 +34,355 @@ const formatEra = (era: GardenEra) =>
 
 const DOSSIER_SCALE_TOOLTIP =
   '本场景为基于香山帮营造法式的程序化缩尺三维模型（非 1:1 实测点云），聚焦呈现核心池山格局与代表性亭台构筑。';
+
+function normalizeChineseName(str: string): string {
+  return str
+    .replace(/[\s·・•\-—_()（）《》「」『』【】、，。：；]/g, '')
+    .trim();
+}
+
+function matchOfficialLandmark(
+  landmark: OfficialLandmarkItem,
+  blueprint?: GardenBlueprint | null,
+): { matched: boolean; via: string | null } {
+  if (!blueprint) return { matched: false, via: null };
+  const candidates = [landmark.name, ...(landmark.aliases ?? [])]
+    .map(normalizeChineseName)
+    .filter((s) => s.length >= 2);
+  if (candidates.length === 0) return { matched: false, via: null };
+
+  const haystack: Array<{ norm: string; raw: string; kind: string }> = [];
+  for (const el of blueprint.elements) {
+    if (el.name) haystack.push({ norm: normalizeChineseName(el.name), raw: el.name, kind: '构筑' });
+    if (el.label) haystack.push({ norm: normalizeChineseName(el.label), raw: el.label, kind: '标注' });
+    if (el.plaqueText) haystack.push({ norm: normalizeChineseName(el.plaqueText), raw: el.plaqueText, kind: '匾额' });
+  }
+  for (const vp of blueprint.viewpoints) {
+    if (vp.name) haystack.push({ norm: normalizeChineseName(vp.name), raw: vp.name, kind: '机位' });
+    if (vp.subtitle) haystack.push({ norm: normalizeChineseName(vp.subtitle), raw: vp.subtitle, kind: '机位' });
+  }
+
+  for (const cand of candidates) {
+    for (const item of haystack) {
+      if (!item.norm) continue;
+      if (
+        item.norm.includes(cand) ||
+        (item.norm.length >= 3 && cand.includes(item.norm))
+      ) {
+        return { matched: true, via: `${item.kind}：${item.raw}` };
+      }
+    }
+  }
+  return { matched: false, via: null };
+}
+
+/** Real-Photo Side-by-Side Reference & Live UNESCO-9 Official Landmark Fidelity Panel */
+const FidelityReferencePanel: React.FC<{
+  garden: GardenRecord;
+  blueprint?: GardenBlueprint | null;
+  compact?: boolean;
+  onViewStructureIn3D?: (structureName: string, openDeconstruct?: boolean) => void;
+}> = ({ garden, blueprint, compact = false, onViewStructureIn3D }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [garden.id]);
+
+  const photo = VERIFIED_PHOTO_REFS[garden.id];
+  const officialLandmarks = OFFICIAL_UNESCO9_LANDMARKS[garden.id];
+
+  const scaleMetrics = useMemo(() => {
+    const safeOfficial = Math.max(1, garden.areaSqm);
+    if (!blueprint) {
+      return {
+        modelAreaSqm: null as number | null,
+        officialAreaSqm: safeOfficial,
+        ratioLabel: '进入三维展厅查看精确缩尺比',
+        summaryLabel: `实园 ${safeOfficial.toLocaleString()}㎡`,
+      };
+    }
+    const modelAreaSqm = Math.round(
+      (blueprint.gridSize * blueprint.cellSize) ** 2,
+    );
+    const isExpandedGrid = modelAreaSqm > safeOfficial;
+    const scaleRatioPct = Math.min(
+      100,
+      Math.max(0.1, Math.round((modelAreaSqm / safeOfficial) * 1000) / 10),
+    );
+    const ratioLabel = isExpandedGrid ? '1:1+ 展陈格网' : `${scaleRatioPct}%`;
+    return {
+      modelAreaSqm,
+      officialAreaSqm: safeOfficial,
+      ratioLabel,
+      summaryLabel: `${modelAreaSqm.toLocaleString()}㎡ / ${safeOfficial.toLocaleString()}㎡ (${ratioLabel})`,
+    };
+  }, [blueprint, garden.areaSqm]);
+
+  const landmarkChecks = useMemo(() => {
+    if (!officialLandmarks) return null;
+    const items = officialLandmarks.landmarks.map((lm) => ({
+      landmark: lm,
+      ...matchOfficialLandmark(lm, blueprint),
+    }));
+    const matchedCount = items.filter((it) => it.matched).length;
+    const totalCount = items.length;
+    const pct =
+      totalCount > 0 ? Math.round((matchedCount / totalCount) * 100) : 0;
+    return { items, matchedCount, totalCount, pct };
+  }, [officialLandmarks, blueprint]);
+
+  const fidelityTier = garden.isWorldHeritage ? '世遗重点扩建' : '名录缩尺示意';
+  const hasPhoto = Boolean(photo);
+  const hasChecklist = Boolean(officialLandmarks && landmarkChecks);
+
+  return (
+    <section
+      aria-label="实景参考对照与保真核验"
+      className="xuan-card lattice-frame overflow-hidden rounded-2xl p-4 sm:p-5"
+    >
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E3A42]/10 pb-3">
+        <div className="flex items-center gap-2">
+          <span className="seal-stamp px-2 py-0.5 text-[11px]">实景核验</span>
+          <h3 className="font-serif-sc text-base font-bold text-[#181F26]">
+            实景参考对照与保真核验
+          </h3>
+        </div>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+            garden.isWorldHeritage
+              ? 'border border-[#A9382C]/35 bg-[#A9382C]/10 text-[#A9382C]'
+              : 'border border-[#4D6E59]/35 bg-[#4D6E59]/10 text-[#355542]'
+          }`}
+        >
+          {fidelityTier}
+        </span>
+      </div>
+
+      {/* Scale & Fidelity Tier Summary Strip */}
+      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-[#B88B4A]/28 bg-[#F6F2E9]/85 p-3 sm:grid-cols-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1 text-[10px] text-[#6E787B]">
+            <Ruler className="h-3 w-3 text-[#B88B4A]" />
+            模型占地 / 官方面积 (缩尺比)
+          </div>
+          <div
+            className="font-serif-sc text-xs font-bold text-[#181F26]"
+            title={DOSSIER_SCALE_TOOLTIP}
+          >
+            {scaleMetrics.summaryLabel}
+          </div>
+        </div>
+        <div className="space-y-0.5">
+          <div className="text-[10px] text-[#6E787B]">缩尺建模层级</div>
+          <div className="font-serif-sc text-xs font-bold text-[#7A5620]">
+            {fidelityTier}
+            {blueprint ? ` · ${blueprint.elements.length} 件苏作构件` : ''}
+          </div>
+        </div>
+        <div className="space-y-0.5">
+          <div className="text-[10px] text-[#6E787B]">营造口径说明</div>
+          <div className="text-[11px] leading-4 text-[#2E3A42]/85">
+            香山帮程序化缩尺模型（非 1:1 实测点云）
+          </div>
+        </div>
+      </div>
+
+      {/* Photo & Official Landmark Checklist Grid */}
+      {(hasPhoto || hasChecklist) && (
+        <div
+          className={`mt-4 grid grid-cols-1 gap-4 ${
+            !compact && hasPhoto && hasChecklist ? 'lg:grid-cols-12' : ''
+          }`}
+        >
+          {/* Real-Photo Reference Card (27 verified Wikimedia Commons photos) */}
+          {photo && (
+            <div
+              className={`flex flex-col overflow-hidden rounded-xl border border-[#2E3A42]/14 bg-[#FBF9F4] ${
+                !compact && hasChecklist ? 'lg:col-span-5' : ''
+              }`}
+            >
+              <div className="relative overflow-hidden bg-[#181F26]/8">
+                {!imgFailed ? (
+                  <img
+                    src={photo.imageUrl}
+                    alt={photo.title}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImgFailed(true)}
+                    className={`w-full object-cover ${
+                      compact ? 'h-48 sm:h-52' : 'h-56 sm:h-64'
+                    }`}
+                  />
+                ) : (
+                  <div className="flex h-44 flex-col items-center justify-center gap-2 bg-[#EFE9DC] px-4 text-center text-[#6E787B]">
+                    <Camera className="h-6 w-6 text-[#B88B4A]" />
+                    <div className="font-serif-sc text-xs font-semibold text-[#181F26]">
+                      {photo.title}
+                    </div>
+                    <p className="text-[11px] leading-5">
+                      当前网络暂未能加载外部 Wikimedia 图片，可点击下方链接直接访问权威原图页。
+                    </p>
+                  </div>
+                )}
+                <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#181F26]/78 px-2.5 py-0.5 text-[10px] font-medium text-[#F6F2E9] backdrop-blur-sm">
+                  <Camera className="h-3 w-3 text-[#E5B977]" />
+                  Wikimedia 权威实景摄影
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-col justify-between space-y-2.5 p-3.5">
+                <div className="space-y-1.5">
+                  <div className="font-serif-sc text-sm font-bold text-[#181F26]">
+                    {photo.title}
+                  </div>
+                  <p className="text-xs leading-5 text-[#2E3A42]/90">
+                    {photo.caption}
+                  </p>
+                  <p className="rounded-lg border border-[#B88B4A]/25 bg-[#F6F2E9] px-2.5 py-1.5 text-[11px] leading-5 text-[#6E5225]">
+                    实景对照提示：上图为真实园林摄影，左侧三维场景为基于香山帮营造法式的程序化缩尺空间模型，便于直观核对池山格局、建筑形制与氛围意向。
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#2E3A42]/10 pt-2.5 text-[11px] text-[#6E787B]">
+                  <div className="min-w-0 truncate">
+                    <span>摄影：{photo.author}</span>
+                    <span className="mx-1.5">·</span>
+                    <span>{photo.license}</span>
+                  </div>
+                  <a
+                    href={photo.sourcePageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 font-medium text-[#A9382C] hover:underline"
+                  >
+                    <span>查看 Wikimedia 权威原图</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Live Official Landmark Coverage Checklist (UNESCO 9 Gardens) */}
+          {officialLandmarks && landmarkChecks && (
+            <div
+              className={`flex flex-col justify-between rounded-xl border border-[#2E3A42]/14 bg-[#FBF9F4] p-3.5 sm:p-4 ${
+                !compact && hasPhoto ? 'lg:col-span-7' : ''
+              }`}
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-serif-sc text-sm font-bold text-[#181F26]">
+                    {blueprint
+                      ? `官方核心景点覆盖：${landmarkChecks.matchedCount} / ${landmarkChecks.totalCount} (${landmarkChecks.pct}%)`
+                      : `官方核心景点清单（共 ${landmarkChecks.totalCount} 处）`}
+                  </div>
+                  {blueprint ? (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        landmarkChecks.pct === 100
+                          ? 'bg-[#4D6E59]/14 text-[#355542]'
+                          : 'bg-[#B88B4A]/15 text-[#7A5620]'
+                      }`}
+                    >
+                      {landmarkChecks.pct === 100 ? '全量建构核验通过' : '实时核验中'}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-[#EFE9DC] px-2 py-0.5 text-[10px] text-[#6E787B]">
+                      进入 3D 展厅可实时核验
+                    </span>
+                  )}
+                </div>
+
+                {/* Progress Bar */}
+                {blueprint && (
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-[#2E3A42]/10"
+                    role="progressbar"
+                    aria-valuenow={landmarkChecks.pct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="官方核心景点三维模型覆盖率"
+                  >
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${landmarkChecks.pct}%`,
+                        backgroundColor:
+                          landmarkChecks.pct === 100 ? '#4D6E59' : '#B88B4A',
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Landmark Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {landmarkChecks.items.map(({ landmark, matched, via }) => {
+                    const tooltipText = `${landmark.zone ? `${landmark.zone} · ` : ''}${landmark.name}${
+                      blueprint
+                        ? matched && via
+                          ? `（已匹配 ${via}）`
+                          : '（当前缩尺模型暂未单列）'
+                        : ''
+                    }`;
+
+                    if (blueprint && matched && onViewStructureIn3D) {
+                      return (
+                        <button
+                          key={landmark.name}
+                          type="button"
+                          onClick={() => onViewStructureIn3D(landmark.name, false)}
+                          title={`${tooltipText} — 点击在 3D 场景中高亮定位`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#4D6E59]/30 bg-[#4D6E59]/10 px-2 py-1 text-[11px] font-medium text-[#2A4A37] transition-colors hover:border-[#4D6E59] hover:bg-[#4D6E59] hover:text-white"
+                        >
+                          <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          <span>{landmark.name}</span>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <span
+                        key={landmark.name}
+                        title={tooltipText}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] ${
+                          blueprint && matched
+                            ? 'border border-[#4D6E59]/30 bg-[#4D6E59]/10 font-medium text-[#2A4A37]'
+                            : 'border border-dashed border-[#2E3A42]/22 bg-[#F6F2E9]/70 text-[#6E787B]'
+                        }`}
+                      >
+                        {blueprint && matched ? (
+                          <CheckCircle2 className="h-3 w-3 shrink-0 text-[#4D6E59]" />
+                        ) : (
+                          <Circle className="h-3 w-3 shrink-0 opacity-60" />
+                        )}
+                        <span>{landmark.name}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Official Source & Area Note Footnote */}
+              <div className="mt-3 space-y-1 border-t border-[#2E3A42]/10 pt-2.5 text-[10px] leading-4 text-[#6E787B]">
+                <div>
+                  <span className="font-medium text-[#2E3A42]">官方依据：</span>
+                  {officialLandmarks.officialSource}
+                </div>
+                <div>
+                  <span className="font-medium text-[#2E3A42]">面积口径：</span>
+                  {officialLandmarks.officialAreaNote}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
 
 export interface EncyclopediaDossierProps {
   garden: GardenRecord;
@@ -211,6 +569,16 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
 
   return (
     <div className={compact ? 'space-y-4' : 'mx-auto max-w-[1260px] space-y-6'}>
+      {/* In compact side-by-side drawer, surface Real-Photo Reference & Landmark Checklist immediately at the top */}
+      {compact && (
+        <FidelityReferencePanel
+          garden={garden}
+          blueprint={blueprint}
+          compact={true}
+          onViewStructureIn3D={onViewStructureIn3D}
+        />
+      )}
+
       {/* Monograph Title Banner */}
       <header className="xuan-card lattice-frame relative overflow-hidden rounded-2xl p-5 sm:p-7">
         <div
@@ -336,6 +704,16 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Full-mode highlighted Real-Photo Reference & Live Official Landmark Fidelity Card */}
+      {!compact && (
+        <FidelityReferencePanel
+          garden={garden}
+          blueprint={blueprint}
+          compact={false}
+          onViewStructureIn3D={onViewStructureIn3D}
+        />
+      )}
 
       {/* Chapter Navigation Bar */}
       <div className="sticky top-0 z-20 rounded-xl border border-[#2E3A42]/14 bg-[#F6F2E9]/95 p-2 backdrop-blur-md">
@@ -1010,11 +1388,17 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
   );
 };
 
+export interface DossierSlideOverProps {
+  blueprint?: GardenBlueprint | null;
+}
+
 /**
  * Slide-over Monograph Drawer triggered whenever `openDossier(id)` is called
  * from MuseumHome or GardenCatalog.
  */
-export const DossierSlideOver: React.FC = () => {
+export const DossierSlideOver: React.FC<DossierSlideOverProps> = ({
+  blueprint = null,
+}) => {
   const {
     gardenById,
     catalogLoaded,
@@ -1173,6 +1557,7 @@ export const DossierSlideOver: React.FC = () => {
         <div className="p-5 sm:p-6">
           <EncyclopediaDossier
             garden={garden}
+            blueprint={blueprint}
             initialSection={dossierSection}
             onLaunchTour={() => openGardenInImmerse(garden.id, false)}
             onLaunchDeconstruct={() => openGardenInImmerse(garden.id, true)}
