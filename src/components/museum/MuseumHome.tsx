@@ -225,6 +225,7 @@ export const MuseumHome: React.FC = () => {
                   atmosphere={heroAtmosphere}
                   interactiveMode="tour"
                   autoRotateDemo={true}
+                  previewMode={true}
                   className="h-full w-full"
                 />
               </Suspense>

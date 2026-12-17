@@ -54,6 +54,10 @@ export interface SceneCallbacks {
   onContextRestored?: () => void;
 }
 
+export interface GardenSceneOptions {
+  previewMode?: boolean;
+}
+
 export interface StudioInteractionConfig {
   interactiveMode: 'tour' | 'deconstruct' | 'studio';
   studioTool: StudioTool;
@@ -414,6 +418,11 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
       float edgeFade = smoothstep(0.0, 0.07, rUv.x) * smoothstep(1.0, 0.93, rUv.x) *
                        smoothstep(0.0, 0.07, rUv.y) * smoothstep(1.0, 0.93, rUv.y);
       reflCol = mix(uSkyColor, planar, edgeFade);
+    } else {
+      // Rich emerald-sky Fresnel reflection fallback (previewMode / exploded deconstruct)
+      vec3 reflDir = reflect(-viewDir, normal);
+      float skyGrad = clamp(reflDir.y * 1.35 + 0.28, 0.0, 1.0);
+      reflCol = mix(uShallowColor * 1.18, uSkyColor * 0.96, skyGrad);
     }
 
     // Subtle deep-jade pond absorption on reflected scene so inverted roofs, walls & bridges gleam darkly
@@ -646,7 +655,9 @@ export class GardenSceneEngine {
   }> = [];
 
   // Optional High-Quality Post-Processing (Half-Res SSAO + Selective Bloom + OutputPass)
+  private previewMode = false;
   private highQuality = false;
+  private paused = false;
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private ssaoPass: SSAOPass | null = null;
@@ -654,8 +665,14 @@ export class GardenSceneEngine {
   private outputPass: OutputPass | null = null;
   private ssaoHiddenStates = new Map<THREE.Object3D, boolean>();
 
-  // Architectural Layer Root Groups (6-layer vertical explosion)
+  // Architectural Layer Root Groups (6-layer vertical explosion) + Cross-Element Static Batches
   private layerGroups: Record<ArchitecturalLayer, THREE.Group>;
+  private layerBatchGroups: Record<ArchitecturalLayer, THREE.Group>;
+  private batchedSourceMeshes: Array<{ mesh: THREE.Mesh; origVisible: boolean }> = [];
+  private batchingActive = false;
+  private batchConfigKey = '';
+  private elementLayerBounds = new Map<string, THREE.Box3>();
+  private tmpPickBox = new THREE.Box3();
   private layerCurrentY: Record<ArchitecturalLayer, number> = {
     terrain: 0,
     rockery: 0,
@@ -678,11 +695,29 @@ export class GardenSceneEngine {
   private understoryShrubsGroup: THREE.Group;
   private understorySignature = '';
   private waterMesh: THREE.Mesh | null = null;
-  private reflector: Reflector;
-  private reflectorGeo: THREE.PlaneGeometry;
+  private reflector: Reflector | null = null;
+  private reflectorGeo: THREE.PlaneGeometry | null = null;
   private reflectorInvWorld = new THREE.Matrix4();
   private reflectWorldMatrix = new THREE.Matrix4();
   private isReflectionPass = false;
+  private reflectorDirty = true;
+  private reflectorFrameSkip = 0;
+  private lastReflectCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private lastReflectCamDir = new THREE.Vector3(0, 0, -1);
+
+  // Shadow-Map Idle Caching (1-cascade-per-frame staggered CSM.update() so shadows never slide or spike)
+  private shadowsDirty = true;
+  private hasBakedInitialShadow = false;
+  private pendingShadowCascades: number[] = [];
+  private savedCsmLightPos: THREE.Vector3[] = [];
+  private savedCsmLightTarget: THREE.Vector3[] = [];
+  private lastShadowCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private lastShadowCamDir = new THREE.Vector3(0, 0, -1);
+  private prevFrameCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private prevFrameCamDir = new THREE.Vector3(0, 0, -1);
+  private camDirScratch = new THREE.Vector3();
+  private shadowMotionActive = false;
+  private shadowSettleFrames = 0;
   private waterUniforms: {
     uTime: { value: number };
     uDeepColor: { value: THREE.Color };
@@ -811,9 +846,14 @@ export class GardenSceneEngine {
   private contextLost = false;
   private disposed = false;
 
-  constructor(container: HTMLElement, callbacks: SceneCallbacks = {}) {
+  constructor(
+    container: HTMLElement,
+    callbacks: SceneCallbacks = {},
+    options: GardenSceneOptions = {},
+  ) {
     this.container = container;
     this.callbacks = callbacks;
+    this.previewMode = options.previewMode === true;
 
     const initW = Math.max(1, container.clientWidth);
     const initH = Math.max(1, container.clientHeight);
@@ -823,10 +863,12 @@ export class GardenSceneEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.90;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -924,8 +966,16 @@ export class GardenSceneEngine {
     this.backdropForestGroup.name = 'perimeter_backdrop_forest';
     this.scene.add(this.backdropForestGroup);
 
-    // 6. Architectural Layer Groups
+    // 6. Architectural Layer Groups + Per-Layer Cross-Element Static Batch Groups
     this.layerGroups = {
+      terrain: new THREE.Group(),
+      rockery: new THREE.Group(),
+      walls: new THREE.Group(),
+      corridors: new THREE.Group(),
+      buildings: new THREE.Group(),
+      flora: new THREE.Group(),
+    };
+    this.layerBatchGroups = {
       terrain: new THREE.Group(),
       rockery: new THREE.Group(),
       walls: new THREE.Group(),
@@ -935,6 +985,8 @@ export class GardenSceneEngine {
     };
     for (const layer of LAYER_ORDER) {
       this.layerGroups[layer].name = `layer_${layer}`;
+      this.layerBatchGroups[layer].name = `layer_batch_${layer}`;
+      this.layerGroups[layer].add(this.layerBatchGroups[layer]);
       this.scene.add(this.layerGroups[layer]);
     }
 
@@ -946,9 +998,12 @@ export class GardenSceneEngine {
     this.understoryShrubsGroup.name = 'lush_understory_shrubs';
     this.layerGroups.flora.add(this.understoryShrubsGroup);
 
-    // 7. Offscreen Planar Water Reflector (1024x1024 crisp mirror, persistent across rebuildTerrain!)
-    this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
-    this.reflector = this.createReflector(this.reflectorGeo, 1024, 1024);
+    // 7. Offscreen Planar Water Reflector (adaptive 768 default / 1024 HQ; skipped in previewMode!)
+    const reflSize = this.getTargetReflectorSize();
+    if (reflSize > 0) {
+      this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
+      this.reflector = this.createReflector(this.reflectorGeo, reflSize, reflSize);
+    }
 
     this.waterUniforms = {
       uTime: { value: 0 },
@@ -960,7 +1015,7 @@ export class GardenSceneEngine {
       uOpacity: { value: 0.9 },
       uHasReflection: { value: 0 },
       uReflectMatrix: { value: new THREE.Matrix4() },
-      tReflect: { value: this.reflector.getRenderTarget().texture },
+      tReflect: { value: this.reflector ? this.reflector.getRenderTarget().texture : null },
       tShoreDepth: { value: null },
       uNightLightPositions: {
         value: Array.from({ length: 6 }, () => new THREE.Vector3(0, 3.6, 0)),
@@ -1029,6 +1084,22 @@ export class GardenSceneEngine {
   // Public Synchronization API (Called by GardenViewport.tsx)
   // ==========================================================================
 
+  setPaused(paused: boolean) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (!this.disposed) {
+      this.lastFrameTime = performance.now();
+      this.markShadowsDirty();
+      this.reflectorDirty = true;
+      this.startLoop();
+    }
+  }
+
   setCallbacks(callbacks: SceneCallbacks) {
     this.callbacks = callbacks;
   }
@@ -1037,6 +1108,9 @@ export class GardenSceneEngine {
     const prevId = this.blueprint?.id;
     const prevGridSize = this.blueprint?.gridSize;
     this.blueprint = next;
+
+    // Release any existing cross-element static batches before mutating/unmounting elements
+    this.clearLayerBatches(this.contextLost);
 
     // 1. Update Terrain if grid changed or cell contents changed
     const tSig = `${next.gridSize}_${next.cellSize}_${next.terrain.map((r) => r.join('')).join('|')}`;
@@ -1085,10 +1159,12 @@ export class GardenSceneEngine {
     if (prevId !== next.id || prevGridSize !== next.gridSize || this.backdropForestGroup.children.length === 0) {
       this.rebuildBackdropForest(next);
     }
-    const uSig = `${tSig}#${next.elements.map((e) => `${e.id}:${e.kind}:${e.x.toFixed(1)},${e.z.toFixed(1)},${e.scale}`).join(';')}`;
-    if (uSig !== this.understorySignature || this.understoryShrubsGroup.children.length === 0) {
-      this.understorySignature = uSig;
-      this.rebuildUnderstoryShrubs(next);
+    if (!this.previewMode) {
+      const uSig = `${tSig}#${next.elements.map((e) => `${e.id}:${e.kind}:${e.x.toFixed(1)},${e.z.toFixed(1)},${e.scale}`).join(';')}`;
+      if (uSig !== this.understorySignature || this.understoryShrubsGroup.children.length === 0) {
+        this.understorySignature = uSig;
+        this.rebuildUnderstoryShrubs(next);
+      }
     }
 
     // 5. Rebuild Grid helper & Exploded Layer Datum Frames if grid size changed
@@ -1097,10 +1173,14 @@ export class GardenSceneEngine {
       this.rebuildLayerDatums(next);
     }
 
-    // 6. Re-apply current atmosphere & deconstruction visibility
+    // 6. Re-apply current atmosphere, cross-element layer batching & deconstruction visibility
+    this.syncLayerBatching(true);
     this.applyDeconstructImmediate();
     this.syncSeasonalParticles(prevId !== next.id || prevGridSize !== next.gridSize);
     this.updateSelectionBracket();
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
 
     // 7. Frame camera smoothly when switching to a new garden
     if (prevId !== next.id) {
@@ -1129,6 +1209,17 @@ export class GardenSceneEngine {
       applyAtmosphereToElementGroup(entry.group, this.atmosphere);
       setArchitectureRainWetness(entry.group, wetness);
     }
+    if (this.batchingActive) {
+      // Keep batched source meshes hidden after applyAtmosphereToElementGroup updated their state
+      for (const rec of this.batchedSourceMeshes) {
+        rec.origVisible = rec.mesh.visible;
+        rec.mesh.visible = false;
+      }
+      for (const layer of LAYER_ORDER) {
+        applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere);
+        setArchitectureRainWetness(this.layerBatchGroups[layer], wetness);
+      }
+    }
 
     // Gate terrain rebuild strictly on season or snow changes (never on timeOfDay, rain, or mist)
     if (needsTerrainRebuild && this.blueprint) {
@@ -1137,24 +1228,53 @@ export class GardenSceneEngine {
       const tMat = this.terrainMesh.material as THREE.MeshStandardMaterial;
       tMat.roughness = next.weather === 'rain' ? 0.44 : 0.9;
     }
+
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
   }
 
   setDeconstruct(next?: DeconstructState) {
     this.deconstruct = next ? { ...next } : { ...DEFAULT_DECONSTRUCT_STATE };
+    this.syncLayerBatching(false);
     this.applyDeconstructImmediate();
     this.updateSelectionBracket();
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
   }
 
   setHighQuality(enabled: boolean) {
-    if (this.highQuality === enabled) return;
-    this.highQuality = enabled;
+    const effective = this.previewMode ? false : enabled;
+    if (this.highQuality === effective) return;
+    this.highQuality = effective;
     if (this.disposed || this.contextLost) return;
-    if (enabled) {
+
+    // Update adaptive DPR, CSM cascade count/res, planar reflector resolution & post-FX composer
+    this.renderer.setPixelRatio(this.getTargetPixelRatio());
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.renderer.setSize(w, h);
+
+    if (this.reflector) {
+      const reflSize = this.getTargetReflectorSize();
+      const rt = this.reflector.getRenderTarget();
+      if (reflSize > 0 && (rt.width !== reflSize || rt.height !== reflSize)) {
+        rt.setSize(reflSize, reflSize);
+      }
+    }
+
+    this.rebuildCsmForQualityChange();
+
+    if (effective) {
       this.initComposer();
       this.syncComposerAtmosphere();
     } else {
       this.disposeComposer(false);
     }
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
   }
 
   setCameraMode(mode: CameraMode, activeViewpoint?: ScenicViewpoint | null) {
@@ -1218,16 +1338,29 @@ export class GardenSceneEngine {
     }
 
     if (prevSelected !== next.selectedElementId || prevTool !== next.studioTool || prevMode !== next.interactiveMode) {
+      if (prevMode !== next.interactiveMode || (this.deconstruct.enabled && prevSelected !== next.selectedElementId)) {
+        this.syncLayerBatching(false);
+        this.applyDeconstructImmediate();
+      }
       this.updateSelectionBracket();
+      this.markShadowsDirty();
+      this.reflectorDirty = true;
     }
   }
 
   dispose() {
     this.disposed = true;
-    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     this.resizeObserver.disconnect();
     this.unbindEvents();
     this.controls.dispose();
+
+    // Dispose merged static batch geometries BEFORE unmounting elements (which own shared materials)
+    this.clearLayerBatches(this.contextLost);
+    this.elementLayerBounds.clear();
 
     for (const id of Array.from(this.elementEntries.keys())) {
       this.unmountElement(id);
@@ -1320,9 +1453,11 @@ export class GardenSceneEngine {
 
     this.waterUniforms.tReflect.value = null;
     if (!this.contextLost) {
-      this.reflectorGeo.dispose();
-      this.reflector.dispose();
+      this.reflectorGeo?.dispose();
+      this.reflector?.dispose();
     }
+    this.reflectorGeo = null;
+    this.reflector = null;
 
     this.scene.environment = null;
     if (this.envTarget) {
@@ -1392,6 +1527,356 @@ export class GardenSceneEngine {
   }
 
   // ==========================================================================
+  // Quality Tiers, Cross-Element Layer Batching & Shadow Caching Helpers
+  // ==========================================================================
+
+  private getTargetPixelRatio(): number {
+    if (this.previewMode) return 1;
+    const raw = window.devicePixelRatio || 1;
+    return this.highQuality ? Math.min(raw, 2) : Math.min(raw, 1.5);
+  }
+
+  private getTargetCsmConfig(): { cascades: number; shadowMapSize: number } {
+    if (this.previewMode) return { cascades: 1, shadowMapSize: 1024 };
+    if (this.highQuality) return { cascades: 3, shadowMapSize: 2048 };
+    return { cascades: 2, shadowMapSize: 1536 };
+  }
+
+  private getTargetReflectorSize(): number {
+    if (this.previewMode) return 0;
+    return this.highQuality ? 1024 : 768;
+  }
+
+  private markShadowsDirty() {
+    this.shadowsDirty = true;
+  }
+
+  private getUnbatchedSelectedId(): string | null {
+    // Keep the currently selected element unbatched in Deconstruct mode so 4-part building dissection
+    // animates smoothly at 60fps without triggering mid-slider re-batches.
+    if (!this.deconstruct.enabled) return null;
+    return this.getActiveSelectedElementId();
+  }
+
+  private getBatchMaterialKey(m: THREE.MeshStandardMaterial): string {
+    const qRough = (Math.round(m.roughness * 20) / 20).toFixed(2);
+    const qMetal = (Math.round(m.metalness * 20) / 20).toFixed(2);
+    const qAlpha = (Math.round(m.alphaTest * 20) / 20).toFixed(2);
+    return [
+      m.color.getHexString(),
+      m.emissive.getHexString(),
+      m.emissiveIntensity.toFixed(2),
+      qRough,
+      qMetal,
+      m.opacity.toFixed(2),
+      m.transparent ? 'T' : 'O',
+      qAlpha,
+      m.side,
+      m.vertexColors ? 'V' : 'N',
+      m.flatShading ? 'F' : 'S',
+      m.map ? m.map.uuid : '',
+      m.normalMap ? m.normalMap.uuid : '',
+      m.roughnessMap ? m.roughnessMap.uuid : '',
+      m.bumpMap ? m.bumpMap.uuid : '',
+      m.alphaMap ? m.alphaMap.uuid : '',
+      m.normalScale ? `${m.normalScale.x.toFixed(2)},${m.normalScale.y.toFixed(2)}` : '',
+      m.userData.nightGlow ? 'NG' : '',
+      m.userData.windowGlow ? 'WG' : '',
+      m.userData.wettable ? `W${m.userData.wetRoughness ?? ''}` : '',
+      m.userData.alwaysTransparent ? 'AT' : '',
+    ].join('|');
+  }
+
+  private clearLayerBatches(skipGpuDispose = false) {
+    for (const layer of LAYER_ORDER) {
+      const batchGroup = this.layerBatchGroups[layer];
+      batchGroup.traverse((obj) => {
+        if (!(obj as THREE.Mesh).isMesh) return;
+        const mesh = obj as THREE.Mesh;
+        if (skipGpuDispose) {
+          this.stripDisposeListener(mesh.geometry);
+        } else {
+          mesh.geometry.dispose();
+        }
+        // NOTE: mesh.material is borrowed from elementEntries; NEVER dispose it here!
+      });
+      batchGroup.clear();
+    }
+
+    for (const rec of this.batchedSourceMeshes) {
+      rec.mesh.visible = rec.origVisible;
+      delete rec.mesh.userData._batchedHidden;
+    }
+    this.batchedSourceMeshes = [];
+    this.batchingActive = false;
+    this.batchConfigKey = '';
+  }
+
+  private syncLayerBatching(forceRebuild: boolean) {
+    const shouldBatch =
+      !this.contextLost &&
+      !this.disposed &&
+      this.studioCfg.interactiveMode !== 'studio' &&
+      this.elementEntries.size > 0;
+
+    if (!shouldBatch) {
+      if (this.batchingActive) {
+        this.clearLayerBatches(this.contextLost);
+      }
+      return;
+    }
+
+    const activeHidden = this.deconstruct.enabled
+      ? [...this.deconstruct.hiddenElementIds].sort().join(',')
+      : '';
+    const excludedId = this.getUnbatchedSelectedId() ?? '';
+    const nextKey = `${excludedId}#${activeHidden}`;
+
+    if (!forceRebuild && this.batchingActive && this.batchConfigKey === nextKey) {
+      return;
+    }
+
+    this.rebuildLayerBatches(excludedId, activeHidden ? new Set(this.deconstruct.hiddenElementIds) : null);
+    this.batchConfigKey = nextKey;
+  }
+
+  private rebuildLayerBatches(excludedId: string, hiddenSet: Set<string> | null) {
+    this.clearLayerBatches(this.contextLost);
+    this.elementLayerBounds.clear();
+
+    interface BatchBucket {
+      layer: ArchitecturalLayer;
+      material: THREE.MeshStandardMaterial;
+      castShadow: boolean;
+      receiveShadow: boolean;
+      winterSnow: boolean;
+      foliageRole: string;
+      needsUv: boolean;
+      needsColor: boolean;
+      geometries: THREE.BufferGeometry[];
+      sources: Array<{ mesh: THREE.Mesh; origVisible: boolean }>;
+    }
+
+    // Ensure non-selected elements have no stale 4-part building dissection Y-offsets before baking
+    for (const [id, entry] of this.elementEntries.entries()) {
+      if (id === excludedId) continue;
+      const py = entry.partCurrentY;
+      if (py.foundation !== 0 || py.lattice !== 0 || py.timber !== 0 || py.roof !== 0) {
+        py.foundation = 0;
+        py.lattice = 0;
+        py.timber = 0;
+        py.roof = 0;
+        for (const child of entry.group.children) {
+          if (child.userData.structuralPart) {
+            child.position.y = 0;
+          }
+        }
+      }
+    }
+
+    const buckets = new Map<string, BatchBucket>();
+    const layerInvMats: Record<ArchitecturalLayer, THREE.Matrix4> = {
+      terrain: new THREE.Matrix4(),
+      rockery: new THREE.Matrix4(),
+      walls: new THREE.Matrix4(),
+      corridors: new THREE.Matrix4(),
+      buildings: new THREE.Matrix4(),
+      flora: new THREE.Matrix4(),
+    };
+    for (const layer of LAYER_ORDER) {
+      this.layerGroups[layer].updateMatrixWorld(true);
+      layerInvMats[layer].copy(this.layerGroups[layer].matrixWorld).invert();
+    }
+
+    const relMat = new THREE.Matrix4();
+    const tmpBox = new THREE.Box3();
+
+    for (const [id, entry] of this.elementEntries.entries()) {
+      const layer = entry.element.layer;
+      const layerInv = layerInvMats[layer];
+      const elBounds = new THREE.Box3();
+      const skipElementBatch = id === excludedId || (hiddenSet !== null && hiddenSet.has(id));
+      const isTinyOrnament =
+        entry.element.kind === 'lantern_stone' ||
+        entry.element.kind === 'stone_table' ||
+        entry.element.kind === 'stepping_stones';
+
+      const walk = (
+        obj: THREE.Object3D,
+        ancestorAnimated: boolean,
+        ancestorFoliageRole: string,
+        ancestorWinterSnow: boolean,
+      ) => {
+        const isAnimated =
+          ancestorAnimated ||
+          Boolean(obj.userData.koiSwim) ||
+          (!this.previewMode && Boolean(obj.userData.windSway));
+        const curFoliageRole =
+          (obj.userData.foliageRole as string | undefined) || ancestorFoliageRole;
+        const curWinterSnow = ancestorWinterSnow || Boolean(obj.userData.winterSnow);
+
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          const rawGeo = mesh.geometry;
+          if (rawGeo && rawGeo.attributes.position) {
+            relMat.multiplyMatrices(layerInv, mesh.matrixWorld);
+            if (!rawGeo.boundingBox) rawGeo.computeBoundingBox();
+            if (rawGeo.boundingBox) {
+              tmpBox.copy(rawGeo.boundingBox).applyMatrix4(relMat);
+              elBounds.union(tmpBox);
+            }
+
+            const isSignboard = Boolean(mesh.userData.isSignboard);
+            const mat = mesh.material;
+            const isSingleStdMat =
+              !Array.isArray(mat) && mat instanceof THREE.MeshStandardMaterial;
+
+            if (
+              !skipElementBatch &&
+              !isAnimated &&
+              !isSignboard &&
+              isSingleStdMat &&
+              relMat.determinant() > 0
+            ) {
+              const stdMat = mat as THREE.MeshStandardMaterial;
+              const winterSnow = curWinterSnow;
+              const foliageRole = curFoliageRole;
+              const castShadow =
+                !isTinyOrnament &&
+                !winterSnow &&
+                !stdMat.transparent &&
+                stdMat.alphaTest === 0 &&
+                mesh.castShadow;
+              const receiveShadow = mesh.receiveShadow;
+
+              const bKey = `${layer}#${castShadow ? 1 : 0}${receiveShadow ? 1 : 0}#${winterSnow ? 1 : 0}#${foliageRole}#${this.getBatchMaterialKey(stdMat)}`;
+              let bucket = buckets.get(bKey);
+              if (!bucket) {
+                bucket = {
+                  layer,
+                  material: stdMat,
+                  castShadow,
+                  receiveShadow,
+                  winterSnow,
+                  foliageRole,
+                  needsUv: Boolean(
+                    rawGeo.hasAttribute('uv') ||
+                      stdMat.map ||
+                      stdMat.normalMap ||
+                      stdMat.roughnessMap ||
+                      stdMat.bumpMap ||
+                      stdMat.alphaMap,
+                  ),
+                  needsColor: Boolean(stdMat.vertexColors),
+                  geometries: [],
+                  sources: [],
+                };
+                buckets.set(bKey, bucket);
+              } else if (!bucket.needsUv && rawGeo.hasAttribute('uv')) {
+                bucket.needsUv = true;
+              }
+
+              const cloned = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
+              cloned.applyMatrix4(relMat);
+              if (!cloned.hasAttribute('normal')) cloned.computeVertexNormals();
+              bucket.geometries.push(cloned);
+              bucket.sources.push({ mesh, origVisible: mesh.visible });
+            }
+          }
+        }
+
+        for (const ch of obj.children) {
+          walk(ch, isAnimated, curFoliageRole, curWinterSnow);
+        }
+      };
+
+      walk(entry.group, false, '', false);
+      if (!elBounds.isEmpty()) {
+        this.elementLayerBounds.set(id, elBounds);
+      }
+    }
+
+    for (const bucket of buckets.values()) {
+      if (bucket.geometries.length === 0) continue;
+
+      for (const g of bucket.geometries) {
+        const count = g.attributes.position.count;
+        if (bucket.needsUv && !g.hasAttribute('uv')) {
+          g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+        }
+        if (bucket.needsColor && !g.hasAttribute('color')) {
+          const cols = new Float32Array(count * 3);
+          cols.fill(1);
+          g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        }
+        for (const attr of Object.keys(g.attributes)) {
+          if (
+            attr !== 'position' &&
+            attr !== 'normal' &&
+            !(bucket.needsUv && attr === 'uv') &&
+            !(bucket.needsColor && attr === 'color')
+          ) {
+            g.deleteAttribute(attr);
+          }
+        }
+      }
+
+      const merged = mergeGeometries(bucket.geometries, false);
+      for (const g of bucket.geometries) g.dispose();
+      if (!merged) continue;
+
+      for (const rec of bucket.sources) {
+        this.batchedSourceMeshes.push(rec);
+        rec.mesh.userData._batchedHidden = true;
+        rec.mesh.visible = false;
+      }
+
+      merged.computeBoundingBox();
+      merged.computeBoundingSphere();
+
+      const batchMesh = new THREE.Mesh(merged, bucket.material);
+      batchMesh.castShadow = bucket.castShadow;
+      batchMesh.receiveShadow = bucket.receiveShadow;
+      if (bucket.winterSnow) {
+        batchMesh.userData.winterSnow = true;
+        batchMesh.visible = this.atmosphere.weather === 'snow';
+      }
+      if (bucket.foliageRole) {
+        batchMesh.userData.foliageRole = bucket.foliageRole;
+      }
+      this.layerBatchGroups[bucket.layer].add(batchMesh);
+    }
+
+    const wetness =
+      this.atmosphere.weather === 'rain' ? 1.0 : this.atmosphere.weather === 'mist' ? 0.35 : 0.0;
+    for (const layer of LAYER_ORDER) {
+      applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere);
+      setArchitectureRainWetness(this.layerBatchGroups[layer], wetness);
+    }
+
+    this.batchingActive = true;
+  }
+
+  private rebuildCsmForQualityChange() {
+    if (!this.csm) return;
+    this.disposeCsm(this.contextLost);
+    this.initCsm();
+    if (this.blueprint) {
+      this.updateShadowFrustum(this.blueprint);
+    }
+    this.setupMaterialForCsm(this.distantHillsGroup);
+    this.setupMaterialForCsm(this.borrowedSceneryGroup);
+    this.setupMaterialForCsm(this.backdropForestGroup);
+    for (const layer of LAYER_ORDER) {
+      this.setupMaterialForCsm(this.layerGroups[layer]);
+    }
+    if (this.ghostGroup) {
+      this.setupMaterialForCsm(this.ghostGroup);
+    }
+    this.applyAtmosphereVisuals();
+  }
+
+  // ==========================================================================
   // Cascaded Shadow Maps (CSM), Shadow Frustum & Night Lantern Lights
   // ==========================================================================
 
@@ -1400,12 +1885,13 @@ export class GardenSceneEngine {
     acquireCsmShaderChunks();
     const span = this.blueprint ? this.blueprint.gridSize * this.blueprint.cellSize : 42;
     const sunDir = this.skyUniforms.uSunDir.value.clone().normalize().negate();
+    const { cascades, shadowMapSize } = this.getTargetCsmConfig();
     this.csm = new CSM({
-      maxFar: Math.max(180, span * 3.2),
-      cascades: 3,
+      maxFar: Math.max(150, span * 2.8),
+      cascades,
       mode: 'practical',
       parent: this.scene,
-      shadowMapSize: 2048,
+      shadowMapSize,
       lightNear: 1,
       lightFar: 500,
       lightMargin: 50,
@@ -1413,15 +1899,24 @@ export class GardenSceneEngine {
       camera: this.camera,
       lightIntensity: 1.55,
     });
-    this.csm.fade = true;
+    this.csm.fade = cascades > 1;
     for (const light of this.csm.lights) {
       light.shadow.bias = -0.00022;
-      light.shadow.normalBias = 0.012;
+      light.shadow.normalBias = 0.014;
+      light.shadow.autoUpdate = false;
+      light.shadow.needsUpdate = false;
     }
+    this.pendingShadowCascades = [];
+    this.savedCsmLightPos = this.csm.lights.map(() => new THREE.Vector3());
+    this.savedCsmLightTarget = this.csm.lights.map(() => new THREE.Vector3());
     this.csm.updateFrustums();
+    this.markShadowsDirty();
   }
 
   private disposeCsm(skipGpuDispose: boolean) {
+    this.pendingShadowCascades = [];
+    this.savedCsmLightPos = [];
+    this.savedCsmLightTarget = [];
     if (!this.csm) return;
     if (!skipGpuDispose) {
       for (const light of this.csm.lights) {
@@ -1661,7 +2156,7 @@ export class GardenSceneEngine {
     const half = totalSpan / 2;
     // 3x cell subdivision keeps courtyard paving & pond-curb quays razor-level while
     // isolating mound/water transitions strictly to non-paved cells (zero diagonal tile warp!)
-    const segs = bp.gridSize * 3;
+    const segs = bp.gridSize * 2;
     const geo = new THREE.PlaneGeometry(totalSpan, totalSpan, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -2557,7 +3052,7 @@ export class GardenSceneEngine {
         metalness: 0.03,
       });
       const inst = new THREE.InstancedMesh(slabGeo, slabMat, blocks.length);
-      inst.castShadow = true;
+      inst.castShadow = false;
       inst.receiveShadow = true;
       blocks.forEach((b, i) => {
         dummy.position.set(b.x, b.y, b.z);
@@ -2589,7 +3084,7 @@ export class GardenSceneEngine {
         if (bucket.length === 0) return;
         const boulderGeo = getVolumetricShorelineBoulderGeometry(variantIdx);
         const inst = new THREE.InstancedMesh(boulderGeo, rockMat, bucket.length);
-        inst.castShadow = true;
+        inst.castShadow = false;
         inst.receiveShadow = true;
         bucket.forEach((b, i) => {
           dummy.position.set(b.x, b.y, b.z);
@@ -2626,9 +3121,9 @@ export class GardenSceneEngine {
       this.shorelineGroup.add(inst);
     };
 
-    mountGroundcoverInst(pack.reedGeometry, pack.reedMaterial, reeds, true);
+    mountGroundcoverInst(pack.reedGeometry, pack.reedMaterial, reeds, false);
     mountGroundcoverInst(pack.fernGeometry, pack.fernMaterial, ferns, false);
-    mountGroundcoverInst(pack.shrubGeometry, pack.shrubMaterial, shrubs, true);
+    mountGroundcoverInst(pack.shrubGeometry, pack.shrubMaterial, shrubs, false);
     this.syncGroundcoverAtmosphere();
   }
 
@@ -3979,8 +4474,8 @@ export class GardenSceneEngine {
           this.backdropForestGroup.add(m);
         };
 
-        addUrbanMesh(urbanBuckets.wall, uWallMat, 'urban_suzhou_walls', true);
-        addUrbanMesh(urbanBuckets.roof, uRoofMat, 'urban_suzhou_roofs', true);
+        addUrbanMesh(urbanBuckets.wall, uWallMat, 'urban_suzhou_walls', false);
+        addUrbanMesh(urbanBuckets.roof, uRoofMat, 'urban_suzhou_roofs', false);
         addUrbanMesh(urbanBuckets.timber, uTimberMat, 'urban_suzhou_timber', false);
         addUrbanMesh(urbanBuckets.window, uWinMat, 'urban_suzhou_windows', false);
       }
@@ -4115,7 +4610,7 @@ export class GardenSceneEngine {
       placements.length,
     );
     trunkInst.name = 'backdrop_forest_trunks';
-    trunkInst.castShadow = true;
+    trunkInst.castShadow = false;
     trunkInst.receiveShadow = true;
 
     const mainTrees: TreePlacement[] = [];
@@ -4144,7 +4639,7 @@ export class GardenSceneEngine {
         mainTrees.length,
       );
       mainInst.name = 'backdrop_forest_camphor';
-      mainInst.castShadow = true;
+      mainInst.castShadow = false;
       mainInst.receiveShadow = true;
       mainTrees.forEach((t, i) => {
         dummy.position.set(t.x, t.y, t.z);
@@ -4170,7 +4665,7 @@ export class GardenSceneEngine {
         accentTrees.length,
       );
       accentInst.name = 'backdrop_forest_accent';
-      accentInst.castShadow = true;
+      accentInst.castShadow = false;
       accentInst.receiveShadow = true;
       accentTrees.forEach((t, i) => {
         dummy.position.set(t.x, t.y, t.z);
@@ -4451,7 +4946,7 @@ export class GardenSceneEngine {
         mainShrubs.length,
       );
       mainInst.name = 'understory_shrubs_boxwood';
-      mainInst.castShadow = true;
+      mainInst.castShadow = false;
       mainInst.receiveShadow = true;
       mainShrubs.forEach((s, i) => {
         dummy.position.set(s.x, s.y, s.z);
@@ -4475,7 +4970,7 @@ export class GardenSceneEngine {
         accentShrubs.length,
       );
       accentInst.name = 'understory_shrubs_accent';
-      accentInst.castShadow = true;
+      accentInst.castShadow = false;
       accentInst.receiveShadow = true;
       accentShrubs.forEach((s, i) => {
         dummy.position.set(s.x, s.y, s.z);
@@ -5468,10 +5963,13 @@ export class GardenSceneEngine {
     const exp = active ? dec.layerExplosion : 0;
     const factor = 1 - Math.exp(-8.5 * dt);
 
+    let anyLayerMoved = false;
     let maxVisibleLayerY = 0;
     LAYER_ORDER.forEach((layer, idx) => {
       const targetY = idx * LAYER_EXPLODE_STEP * exp;
-      this.layerCurrentY[layer] += (targetY - this.layerCurrentY[layer]) * factor;
+      const deltaY = (targetY - this.layerCurrentY[layer]) * factor;
+      if (Math.abs(deltaY) > 0.002) anyLayerMoved = true;
+      this.layerCurrentY[layer] += deltaY;
       this.layerGroups[layer].position.y = this.layerCurrentY[layer];
       if (!active || dec.visibleLayers[layer]) {
         maxVisibleLayerY = Math.max(maxVisibleLayerY, this.layerCurrentY[layer]);
@@ -5523,9 +6021,16 @@ export class GardenSceneEngine {
           | undefined;
         if (!part) return;
         const target = partOffsets[part] * bExp;
-        entry.partCurrentY[part] += (target - entry.partCurrentY[part]) * factor;
+        const pDelta = (target - entry.partCurrentY[part]) * factor;
+        if (Math.abs(pDelta) > 0.002) anyLayerMoved = true;
+        entry.partCurrentY[part] += pDelta;
         child.position.y = entry.partCurrentY[part];
       });
+    }
+
+    if (anyLayerMoved) {
+      this.markShadowsDirty();
+      this.reflectorDirty = true;
     }
 
     if (this.selectionGroup.visible && activeSelectedId) {
@@ -6488,20 +6993,42 @@ export class GardenSceneEngine {
   private raycastElementId(): string | null {
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const groups: THREE.Object3D[] = [];
-    for (const entry of this.elementEntries.values()) {
-      if (entry.group.visible && this.layerGroups[entry.element.layer].visible) {
-        groups.push(entry.group);
+    const useBoundsBroadphase = this.batchingActive && this.elementLayerBounds.size > 0;
+    const ray = this.raycaster.ray;
+
+    for (const [id, entry] of this.elementEntries.entries()) {
+      if (!entry.group.visible || !this.layerGroups[entry.element.layer].visible) continue;
+      if (useBoundsBroadphase) {
+        const localBox = this.elementLayerBounds.get(id);
+        if (localBox) {
+          this.tmpPickBox.copy(localBox);
+          const ly = this.layerCurrentY[entry.element.layer];
+          if (ly !== 0) {
+            this.tmpPickBox.min.y += ly;
+            this.tmpPickBox.max.y += ly;
+          }
+          if (!ray.intersectsBox(this.tmpPickBox)) continue;
+        }
       }
+      groups.push(entry.group);
     }
+
     const hits = this.raycaster.intersectObjects(groups, true);
     for (const h of hits) {
+      if (h.object.userData?.winterSnow && this.atmosphere.weather !== 'snow') continue;
       let cur: THREE.Object3D | null = h.object;
+      let hiddenPart = false;
       while (cur) {
+        if (cur.userData?.structuralPart && !cur.visible) {
+          hiddenPart = true;
+          break;
+        }
         if (cur.userData?.elementId) {
           return cur.userData.elementId as string;
         }
         cur = cur.parent;
       }
+      if (hiddenPart) continue;
     }
     return null;
   }
@@ -6606,6 +7133,8 @@ export class GardenSceneEngine {
           previewY + this.layerCurrentY[entry.element.layer],
           snapped.z,
         );
+        this.markShadowsDirty();
+        this.reflectorDirty = true;
       }
       return;
     }
@@ -6824,9 +7353,12 @@ export class GardenSceneEngine {
     // invoke old-context WebGLGeometries/WebGLMaterials/WebGLTextures/InstancedMesh handlers.
     this.stripStaleDisposeListeners(this.scene);
     this.stripStaleDisposeListeners(this.ghostGroup);
-    this.stripStaleDisposeListeners(this.reflector);
+    if (this.reflector) {
+      this.stripStaleDisposeListeners(this.reflector);
+      this.stripDisposeListener(this.reflector.getRenderTarget());
+    }
     this.stripDisposeListener(this.reflectorGeo);
-    this.stripDisposeListener(this.reflector.getRenderTarget());
+    this.clearLayerBatches(true);
     this.stripDisposeListener(this.envTarget);
     this.stripDisposeListener(this.envTarget?.texture);
     this.stripDisposeListener(this.terrainTexture);
@@ -6908,9 +7440,16 @@ export class GardenSceneEngine {
       this.setupMaterialForCsm(this.ghostGroup);
     }
 
-    this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
-    this.reflector = this.createReflector(this.reflectorGeo, 1024, 1024);
-    this.waterUniforms.tReflect.value = this.reflector.getRenderTarget().texture;
+    const reflSize = this.getTargetReflectorSize();
+    if (reflSize > 0) {
+      this.reflectorGeo = new THREE.PlaneGeometry(120, 120);
+      this.reflector = this.createReflector(this.reflectorGeo, reflSize, reflSize);
+      this.waterUniforms.tReflect.value = this.reflector.getRenderTarget().texture;
+    } else {
+      this.reflectorGeo = null;
+      this.reflector = null;
+      this.waterUniforms.tReflect.value = null;
+    }
 
     if (this.terrainTexture) this.terrainTexture.needsUpdate = true;
     if (this.terrainBumpTex) this.terrainBumpTex.needsUpdate = true;
@@ -6931,11 +7470,18 @@ export class GardenSceneEngine {
       this.rebuildRainEaves(this.blueprint);
       this.rebuildBorrowedScenery(this.blueprint);
       this.rebuildBackdropForest(this.blueprint);
-      this.rebuildUnderstoryShrubs(this.blueprint);
+      if (!this.previewMode) {
+        this.rebuildUnderstoryShrubs(this.blueprint);
+      }
     }
 
+    this.syncLayerBatching(true);
+    this.applyDeconstructImmediate();
     this.applyAtmosphereVisuals();
     this.syncSeasonalParticles(true);
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
     if (this.highQuality) {
       this.initComposer();
       this.syncComposerAtmosphere();
@@ -7230,19 +7776,28 @@ export class GardenSceneEngine {
       }
     }
 
-    // Preserve crisp 1024x1024 planar pond mirror RT across viewport resizes
-    const rt = this.reflector.getRenderTarget();
-    if (rt.width !== 1024 || rt.height !== 1024) {
-      rt.setSize(1024, 1024);
+    // Preserve adaptive planar pond mirror RT across viewport resizes (768 default / 1024 HQ)
+    if (this.reflector) {
+      const reflSize = this.getTargetReflectorSize();
+      const rt = this.reflector.getRenderTarget();
+      if (reflSize > 0 && (rt.width !== reflSize || rt.height !== reflSize)) {
+        rt.setSize(reflSize, reflSize);
+      }
     }
+    this.markShadowsDirty();
+    this.hasBakedInitialShadow = false;
+    this.reflectorDirty = true;
   }
 
   // ==========================================================================
-  // Main 60FPS Render Loop (with Safe Offscreen Planar Water Reflection)
+  // Main 60FPS Render Loop (with Culled Offscreen Planar Water Reflection)
   // ==========================================================================
 
-  private renderWaterReflectionPass() {
+  private renderWaterReflectionPass(cameraMoved: boolean) {
     const canReflect =
+      !this.previewMode &&
+      this.reflector !== null &&
+      this.reflectorGeo !== null &&
       !this.contextLost &&
       !this.isReflectionPass &&
       this.waterMesh !== null &&
@@ -7252,25 +7807,76 @@ export class GardenSceneEngine {
       this.cameraMode !== 'plan' &&
       this.camera.position.y > -0.04;
 
-    if (!canReflect || !this.waterMesh) {
+    if (!canReflect || !this.waterMesh || !this.reflector || !this.reflectorGeo) {
       this.waterUniforms.uHasReflection.value = 0.0;
       return;
     }
 
+    // Reuse cached planar reflection texture when idle; during rapid drag update every 2nd frame
+    // and immediately on settle/atmosphere/deconstruct change.
+    const camChangedForReflect =
+      cameraMoved ||
+      this.camera.position.distanceToSquared(this.lastReflectCamPos) > 1e-5 ||
+      this.camDirScratch.dot(this.lastReflectCamDir) < 0.99998;
+
+    if (cameraMoved) {
+      if (!camChangedForReflect && !this.reflectorDirty && this.waterUniforms.uHasReflection.value > 0.5) {
+        return;
+      }
+      if (this.waterUniforms.uHasReflection.value > 0.5) {
+        this.reflectorFrameSkip = (this.reflectorFrameSkip + 1) % 3;
+        if (this.reflectorFrameSkip !== 0) return;
+      }
+    } else if (!this.reflectorDirty && !camChangedForReflect && this.waterUniforms.uHasReflection.value > 0.5) {
+      return;
+    }
+
     this.isReflectionPass = true;
-    const prevWaterVis = this.waterMesh.visible;
-    const prevBrushVis = this.brushRing.visible;
-    const prevSelVis = this.selectionGroup.visible;
-    const prevGridVis = this.gridHelper?.visible ?? false;
-    const prevGhostVis = this.ghostGroup?.visible ?? false;
+    const prevShadowNeedsUpdate = this.renderer.shadowMap.needsUpdate;
+    this.renderer.shadowMap.needsUpdate = false;
+
+    const hiddenForReflect: Array<{ obj: THREE.Object3D; prev: boolean }> = [];
+    const hideTmp = (obj: THREE.Object3D | null | undefined) => {
+      if (!obj || !obj.visible) return;
+      hiddenForReflect.push({ obj, prev: obj.visible });
+      obj.visible = false;
+    };
 
     try {
-      // Hide water mesh (prevents WebGL RT read/write feedback loop!) and editor overlays
-      this.waterMesh.visible = false;
-      this.brushRing.visible = false;
-      this.selectionGroup.visible = false;
-      if (this.gridHelper) this.gridHelper.visible = false;
-      if (this.ghostGroup) this.ghostGroup.visible = false;
+      // Hide water mesh (prevents WebGL RT feedback loop), overlays, particles, low shoreline,
+      // distant hills, understory shrubs & underwater lotus ponds/koi from reflection pass!
+      hideTmp(this.waterMesh);
+      hideTmp(this.brushRing);
+      hideTmp(this.selectionGroup);
+      hideTmp(this.gridHelper);
+      hideTmp(this.ghostGroup);
+      hideTmp(this.distantHillsGroup);
+      hideTmp(this.shorelineGroup);
+      hideTmp(this.understoryShrubsGroup);
+      hideTmp(this.rainLines);
+      hideTmp(this.snowPoints);
+      hideTmp(this.seasonalParticles);
+      hideTmp(this.mistGroup);
+      hideTmp(this.eavesDripLines);
+      hideTmp(this.sightlinesGroup);
+      hideTmp(this.tourPathGroup);
+      hideTmp(this.elevationRailsGroup);
+
+      for (const ch of this.backdropForestGroup.children) {
+        if (
+          ch.name === 'backdrop_forest_trunks' ||
+          ch.name === 'urban_suzhou_timber' ||
+          ch.name === 'urban_suzhou_windows'
+        ) {
+          hideTmp(ch);
+        }
+      }
+
+      for (const entry of this.elementEntries.values()) {
+        if (entry.element.kind === 'lotus_pond') {
+          hideTmp(entry.group);
+        }
+      }
 
       this.camera.updateMatrixWorld();
       this.reflector.updateMatrixWorld(true);
@@ -7294,119 +7900,196 @@ export class GardenSceneEngine {
       } else {
         this.waterUniforms.uHasReflection.value = 0.0;
       }
+      this.reflectorDirty = false;
+      this.lastReflectCamPos.copy(this.camera.position);
+      this.lastReflectCamDir.copy(this.camDirScratch);
     } finally {
-      this.waterMesh.visible = prevWaterVis;
-      this.brushRing.visible = prevBrushVis;
-      this.selectionGroup.visible = prevSelVis;
-      if (this.gridHelper) this.gridHelper.visible = prevGridVis;
-      if (this.ghostGroup) this.ghostGroup.visible = prevGhostVis;
+      for (const rec of hiddenForReflect) {
+        rec.obj.visible = rec.prev;
+      }
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = prevShadowNeedsUpdate;
       this.isReflectionPass = false;
     }
   }
 
-  private startLoop() {
-    const tick = (now: number) => {
-      if (this.disposed) return;
-      this.rafId = requestAnimationFrame(tick);
+  private tick = (now: number) => {
+    if (this.disposed || this.paused) {
+      this.rafId = null;
+      return;
+    }
+    this.rafId = requestAnimationFrame(this.tick);
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
-      this.lastFrameTime = now;
-      this.elapsedTotal += dt;
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+    this.lastFrameTime = now;
+    this.elapsedTotal += dt;
 
-      // 1. Water, sky & rain eaves shader animations + smooth fog density transition
-      this.waterUniforms.uTime.value = this.elapsedTotal;
-      this.skyUniforms.uTime.value = this.elapsedTotal;
-      this.eavesDripUniforms.uTime.value = this.elapsedTotal;
-      if (this.scene.fog instanceof THREE.FogExp2) {
-        const targetFog = this.getEffectiveFogDensity();
-        this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 8);
+    // 1. Water, sky & rain eaves shader animations + smooth fog density transition
+    this.waterUniforms.uTime.value = this.elapsedTotal;
+    this.skyUniforms.uTime.value = this.elapsedTotal;
+    this.eavesDripUniforms.uTime.value = this.elapsedTotal;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      const targetFog = this.getEffectiveFogDensity();
+      this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 8);
+    }
+
+    // 2. Smooth Cubic Camera Fly-Through (with D2 lookAt fix in first_person!)
+    if (this.camAnim.active) {
+      this.camAnim.elapsed += dt;
+      const rawT = Math.min(1, this.camAnim.elapsed / this.camAnim.duration);
+      const ease = 1 - Math.pow(1 - rawT, 3);
+      this.camera.position.lerpVectors(this.camAnim.fromPos, this.camAnim.toPos, ease);
+      this.controls.target.lerpVectors(this.camAnim.fromTarget, this.camAnim.toTarget, ease);
+      const nextFov = this.camAnim.fromFov + (this.camAnim.toFov - this.camAnim.fromFov) * ease;
+      const fovChanged = Math.abs(nextFov - this.camera.fov) > 0.01;
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+      if (fovChanged) {
+        this.csm?.updateFrustums();
+        this.markShadowsDirty();
       }
-
-      // 2. Smooth Cubic Camera Fly-Through (with D2 lookAt fix in first_person!)
-      if (this.camAnim.active) {
-        this.camAnim.elapsed += dt;
-        const rawT = Math.min(1, this.camAnim.elapsed / this.camAnim.duration);
-        const ease = 1 - Math.pow(1 - rawT, 3);
-        this.camera.position.lerpVectors(this.camAnim.fromPos, this.camAnim.toPos, ease);
-        this.controls.target.lerpVectors(this.camAnim.fromTarget, this.camAnim.toTarget, ease);
-        const nextFov = this.camAnim.fromFov + (this.camAnim.toFov - this.camAnim.fromFov) * ease;
-        const fovChanged = Math.abs(nextFov - this.camera.fov) > 0.01;
-        this.camera.fov = nextFov;
-        this.camera.updateProjectionMatrix();
-        if (fovChanged) {
-          this.csm?.updateFrustums();
-        }
-        if (this.cameraMode === 'first_person') {
-          this.camera.lookAt(this.controls.target);
-        }
-        if (rawT >= 1) {
-          this.camAnim.active = false;
-          this.csm?.updateFrustums();
-        }
-      }
-
-      // 3. First-person strolling or OrbitControls update
       if (this.cameraMode === 'first_person') {
-        this.updateFirstPerson(dt);
-      } else {
-        this.controls.update();
+        this.camera.lookAt(this.controls.target);
       }
+      if (rawT >= 1) {
+        this.camAnim.active = false;
+        this.csm?.updateFrustums();
+        this.markShadowsDirty();
+        this.reflectorDirty = true;
+      }
+    }
 
-      // 4. Animate 6-layer & single-building architectural dissection
-      this.animateDeconstructLerp(dt);
+    // 3. First-person strolling or OrbitControls update
+    if (this.cameraMode === 'first_person') {
+      this.updateFirstPerson(dt);
+    } else {
+      this.controls.update();
+    }
 
-      // 5. Animate Koi fish swimming in lotus ponds + gentle flora wind sway
-      const weather: Weather = this.atmosphere.weather;
-      for (const entry of this.elementEntries.values()) {
-        if (entry.element.layer === 'flora') {
-          animateFloraWind(entry.group, this.elapsedTotal, weather);
+    // 4. Animate 6-layer & single-building architectural dissection
+    this.animateDeconstructLerp(dt);
+
+    // 5. Animate Koi fish swimming in lotus ponds + gentle flora wind sway
+    const weather: Weather = this.atmosphere.weather;
+    const animateWind = !(this.previewMode && this.batchingActive);
+    for (const entry of this.elementEntries.values()) {
+      if (animateWind && entry.element.layer === 'flora') {
+        animateFloraWind(entry.group, this.elapsedTotal, weather);
+      }
+      if (entry.element.kind !== 'lotus_pond') continue;
+      entry.group.traverse((obj) => {
+        const koi = obj.userData.koiSwim as
+          | { radius: number; speed: number; phase: number }
+          | undefined;
+        if (!koi) return;
+        const ang = this.elapsedTotal * koi.speed + koi.phase;
+        obj.position.x = Math.cos(ang) * koi.radius;
+        obj.position.z = Math.sin(ang) * koi.radius;
+        obj.rotation.y = -ang + Math.sin(this.elapsedTotal * 7.2 + koi.phase) * 0.12;
+      });
+    }
+
+    // 6. Animate Tour Path beacons
+    if (this.tourPathGroup.visible && this.tourCurve) {
+      for (const b of this.tourBeacons) {
+        const t = (this.elapsedTotal * 0.08 + b.offset) % 1;
+        this.tourCurve.getPointAt(t, b.mesh.position);
+        b.mesh.position.y += 0.12;
+      }
+    }
+
+    // 7. Weather particles (Rain, Snow & Drifting Mist)
+    this.animateWeather(dt);
+
+    // 8. Shadow-Map Idle Caching (synced strictly with CSM.update()), culled planar water reflection & main render
+    if (!this.contextLost) {
+      this.camera.updateMatrixWorld();
+      this.camera.getWorldDirection(this.camDirScratch);
+      const cameraMoved =
+        this.camera.position.distanceToSquared(this.prevFrameCamPos) > 1e-6 ||
+        this.camDirScratch.dot(this.prevFrameCamDir) < 0.999999;
+      this.prevFrameCamPos.copy(this.camera.position);
+      this.prevFrameCamDir.copy(this.camDirScratch);
+
+      if (cameraMoved) {
+        this.shadowMotionActive = true;
+        this.shadowSettleFrames = 0;
+      } else if (this.shadowMotionActive) {
+        this.shadowSettleFrames += 1;
+        if (this.shadowSettleFrames >= 2) {
+          this.shadowMotionActive = false;
+          this.shadowsDirty = true;
         }
-        if (entry.element.kind !== 'lotus_pond') continue;
-        entry.group.traverse((obj) => {
-          const koi = obj.userData.koiSwim as
-            | { radius: number; speed: number; phase: number }
-            | undefined;
-          if (!koi) return;
-          const ang = this.elapsedTotal * koi.speed + koi.phase;
-          obj.position.x = Math.cos(ang) * koi.radius;
-          obj.position.z = Math.sin(ang) * koi.radius;
-          obj.rotation.y = -ang;
-        });
       }
 
-      // 6. Animate Tour Path beacons
-      if (this.tourPathGroup.visible && this.tourCurve) {
-        for (const b of this.tourBeacons) {
-          const t = (this.elapsedTotal * 0.08 + b.offset) % 1;
-          this.tourCurve.getPointAt(t, b.mesh.position);
-          b.mesh.position.y += 0.12;
+      const shadowPosThresholdSq = this.previewMode ? 9.0 : 6.25;
+      const shadowDirThreshold = this.previewMode ? 0.98 : 0.985;
+      const crossedShadowThreshold =
+        this.camera.position.distanceToSquared(this.lastShadowCamPos) > shadowPosThresholdSq ||
+        this.camDirScratch.dot(this.lastShadowCamDir) < shadowDirThreshold;
+
+      if (this.shadowsDirty || crossedShadowThreshold) {
+        const cascadeCount = this.csm ? this.csm.lights.length : 0;
+        this.pendingShadowCascades.length = 0;
+        for (let i = 0; i < cascadeCount; i++) {
+          this.pendingShadowCascades.push(i);
         }
+        this.shadowsDirty = false;
+        this.lastShadowCamPos.copy(this.camera.position);
+        this.lastShadowCamDir.copy(this.camDirScratch);
+        this.reflectorDirty = true;
       }
 
-      // 7. Weather particles (Rain, Snow & Drifting Mist)
-      this.animateWeather(dt);
-
-      // 8. Update Cascaded Shadow Maps, offscreen planar water reflection & main render
-      if (!this.contextLost) {
-        this.csm?.update();
-        this.renderWaterReflectionPass();
-        if (this.highQuality && this.composer) {
-          if (this.ssaoPass) {
-            const ssaoUniforms = this.ssaoPass.ssaoMaterial.uniforms;
-            ssaoUniforms['cameraProjectionMatrix']?.value.copy(this.camera.projectionMatrix);
-            ssaoUniforms['cameraInverseProjectionMatrix']?.value.copy(
-              this.camera.projectionMatrixInverse,
-            );
-            if (ssaoUniforms['cameraNear']) ssaoUniforms['cameraNear'].value = this.camera.near;
-            if (ssaoUniforms['cameraFar']) ssaoUniforms['cameraFar'].value = this.camera.far;
+      // Stagger CSM cascade bakes (1 cascade/frame) and planar reflection frames so peak single-frame tris never spike!
+      if (this.pendingShadowCascades.length > 0 && this.csm) {
+        const cascadeIdx = this.pendingShadowCascades.shift()!;
+        const lights = this.csm.lights;
+        for (let i = 0; i < lights.length; i++) {
+          if (i !== cascadeIdx) {
+            this.savedCsmLightPos[i].copy(lights[i].position);
+            this.savedCsmLightTarget[i].copy(lights[i].target.position);
           }
-          this.composer.render();
-        } else {
-          this.renderer.render(this.scene, this.camera);
         }
+        this.csm.update();
+        for (let i = 0; i < lights.length; i++) {
+          if (i !== cascadeIdx) {
+            lights[i].position.copy(this.savedCsmLightPos[i]);
+            lights[i].target.position.copy(this.savedCsmLightTarget[i]);
+            lights[i].shadow.needsUpdate = false;
+          } else {
+            lights[i].shadow.needsUpdate = true;
+          }
+        }
+        this.renderer.shadowMap.needsUpdate = true;
+        if (!this.hasBakedInitialShadow && this.pendingShadowCascades.length === 0) {
+          this.hasBakedInitialShadow = true;
+        }
+      } else {
+        this.renderer.shadowMap.needsUpdate = false;
+        this.renderWaterReflectionPass(cameraMoved);
       }
-    };
 
-    this.rafId = requestAnimationFrame(tick);
+      if (this.highQuality && this.composer) {
+        if (this.ssaoPass) {
+          const ssaoUniforms = this.ssaoPass.ssaoMaterial.uniforms;
+          ssaoUniforms['cameraProjectionMatrix']?.value.copy(this.camera.projectionMatrix);
+          ssaoUniforms['cameraInverseProjectionMatrix']?.value.copy(
+            this.camera.projectionMatrixInverse,
+          );
+          if (ssaoUniforms['cameraNear']) ssaoUniforms['cameraNear'].value = this.camera.near;
+          if (ssaoUniforms['cameraFar']) ssaoUniforms['cameraFar'].value = this.camera.far;
+        }
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+  };
+
+  private startLoop() {
+    if (this.rafId === null && !this.disposed && !this.paused) {
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame(this.tick);
+    }
   }
 }

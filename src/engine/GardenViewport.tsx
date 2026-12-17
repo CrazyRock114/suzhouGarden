@@ -34,6 +34,7 @@ export interface GardenViewportProps {
   autoRotateDemo?: boolean;
   showFirstPersonHint?: boolean;
   highQuality?: boolean;
+  previewMode?: boolean;
   className?: string;
 }
 
@@ -60,6 +61,7 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
   autoRotateDemo = false,
   showFirstPersonHint = false,
   highQuality = false,
+  previewMode = false,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -92,15 +94,19 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
 
     let engine: GardenSceneEngine | null = null;
     try {
-      engine = new GardenSceneEngine(el, {
-        onSelectElement: (id) => callbacksRef.current.onSelectElement?.(id),
-        onPlaceElement: (x, z) => callbacksRef.current.onPlaceElement?.(x, z),
-        onMoveElement: (id, x, z) => callbacksRef.current.onMoveElement?.(id, x, z),
-        onEraseElement: (id) => callbacksRef.current.onEraseElement?.(id),
-        onPaintTerrain: (cells) => callbacksRef.current.onPaintTerrain?.(cells),
-        onContextLost: () => setContextLost(true),
-        onContextRestored: () => setContextLost(false),
-      });
+      engine = new GardenSceneEngine(
+        el,
+        {
+          onSelectElement: (id) => callbacksRef.current.onSelectElement?.(id),
+          onPlaceElement: (x, z) => callbacksRef.current.onPlaceElement?.(x, z),
+          onMoveElement: (id, x, z) => callbacksRef.current.onMoveElement?.(id, x, z),
+          onEraseElement: (id) => callbacksRef.current.onEraseElement?.(id),
+          onPaintTerrain: (cells) => callbacksRef.current.onPaintTerrain?.(cells),
+          onContextLost: () => setContextLost(true),
+          onContextRestored: () => setContextLost(false),
+        },
+        { previewMode },
+      );
       engineRef.current = engine;
       engine.setHighQuality(highQuality);
       setWebglError(null);
@@ -111,11 +117,28 @@ export const GardenViewport: React.FC<GardenViewportProps> = ({
       );
     }
 
+    // Pause WebGL rAF completely whenever viewport is scrolled offscreen (0% idle GPU/CPU)
+    let observer: IntersectionObserver | null = null;
+    if (engine && typeof IntersectionObserver !== 'undefined') {
+      const targetEngine = engine;
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            targetEngine.setPaused(!entry.isIntersecting);
+          }
+        },
+        { threshold: 0.02 },
+      );
+      observer.observe(el);
+    }
+
     return () => {
+      observer?.disconnect();
       engine?.dispose();
       engineRef.current = null;
     };
-  }, []);
+  }, [previewMode]);
 
   // Sync Blueprint (incremental diff inside engine)
   useEffect(() => {

@@ -606,7 +606,7 @@ function createStructuralContainer(): StructuralGroups {
 function enableShadows(obj: THREE.Object3D, cast = true, receive = true) {
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
-      child.castShadow = cast;
+      child.castShadow = child.userData?.isSignboard ? false : cast;
       child.receiveShadow = receive;
     }
   });
@@ -667,6 +667,7 @@ function addCrescentBeam(
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
+    curveSegments: 6,
     bevelEnabled: true,
     bevelSize: 0.015,
     bevelThickness: 0.015,
@@ -747,7 +748,7 @@ function addQueTiBracket(
   shape.quadraticCurveTo(0.08 * scale, -0.28 * scale, 0, -0.34 * scale);
   shape.closePath();
 
-  const geo = createSolidExtrudeGeometry(shape, 0.07 * scale, true);
+  const geo = createSolidExtrudeGeometry(shape, 0.07 * scale, true, { curveSegments: 4 });
   const mesh = new THREE.Mesh(geo, timberMat);
   mesh.position.set(x, y, z);
   mesh.rotation.y = rotY;
@@ -798,16 +799,16 @@ function addBaodingFinial(
   g.position.set(x, y, z);
   g.scale.setScalar(scale);
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.19, 0.14, 8), ridgeMat);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.19, 0.14, 6), ridgeMat);
   base.position.y = 0.07;
-  const lowerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), ridgeMat);
+  const lowerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 5), ridgeMat);
   lowerOrb.scale.set(1, 0.85, 1);
   lowerOrb.position.y = 0.22;
-  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.08, 8), ridgeMat);
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.08, 6), ridgeMat);
   waist.position.y = 0.33;
-  const upperOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), ridgeMat);
+  const upperOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 7, 5), ridgeMat);
   upperOrb.position.y = 0.42;
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.24, 8), ridgeMat);
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.24, 6), ridgeMat);
   spire.position.y = 0.59;
 
   g.add(base, lowerOrb, waist, upperOrb, spire);
@@ -823,10 +824,10 @@ function addRectEaveRafters(
   timberMat: THREE.Material,
   includeSides: boolean,
 ) {
-  const rafterGeo = new THREE.CylinderGeometry(0.024, 0.026, 0.72, 6);
+  const rafterGeo = new THREE.CylinderGeometry(0.024, 0.026, 0.72, 4, 1, true);
   rafterGeo.rotateX(Math.PI / 2);
 
-  const step = 0.36;
+  const step = 0.48;
   const countX = Math.max(4, Math.floor((width - 0.6) / step));
   for (let i = 0; i <= countX; i++) {
     const rx = -width / 2 + 0.3 + (i / countX) * (width - 0.6);
@@ -841,7 +842,7 @@ function addRectEaveRafters(
   }
 
   if (includeSides) {
-    const sideRafterGeo = new THREE.CylinderGeometry(0.024, 0.026, 0.68, 6);
+    const sideRafterGeo = new THREE.CylinderGeometry(0.024, 0.026, 0.68, 4, 1, true);
     sideRafterGeo.rotateZ(Math.PI / 2);
     const countZ = Math.max(3, Math.floor((depth - 0.6) / step));
     for (let i = 0; i <= countZ; i++) {
@@ -875,8 +876,8 @@ function buildCurvedRectRoof(
   ridgeMat: THREE.Material,
   snowMat: THREE.Material,
 ) {
-  const segX = 22;
-  const segZ = 18;
+  const segX = 12;
+  const segZ = 10;
   const halfW = width / 2;
   const halfD = depth / 2;
 
@@ -992,9 +993,9 @@ function buildCurvedRectRoof(
     crestMid.position.set(0, baseY + height + 0.17, 0);
     roofGroup.add(crestMid);
 
-    const holes = Math.max(4, Math.floor(crestSpan / 0.28));
+    const holes = Math.max(3, Math.floor(crestSpan / 0.42));
     const strutGeo = new THREE.BoxGeometry(0.032, 0.11, 0.052);
-    const ringGeo = new THREE.TorusGeometry(0.034, 0.011, 5, 8);
+    const ringGeo = new THREE.TorusGeometry(0.034, 0.011, 3, 5);
     for (let i = 0; i <= holes; i++) {
       const sx = -crestSpan / 2 + (i / holes) * crestSpan;
       const strut = new THREE.Mesh(strutGeo, ridgeMat);
@@ -1038,7 +1039,7 @@ function buildCurvedRectRoof(
       new THREE.Vector3(endX, endY, endZ),
     );
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 12, 0.048, 6, false),
+      new THREE.TubeGeometry(curve, 7, 0.048, 4, false),
       ridgeMat,
     );
     roofGroup.add(tube);
@@ -1049,7 +1050,7 @@ function buildCurvedRectRoof(
       new THREE.Vector3(endX + sx * 0.08, endY + 0.12, endZ + sz * 0.08),
       new THREE.Vector3(endX + sx * 0.04, endY + 0.26, endZ + sz * 0.04),
     );
-    roofGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 6, 0.036, 5, false), ridgeMat));
+    roofGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 4, 0.036, 4, false), ridgeMat));
   }
 
   // Gable triangles (山花板), Carved Wooden Bargeboards (博风板 / 悬鱼) & Stepped Suzhou Brick Gables (马头墙)
@@ -1203,7 +1204,7 @@ function buildCurvedRectRoof(
         fasciaPts.push(new THREE.Vector3(gx, fy, nz * halfD * 0.98));
       }
       const fasciaTube = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fasciaPts), 14, 0.046, 6, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fasciaPts), 8, 0.046, 4, false),
         timberMat,
       );
       roofGroup.add(fasciaTube);
@@ -1228,8 +1229,8 @@ function buildPolygonalZuanjianRoof(
   withFinial = true,
 ) {
   const buildPolygonRoofGeo = (yOffset: number, radScale = 1.0): THREE.BufferGeometry => {
-    const radialSegs = 11;
-    const edgeSubdivs = 4;
+    const radialSegs = 7;
+    const edgeSubdivs = 2;
     const positions: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
@@ -1305,9 +1306,9 @@ function buildPolygonalZuanjianRoof(
   soffit.rotation.y = Math.PI / sides;
   roofGroup.add(soffit);
 
-  const rafterGeo = new THREE.CylinderGeometry(0.022, 0.024, radius * 0.42, 6);
+  const rafterGeo = new THREE.CylinderGeometry(0.022, 0.024, radius * 0.42, 4, 1, true);
   rafterGeo.rotateX(Math.PI / 2);
-  const rafterCount = sides * 3;
+  const rafterCount = sides * 2;
   for (let i = 0; i < rafterCount; i++) {
     const ang = (i / rafterCount) * Math.PI * 2;
     const r = new THREE.Mesh(rafterGeo, timberMat);
@@ -1333,7 +1334,7 @@ function buildPolygonalZuanjianRoof(
       new THREE.Vector3(ex * 1.03, liftY, ez * 1.03),
     );
     roofGroup.add(
-      new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.044, 6, false), ridgeMat),
+      new THREE.Mesh(new THREE.TubeGeometry(curve, 7, 0.044, 4, false), ridgeMat),
     );
 
     const tipCurve = new THREE.QuadraticBezierCurve3(
@@ -1342,7 +1343,7 @@ function buildPolygonalZuanjianRoof(
       new THREE.Vector3(ex * 1.05, liftY + 0.26, ez * 1.05),
     );
     roofGroup.add(
-      new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 6, 0.032, 5, false), ridgeMat),
+      new THREE.Mesh(new THREE.TubeGeometry(tipCurve, 4, 0.032, 4, false), ridgeMat),
     );
   }
 
@@ -1368,14 +1369,14 @@ function addColumnWithPlinth(
   stoneMat: THREE.Material,
 ) {
   const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 1.32, radius * 1.62, 0.17, 12),
+    new THREE.CylinderGeometry(radius * 1.32, radius * 1.62, 0.17, 8),
     stoneMat,
   );
   plinth.position.set(x, baseY + 0.085, z);
   foundationGroup.add(plinth);
 
   const col = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.93, radius, height - 0.17, 12),
+    new THREE.CylinderGeometry(radius * 0.93, radius, height - 0.17, 8),
     timberMat,
   );
   col.position.set(x, baseY + 0.17 + (height - 0.17) / 2, z);
@@ -1398,7 +1399,7 @@ function addUpperTimberColumn(
 ) {
   const collarH = 0.075;
   const collar = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 1.18, radius * 1.28, collarH, 12),
+    new THREE.CylinderGeometry(radius * 1.18, radius * 1.28, collarH, 8),
     timberMat,
   );
   collar.position.set(x, baseY + collarH * 0.5, z);
@@ -1406,7 +1407,7 @@ function addUpperTimberColumn(
 
   const shaftH = Math.max(0.25, height - collarH * 0.5);
   const col = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.94, radius, shaftH, 12),
+    new THREE.CylinderGeometry(radius * 0.94, radius, shaftH, 8),
     timberMat,
   );
   col.position.set(x, baseY + collarH * 0.5 + shaftH * 0.5, z);
@@ -1448,13 +1449,19 @@ function addPlaqueBoard(
     }),
     0.12,
   );
-  const materials = [backMat, backMat, backMat, backMat, boardMat, backMat];
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.048), materials);
-  mesh.position.set(x, y, z);
-  mesh.rotation.y = rotY;
-  mesh.rotation.x = opts?.tiltX ?? 0.15;
-  mesh.userData.isSignboard = true;
-  parts.timber.add(mesh);
+  const wrap = new THREE.Group();
+  wrap.position.set(x, y, z);
+  wrap.rotation.y = rotY;
+  wrap.rotation.x = opts?.tiltX ?? 0.15;
+
+  // Static backing board merges into the layer timber batch; calligraphy face is a single 1-draw-call plane
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.044), backMat);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), boardMat);
+  face.position.z = 0.0235;
+  face.userData.isSignboard = true;
+  face.castShadow = false;
+  wrap.add(backing, face);
+  parts.timber.add(wrap);
 }
 
 /** Vertical Carved Wooden Couplets (楹联) mounted on flanking hall columns (refcounted LRU texture) */
@@ -1481,7 +1488,8 @@ function addCoupletBoards(
     }),
     0.12,
   );
-  const boardGeo = new THREE.BoxGeometry(0.24, height, 0.045);
+  const boardGeo = new THREE.BoxGeometry(0.24, height, 0.042);
+  const faceGeo = new THREE.PlaneGeometry(0.24, height);
 
   const mountOne = (tex: THREE.CanvasTexture, bx: number) => {
     const faceMat = markWettable(
@@ -1492,11 +1500,16 @@ function addCoupletBoards(
       }),
       0.1,
     );
-    const mesh = new THREE.Mesh(boardGeo, [backMat, backMat, backMat, backMat, faceMat, backMat]);
-    mesh.position.set(bx, y, z);
-    mesh.rotation.y = rotY;
-    mesh.userData.isSignboard = true;
-    parts.timber.add(mesh);
+    const wrap = new THREE.Group();
+    wrap.position.set(bx, y, z);
+    wrap.rotation.y = rotY;
+    const backing = new THREE.Mesh(boardGeo, backMat);
+    const face = new THREE.Mesh(faceGeo, faceMat);
+    face.position.z = 0.0225;
+    face.userData.isSignboard = true;
+    face.castShadow = false;
+    wrap.add(backing, face);
+    parts.timber.add(wrap);
   };
 
   // Traditional Chinese couplet mounting: 上联 on viewer's right (+X), 下联 on viewer's left (-X)
@@ -1579,7 +1592,7 @@ function addMeirenkaoSegment(
 
   // Gracefully rolled swan-neck top handrail (鹅颈扶手) & mid rail
   const backRail = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.038, 0.038, len, 8),
+    new THREE.CylinderGeometry(0.038, 0.038, len, 6),
     timberMat,
   );
   backRail.rotation.x = Math.PI / 2;
@@ -1598,9 +1611,9 @@ function addMeirenkaoSegment(
     new THREE.Vector3(0.25, 0.85, 0),
     new THREE.Vector3(0.22, 0.9, 0),
   ]);
-  const swanGeo = new THREE.TubeGeometry(swanCurve, 10, 0.023, 6, false);
+  const swanGeo = new THREE.TubeGeometry(swanCurve, 5, 0.023, 4, false);
 
-  const posts = Math.max(2, Math.round(len / 0.42));
+  const posts = Math.max(2, Math.round(len / 0.56));
   for (let i = 0; i <= posts; i++) {
     const pz = -len / 2 + (i / posts) * len;
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.05), timberMat);
@@ -1803,26 +1816,26 @@ function addLotusStonePost(
   // Sculpted multi-tier lotus-bud finial (仰莲托 + 莲蓬 + 莲花蕾)
   const r = postW * 0.56;
   const lotusBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 1.12, r * 0.82, 0.048, 8),
+    new THREE.CylinderGeometry(r * 1.12, r * 0.82, 0.048, 6),
     copeMat,
   );
   lotusBase.position.y = shaftH + 0.074;
 
   const lotusBulb = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.94, 10, 8),
+    new THREE.SphereGeometry(r * 0.94, 6, 5),
     copeMat,
   );
   lotusBulb.scale.set(1, 1.12, 1);
   lotusBulb.position.y = shaftH + 0.145;
 
   const lotusNeck = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 0.55, r * 0.72, 0.028, 8),
+    new THREE.CylinderGeometry(r * 0.55, r * 0.72, 0.028, 6),
     copeMat,
   );
   lotusNeck.position.y = shaftH + 0.21;
 
   const lotusTip = new THREE.Mesh(
-    new THREE.ConeGeometry(r * 0.52, 0.075, 8),
+    new THREE.ConeGeometry(r * 0.52, 0.075, 6),
     copeMat,
   );
   lotusTip.position.y = shaftH + 0.258;
@@ -1914,7 +1927,7 @@ function addCantileverCorbel(
   shape.lineTo(0, -0.4);
   shape.closePath();
 
-  const armGeo = createSolidExtrudeGeometry(shape, 0.085, true);
+  const armGeo = createSolidExtrudeGeometry(shape, 0.085, true, { curveSegments: 4 });
   armGeo.rotateY(-Math.PI / 2);
   const arm = new THREE.Mesh(armGeo, timberMat);
 
@@ -1979,7 +1992,7 @@ function addCarvedBalustradeRun(
     );
     collar.position.set(0, railH + 0.09, pz);
     const finial = new THREE.Mesh(
-      new THREE.SphereGeometry(postW * 0.56, 8, 6),
+      new THREE.SphereGeometry(postW * 0.56, 6, 4),
       timberMat,
     );
     finial.scale.set(1, 1.15, 1);
@@ -4902,8 +4915,8 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
   const roofH = 0.76;
 
   const buildArchedRoofGeo = (yOff: number, scaleXZ = 1.0): THREE.BufferGeometry => {
-    const segX = 28;
-    const segZ = 14;
+    const segX = 16;
+    const segZ = 8;
     const rw = roofW * scaleXZ;
     const rd = roofD * scaleXZ;
     const geom = new THREE.PlaneGeometry(rw, rd, segX, segZ);
@@ -4947,8 +4960,8 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
   const eaveZ = roofD / 2 - 0.04;
   for (const side of [-1, 1]) {
     const eavePts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
       const ex = -roofW / 2 + t * roofW;
       const clampedX = Math.max(-halfSpan, Math.min(halfSpan, ex));
       const nx = Math.min(1, Math.abs(ex) / (roofW / 2));
@@ -4956,7 +4969,7 @@ function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
       eavePts.push(new THREE.Vector3(ex, ey, side * eaveZ));
     }
     const dripTube = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eavePts), 22, 0.046, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eavePts), 14, 0.046, 4, false),
       ridgeMat,
     );
     parts.roof.add(dripTube);
@@ -5510,7 +5523,7 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       yOffBot: number,
       yOffTop: number,
       depthZ: number,
-      segs = 24,
+      segs = 14,
     ): THREE.BufferGeometry => {
       const sh = new THREE.Shape();
       for (let i = 0; i <= segs; i++) {
@@ -5529,11 +5542,11 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       return geo;
     };
 
-    // 1. Main Qing-stone spandrel arch masonry body (explicitly sampled top parabola + 28-pt circular intrados)
+    // 1. Main Qing-stone spandrel arch masonry body (explicitly sampled top parabola + 18-pt circular intrados)
     const bridgeShape = new THREE.Shape();
     bridgeShape.moveTo(-half, abutBotY);
     bridgeShape.lineTo(-half, deckY(-half));
-    const topSteps = 28;
+    const topSteps = 16;
     for (let i = 1; i <= topSteps; i++) {
       const x = -half + (i / topSteps) * span;
       bridgeShape.lineTo(x, deckY(x));
@@ -5541,7 +5554,7 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
     bridgeShape.lineTo(half, abutBotY);
     bridgeShape.lineTo(xSpring, abutBotY);
     bridgeShape.lineTo(xSpring, springY);
-    const archSteps = 28;
+    const archSteps = 18;
     for (let i = 1; i <= archSteps; i++) {
       const theta = thetaRight + (i / archSteps) * (thetaLeft - thetaRight);
       bridgeShape.lineTo(archR * Math.cos(theta), archCenterY + archR * Math.sin(theta));
@@ -5572,7 +5585,7 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       const rOut = archR + (isKeystone ? 0.285 : 0.22);
 
       const vShape = new THREE.Shape();
-      const subArc = 2;
+      const subArc = 1;
       for (let s = 0; s <= subArc; s++) {
         const a = a0 + (s / subArc) * (a1 - a0);
         const vx = rIn * Math.cos(a);
@@ -5599,8 +5612,8 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
     }
 
     // 3. Curved Stone Spandrel String-Course Coping (桥面压顶石线脚) on BOTH vertical faces
-    const stringCourseGeo = buildBridgeArcStrip(-half - 0.03, half + 0.03, -0.11, 0.03, 0.085, 28);
-    const underBeadGeo = buildBridgeArcStrip(-half - 0.02, half + 0.02, -0.145, -0.105, 0.055, 28);
+    const stringCourseGeo = buildBridgeArcStrip(-half - 0.03, half + 0.03, -0.11, 0.03, 0.085, 14);
+    const underBeadGeo = buildBridgeArcStrip(-half - 0.02, half + 0.02, -0.145, -0.105, 0.055, 14);
     for (const side of [-1, 1]) {
       const sc = new THREE.Mesh(stringCourseGeo, copeMat);
       sc.position.z = side * (halfW + 0.025);
@@ -5659,9 +5672,9 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       pillarXs.push(-2.72 + (p / (pillarCount - 1)) * 5.44);
     }
 
-    const difuGeo = buildBridgeArcStrip(-half + 0.05, half - 0.05, -0.02, 0.13, 0.135, 28);
-    const xunzhangBodyGeo = buildBridgeArcStrip(-2.78, 2.78, 0.56, 0.645, 0.112, 28);
-    const xunzhangCapGeo = buildBridgeArcStrip(-2.8, 2.8, 0.64, 0.688, 0.138, 28);
+    const difuGeo = buildBridgeArcStrip(-half + 0.05, half - 0.05, -0.02, 0.13, 0.135, 14);
+    const xunzhangBodyGeo = buildBridgeArcStrip(-2.78, 2.78, 0.56, 0.645, 0.112, 14);
+    const xunzhangCapGeo = buildBridgeArcStrip(-2.8, 2.8, 0.64, 0.688, 0.138, 14);
 
     for (const side of [-1, 1]) {
       const zPos = side * railZ;
@@ -5692,14 +5705,14 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
       for (let b = 0; b < pillarXs.length - 1; b++) {
         const bx0 = pillarXs[b] + 0.068;
         const bx1 = pillarXs[b + 1] - 0.068;
-        const panelGeo = buildBridgeArcStrip(bx0, bx1, 0.125, 0.56, 0.072, 8);
+        const panelGeo = buildBridgeArcStrip(bx0, bx1, 0.125, 0.56, 0.072, 4);
         const panel = new THREE.Mesh(panelGeo, stoneMat);
         panel.position.z = zPos;
         parts.timber.add(panel);
 
         // Recessed decorative rectangular/begonia relief frame molding (栏板花框线脚)
-        const rimTopGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.455, 0.495, 0.098, 6);
-        const rimBotGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.185, 0.225, 0.098, 6);
+        const rimTopGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.455, 0.495, 0.098, 3);
+        const rimBotGeo = buildBridgeArcStrip(bx0 + 0.05, bx1 - 0.05, 0.185, 0.225, 0.098, 3);
         const rimTop = new THREE.Mesh(rimTopGeo, copeMat);
         rimTop.position.z = zPos;
         const rimBot = new THREE.Mesh(rimBotGeo, copeMat);
@@ -5738,7 +5751,7 @@ function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping')
         wingCap.rotation.z = -endDir * 0.2;
 
         // Carved terminal drum stone (抱鼓石) anchoring wing-wall into the shore
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.17, 12), copeMat);
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.17, 8), copeMat);
         drum.rotation.x = Math.PI / 2;
         drum.position.set(endDir * (wLen + 0.04), deckY(half) + 0.22, 0);
         const drumBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.22), darkStoneMat);
@@ -5914,7 +5927,7 @@ function buildWallOrGate(
     shape.moveTo(-w / 2, yBottom);
     shape.lineTo(w / 2, yBottom);
     if (isCloud) {
-      const steps = 28;
+      const steps = 14;
       for (let i = steps; i >= 0; i--) {
         const px = -w / 2 + (i / steps) * w;
         shape.lineTo(px, cloudHeightAt(px));
@@ -6005,7 +6018,7 @@ function buildWallOrGate(
     const wallShape = makeWallShape(0.12);
     const hole = new THREE.Path();
     const cy = 1.31;
-    const pts = 48;
+    const pts = 28;
     const begoniaR = (ang: number) => 0.85 + 0.24 * Math.pow(Math.abs(Math.cos(2 * ang)), 0.75);
     for (let i = 0; i <= pts; i++) {
       const ang = -(i / pts) * Math.PI * 2;
@@ -6166,7 +6179,7 @@ function buildWallOrGate(
     const ridgeMat = createRidgeMaterial();
 
     // Smooth continuous lofted Dual-Slope Suzhou Tile Coping (双坡小青瓦云墙压顶) following cloudHeightAt(x)
-    const segs = 32;
+    const segs = 14;
     const xStart = -w / 2 - 0.12;
     const xEnd = w / 2 + 0.12;
     const buildCloudTileSurface = (yLift: number, zScale = 1.0): THREE.BufferGeometry => {

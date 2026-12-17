@@ -1767,6 +1767,7 @@ function buildFoliageCloudGeometry(
     aoMax?: number;
     upBlend?: number;
     pivotOffset?: THREE.Vector3;
+    cardSubdivs?: 1 | 2;
   } = {},
 ): THREE.BufferGeometry {
   const aoMin = opts.aoMin ?? 0.44;
@@ -1774,10 +1775,12 @@ function buildFoliageCloudGeometry(
   const upBlend = opts.upBlend ?? 0.22;
   const radialBlend = 1 - upBlend;
   const pivot = opts.pivotOffset;
+  const subdivs = opts.cardSubdivs ?? 2;
+  const gridStride = subdivs + 1;
 
-  // Each curved 2×2 card has 9 vertices (3×3 grid) and 8 triangles (24 indices)
-  const vertsPerCard = 9;
-  const idxPerCard = 24;
+  // Each card has (subdivs+1)^2 vertices and subdivs*subdivs*2 triangles
+  const vertsPerCard = gridStride * gridStride;
+  const idxPerCard = subdivs * subdivs * 6;
   const totalVerts = cards.length * vertsPerCard;
   const totalIdx = cards.length * idxPerCard;
 
@@ -1803,6 +1806,7 @@ function buildFoliageCloudGeometry(
 
   let vCursor = 0;
   let iCursor = 0;
+  const invSub = 1 / subdivs;
 
   for (let ci = 0; ci < cards.length; ci++) {
     const card = cards[ci];
@@ -1812,17 +1816,19 @@ function buildFoliageCloudGeometry(
 
     const baseVert = vCursor;
 
-    for (let gy = 0; gy <= 2; gy++) {
-      const v = gy * 0.5; // 0 (bottom), 0.5 (mid), 1 (top)
+    for (let gy = 0; gy <= subdivs; gy++) {
+      const v = gy * invSub;
       const ny = v - 0.5; // -0.5 .. 0.5
-      for (let gx = 0; gx <= 2; gx++) {
-        const u = gx * 0.5; // 0, 0.5, 1
+      for (let gx = 0; gx <= subdivs; gx++) {
+        const u = gx * invSub;
         const nx = u - 0.5; // -0.5 .. 0.5
 
-        // Gentle 2×2 botanical arch/cup curvature (eliminates edge-on flat quad look)
+        // Gentle botanical arch/cup curvature (eliminates edge-on flat quad look)
         const cupZ =
-          (0.25 - nx * nx) * card.cupX * card.width +
-          (0.25 - ny * ny) * card.cupY * card.height;
+          subdivs === 2
+            ? (0.25 - nx * nx) * card.cupX * card.width +
+              (0.25 - ny * ny) * card.cupY * card.height
+            : 0;
 
         localV.set(nx * card.width, ny * card.height, cupZ).applyMatrix4(rotMat);
         worldV.copy(card.pos).add(localV);
@@ -1872,12 +1878,11 @@ function buildFoliageCloudGeometry(
       }
     }
 
-    // 4 quads (2×2) -> 8 triangles
-    for (let gy = 0; gy < 2; gy++) {
-      for (let gx = 0; gx < 2; gx++) {
-        const a = baseVert + gy * 3 + gx;
+    for (let gy = 0; gy < subdivs; gy++) {
+      for (let gx = 0; gx < subdivs; gx++) {
+        const a = baseVert + gy * gridStride + gx;
         const b = a + 1;
-        const c = a + 3;
+        const c = a + gridStride;
         const d = c + 1;
         indices[iCursor++] = a;
         indices[iCursor++] = b;
@@ -2040,8 +2045,8 @@ function buildWillowDrapeGeometry(
   addCrossVeil: boolean,
   rng: () => number,
 ): THREE.BufferGeometry {
-  const segsU = 3;
-  const segsV = 9;
+  const segsU = 2;
+  const segsV = 5;
   const cols = segsU + 1;
   const rows = segsV + 1;
 
@@ -2201,8 +2206,8 @@ function createCuppedPetalGeometry(
   baseColor: THREE.Color,
   tipColor: THREE.Color,
 ): THREE.BufferGeometry {
-  const segU = 3;
-  const segV = 4;
+  const segU = 2;
+  const segV = 2;
   const cols = segU + 1;
   const rows = segV + 1;
   const positions = new Float32Array(cols * rows * 3);
@@ -2268,8 +2273,8 @@ function createPineSnowPillowGeometry(
   thickness: number,
   seed: number,
 ): THREE.BufferGeometry {
-  const rings = 5;
-  const sectors = 14;
+  const rings = 3;
+  const sectors = 10;
   const vertCount = 1 + rings * sectors;
   const positions = new Float32Array(vertCount * 3);
   const uvs = new Float32Array(vertCount * 2);
@@ -2342,15 +2347,6 @@ function createRealisticKoi(
     roughness: 0.26,
     metalness: 0.06,
   });
-  const finMat = new THREE.MeshStandardMaterial({
-    color: 0xfaf2e6,
-    roughness: 0.38,
-    transparent: true,
-    opacity: 0.78,
-    side: THREE.DoubleSide,
-  });
-  finMat.userData.baseOpacity = 0.78;
-  finMat.userData.alwaysTransparent = true;
 
   // Smooth fusiform koi body along +Z
   const profile = [
@@ -2362,12 +2358,13 @@ function createRealisticKoi(
     new THREE.Vector2(0.022, -0.20),
     new THREE.Vector2(0.010, -0.26),
   ];
-  const bodyGeo = new THREE.LatheGeometry(profile, 12);
+  const bodyGeo = new THREE.LatheGeometry(profile, 7);
   bodyGeo.rotateX(Math.PI / 2);
 
-  // Paint organic Kohaku / Sanke dorsal markings into vertex colors
+  // Paint organic Kohaku / Sanke dorsal markings into vertex colors & merge dorsal/pectoral fins into 1 body mesh!
   const c1 = new THREE.Color(primaryHex);
   const c2 = new THREE.Color(accentHex);
+  const finColor = new THREE.Color(0xfaf2e6);
   const pos = bodyGeo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
   const tmp = new THREE.Color();
@@ -2385,22 +2382,30 @@ function createRealisticKoi(
     cols[i * 3 + 2] = tmp.b;
   }
   bodyGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  bodyGeo.scale(0.84, 1.06, 1.0);
 
-  const body = new THREE.Mesh(bodyGeo, bodyMat);
-  body.scale.set(0.84, 1.06, 1.0);
-  koi.add(body);
+  const koiStaticGeos: THREE.BufferGeometry[] = [bodyGeo];
+  const colorizeFin = (g: THREE.BufferGeometry) => {
+    const cnt = g.attributes.position.count;
+    const fCols = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) {
+      fCols[i * 3] = finColor.r;
+      fCols[i * 3 + 1] = finColor.g;
+      fCols[i * 3 + 2] = finColor.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(fCols, 3));
+    return g;
+  };
 
-  // Flowing dorsal & swept pectoral fins
   const dorsalShape = new THREE.Shape();
   dorsalShape.moveTo(0, 0);
   dorsalShape.quadraticCurveTo(0.04, 0.08, 0.14, 0.06);
   dorsalShape.lineTo(0.18, 0);
   dorsalShape.closePath();
-  const dorsalGeo = new THREE.ShapeGeometry(dorsalShape);
+  const dorsalGeo = new THREE.ShapeGeometry(dorsalShape, 3);
   dorsalGeo.rotateY(Math.PI / 2);
-  const dorsal = new THREE.Mesh(dorsalGeo, finMat);
-  dorsal.position.set(0, 0.048, 0.08);
-  koi.add(dorsal);
+  translateGeometry(dorsalGeo, 0, 0.048, 0.08);
+  koiStaticGeos.push(colorizeFin(dorsalGeo));
 
   for (const sx of [-1, 1]) {
     const pecShape = new THREE.Shape();
@@ -2408,14 +2413,12 @@ function createRealisticKoi(
     pecShape.quadraticCurveTo(sx * 0.09, 0.03, sx * 0.13, -0.05);
     pecShape.quadraticCurveTo(sx * 0.06, -0.08, 0, -0.03);
     pecShape.closePath();
-    const pecGeo = new THREE.ShapeGeometry(pecShape);
+    const pecGeo = new THREE.ShapeGeometry(pecShape, 3);
     pecGeo.rotateX(-Math.PI / 2);
-    const pec = new THREE.Mesh(pecGeo, finMat);
-    pec.position.set(sx * 0.045, -0.018, 0.09);
-    koi.add(pec);
+    translateGeometry(pecGeo, sx * 0.045, -0.018, 0.09);
+    koiStaticGeos.push(colorizeFin(pecGeo));
   }
-
-  // Forked waving caudal tail fin
+  // Forked caudal tail fin merged cleanly into the single 1-draw-call koi body mesh
   const tailShape = new THREE.Shape();
   tailShape.moveTo(0, 0);
   tailShape.quadraticCurveTo(0.08, 0.06, 0.13, 0.09);
@@ -2423,22 +2426,24 @@ function createRealisticKoi(
   tailShape.lineTo(0.13, -0.09);
   tailShape.quadraticCurveTo(0.08, -0.06, 0, 0);
   tailShape.closePath();
-  const tailGeo = new THREE.ShapeGeometry(tailShape);
+  const tailGeo = new THREE.ShapeGeometry(tailShape, 3);
   tailGeo.rotateY(Math.PI / 2);
-  const tailMat = new THREE.MeshStandardMaterial({
-    color: primaryHex,
-    roughness: 0.34,
-    transparent: true,
-    opacity: 0.86,
-    side: THREE.DoubleSide,
-  });
-  tailMat.userData.baseOpacity = 0.86;
-  tailMat.userData.alwaysTransparent = true;
+  translateGeometry(tailGeo, 0, 0, -0.25);
+  {
+    const cnt = tailGeo.attributes.position.count;
+    const tCols = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) {
+      tCols[i * 3] = c1.r;
+      tCols[i * 3 + 1] = c1.g;
+      tCols[i * 3 + 2] = c1.b;
+    }
+    tailGeo.setAttribute('color', new THREE.BufferAttribute(tCols, 3));
+  }
+  koiStaticGeos.push(tailGeo);
 
-  const tail = new THREE.Mesh(tailGeo, tailMat);
-  tail.position.set(0, 0, -0.25);
-  tail.userData.koiTail = { phase: seed + idx * 1.4 };
-  koi.add(tail);
+  bodyMat.side = THREE.DoubleSide;
+  const body = new THREE.Mesh(mergeIndexedGeometries(koiStaticGeos), bodyMat);
+  koi.add(body);
 
   koi.position.set(0, -0.08, 0);
   koi.userData.koiSwim = {
@@ -2496,7 +2501,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     crownBase.clone(),
   ]);
   barkGeos.push(
-    buildTaperedCurvedBranch(trunkCurve, 0.22, 0.135, 14, 9, {
+    buildTaperedCurvedBranch(trunkCurve, 0.22, 0.135, 10, 7, {
       rootFlare: 0.14,
       buttressLobes: 5,
       flarePhase: rng() * Math.PI * 2,
@@ -2541,7 +2546,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     );
     const uCurve = new THREE.CatmullRomCurve3([uStart, uMid, uTip]);
     barkGeos.push(
-      buildTaperedCurvedBranch(uCurve, 0.062, 0.016, 8, 5, {
+      buildTaperedCurvedBranch(uCurve, 0.062, 0.016, 5, 4, {
         gnarl: 0.035,
         gnarlPhase: seed + u * 2.1,
       }),
@@ -2598,7 +2603,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
 
     const bCurve = new THREE.CatmullRomCurve3([bStart, bMid1, bMid2, bTip]);
     barkGeos.push(
-      buildTaperedCurvedBranch(bCurve, 0.082, 0.022, 10, 6, {
+      buildTaperedCurvedBranch(bCurve, 0.082, 0.022, 7, 5, {
         gnarl: 0.04,
         gnarlPhase: seed + i,
       }),
@@ -2643,7 +2648,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
       const sMid = sOrigin.clone().lerp(sEnd, 0.55);
       sMid.y += 0.22;
       const sCurve = new THREE.CatmullRomCurve3([sOrigin, sMid, sEnd]);
-      barkGeos.push(buildTaperedCurvedBranch(sCurve, 0.036, 0.011, 7, 5, { gnarl: 0.03 }));
+      barkGeos.push(buildTaperedCurvedBranch(sCurve, 0.036, 0.011, 5, 4, { gnarl: 0.03 }));
 
       const sOut = new THREE.Vector3(Math.cos(sAz), 0, Math.sin(sAz));
       fountainAnchors.push({ pos: sCurve.getPoint(0.58), outDir: sOut, tier: 'mid' });
@@ -2663,8 +2668,8 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
           new THREE.CatmullRomCurve3([sEnd, twMid, twEnd]),
           0.012,
           0.004,
-          5,
-          4,
+          3,
+          3,
           { gnarl: 0.02 },
         ),
       );
@@ -2735,7 +2740,7 @@ function buildWillowTree(parts: StructuralGroups, seed: number, helpers: Realist
     alphaTest: 0.34,
     roughness: 0.70,
   });
-  const phaseBuckets = 7;
+  const phaseBuckets = 2;
   const bucketGeos: THREE.BufferGeometry[][] = Array.from({ length: phaseBuckets }, () => []);
   const bucketPivots: THREE.Vector3[] = [];
   for (let b = 0; b < phaseBuckets; b++) {
@@ -3592,8 +3597,8 @@ function buildBambooGrove(parts: StructuralGroups, seed: number, helpers: Realis
   const culmMat = helpers.createBarkMaterial('bamboo');
   const culmGeos: THREE.BufferGeometry[] = [];
 
-  const culmCount = 15;
-  const phaseBuckets = 4;
+  const culmCount = 11;
+  const phaseBuckets = 1;
   const bucketCards: FoliageCardSpec[][] = Array.from({ length: phaseBuckets }, () => []);
   const bucketPivots: THREE.Vector3[] = [];
   for (let b = 0; b < phaseBuckets; b++) {
@@ -3629,23 +3634,22 @@ function buildBambooGrove(parts: StructuralGroups, seed: number, helpers: Realis
     const rBase = 0.044 + rng() * 0.010;
     const rTop = 0.014 + rng() * 0.004;
     culmGeos.push(
-      buildTaperedCurvedBranch(culmCurve, rBase, rTop, 10, 6, {
+      buildTaperedCurvedBranch(culmCurve, rBase, rTop, 6, 5, {
         gnarl: 0.01,
         taperPower: 0.95,
         vScale: 0.75,
       }),
     );
 
-    // Sculpted 3D raised bamboo nodal rings (竹节) aligned cleanly to the curved culm tangent
-    const nodeCount = Math.floor(height / 0.56);
+    // Sculpted 3D raised bamboo nodal collars (竹节) aligned cleanly to the curved culm tangent
+    const nodeCount = Math.floor(height / 0.62);
     for (let n = 1; n <= nodeCount; n++) {
       const nt = n / (nodeCount + 0.6);
       const nPt = culmCurve.getPoint(nt);
       const nTan = culmCurve.getTangent(nt).normalize();
       const nR = lerp(rBase, rTop, nt);
 
-      const ringGeo = new THREE.TorusGeometry(nR * 1.06, Math.max(0.0055, nR * 0.22), 4, 6);
-      ringGeo.rotateX(Math.PI / 2);
+      const ringGeo = new THREE.CylinderGeometry(nR * 1.15, nR * 1.15, 0.018, 5, 1, true);
       ringQuat.setFromUnitVectors(upVec, nTan);
       ringMat4.compose(nPt, ringQuat, new THREE.Vector3(1, 1, 1));
       ringGeo.applyMatrix4(ringMat4);
@@ -3663,7 +3667,7 @@ function buildBambooGrove(parts: StructuralGroups, seed: number, helpers: Realis
             nPt.y + 0.22 + rng() * 0.16,
             nPt.z + Math.sin(tAz) * tLen,
           );
-          pushCurvedLimb(culmGeos, nPt, tEnd, 0.007, 0.003, 0.04, new THREE.Vector3(0, 0, 0), 4, 4);
+          pushCurvedLimb(culmGeos, nPt, tEnd, 0.007, 0.003, 0.04, new THREE.Vector3(0, 0, 0), 2, 3);
 
           // 2 curved overlapping bamboo leaf fan sprays per lateral twiglet (~120+ cards total!)
           for (let f = 0; f < 2; f++) {
@@ -3710,6 +3714,7 @@ function buildBambooGrove(parts: StructuralGroups, seed: number, helpers: Realis
       aoMax: 1.09,
       upBlend: 0.24,
       pivotOffset: pivot,
+      cardSubdivs: 1,
     });
     const mesh = new THREE.Mesh(geo, bambooLeafMat);
     mesh.position.copy(pivot);
@@ -3743,10 +3748,10 @@ function buildBananaPlant(parts: StructuralGroups, seed: number, helpers: Realis
     { x: -0.34, z: -0.18, h: 1.06, r: 0.115 },
   ];
 
-  // Helper to build a single sculpted 3×10 ribbed arched banana blade pivoted at petiole base
+  // Helper to build a single sculpted 2×6 ribbed arched banana blade pivoted at petiole base
   const createBananaBladeGeo = (len: number, width: number, archAngle: number, droop: number): THREE.BufferGeometry => {
-    const segU = 3;
-    const segV = 10;
+    const segU = 2;
+    const segV = 6;
     const cols = segU + 1;
     const rows = segV + 1;
     const positions = new Float32Array(cols * rows * 3);
@@ -3812,7 +3817,10 @@ function buildBananaPlant(parts: StructuralGroups, seed: number, helpers: Realis
     return geo;
   };
 
-  // Build organic layered pseudo-stems + 18 sculpted banana blades (6 blades per stem, grouped into 6 swaying groups)
+  // Build organic layered pseudo-stems + 18 sculpted banana blades merged into 1 swaying crown draw call
+  const allBladeGeos: THREE.BufferGeometry[] = [];
+  const bananaPivot = new THREE.Vector3(0, 1.05, 0);
+
   for (let sIdx = 0; sIdx < stems.length; sIdx++) {
     const st = stems[sIdx];
     const leanX = (st.x === 0 ? 0.05 : st.x * 0.32) + (rng() - 0.5) * 0.06;
@@ -3823,7 +3831,7 @@ function buildBananaPlant(parts: StructuralGroups, seed: number, helpers: Realis
       new THREE.Vector3(st.x + leanX, st.h, st.z + leanZ),
     ]);
     stemGeos.push(
-      buildTaperedCurvedBranch(stemCurve, st.r * 1.25, st.r * 0.68, 9, 8, {
+      buildTaperedCurvedBranch(stemCurve, st.r * 1.25, st.r * 0.68, 6, 6, {
         rootFlare: 0.05,
         buttressLobes: 3,
         gnarl: 0.03,
@@ -3834,55 +3842,51 @@ function buildBananaPlant(parts: StructuralGroups, seed: number, helpers: Realis
     for (let collar = 0; collar < 3; collar++) {
       const ct = 0.25 + collar * 0.26;
       const cPt = stemCurve.getPoint(ct);
-      const collarGeo = new THREE.CylinderGeometry(st.r * (0.95 - collar * 0.1), st.r * (1.18 - collar * 0.1), 0.28, 8, 1, false);
+      const collarGeo = new THREE.CylinderGeometry(st.r * (0.95 - collar * 0.1), st.r * (1.18 - collar * 0.1), 0.28, 6, 1, false);
       translateGeometry(collarGeo, cPt.x, cPt.y, cPt.z);
       stemGeos.push(collarGeo);
     }
 
     const crownTop = stemCurve.getPoint(1.0);
-    // 2 swaying phase clusters of 3 blades each per stem (= 6 draw calls total for all 18 blades!)
-    for (let g = 0; g < 2; g++) {
-      const swayGroup = new THREE.Group();
-      swayGroup.position.copy(crownTop);
-      tagFoliage(swayGroup, 'banana');
-      tagWindSway(swayGroup, 'banana_sway', seed + sIdx * 1.7 + g * 1.1, 0.9);
+    for (let idx = 0; idx < 6; idx++) {
+      const az = (idx / 6) * Math.PI * 2 + sIdx * 0.9 + (rng() - 0.5) * 0.28;
+      const isInner = idx % 2 === 0;
+      const bladeLen = (isInner ? 1.38 : 1.56) + rng() * 0.26;
+      const bladeW = 0.52 + rng() * 0.14;
+      const archAng = isInner ? 0.92 + rng() * 0.2 : 0.64 + rng() * 0.18;
+      const droop = isInner ? 0.34 + rng() * 0.14 : 0.56 + rng() * 0.18;
 
-      const bladeGeos: THREE.BufferGeometry[] = [];
-      for (let b = 0; b < 3; b++) {
-        const idx = g * 3 + b;
-        const az = (idx / 6) * Math.PI * 2 + sIdx * 0.9 + (rng() - 0.5) * 0.28;
-        const isInner = idx % 2 === 0;
-        const bladeLen = (isInner ? 1.38 : 1.56) + rng() * 0.26;
-        const bladeW = 0.52 + rng() * 0.14;
-        const archAng = isInner ? 0.92 + rng() * 0.2 : 0.64 + rng() * 0.18;
-        const droop = isInner ? 0.34 + rng() * 0.14 : 0.56 + rng() * 0.18;
+      // Petiole stalk connecting pseudo-stem crown to blade base
+      const petEnd = new THREE.Vector3(Math.sin(az) * 0.20, 0.16 + (isInner ? 0.12 : 0.0), Math.cos(az) * 0.20);
+      pushCurvedLimb(
+        stemGeos,
+        crownTop.clone().add(new THREE.Vector3(0, -0.14, 0)),
+        crownTop.clone().add(petEnd),
+        0.032,
+        0.018,
+        0.04,
+        new THREE.Vector3(0, 0, 0),
+        3,
+        4,
+      );
 
-        // Petiole stalk connecting pseudo-stem crown to blade base
-        const petEnd = new THREE.Vector3(Math.sin(az) * 0.20, 0.16 + (isInner ? 0.12 : 0.0), Math.cos(az) * 0.20);
-        pushCurvedLimb(
-          stemGeos,
-          crownTop.clone().add(new THREE.Vector3(0, -0.14, 0)),
-          crownTop.clone().add(petEnd),
-          0.032,
-          0.018,
-          0.04,
-          new THREE.Vector3(0, 0, 0),
-          4,
-          5,
-        );
-
-        const bladeGeo = createBananaBladeGeo(bladeLen, bladeW, archAng, droop);
-        bladeGeo.rotateY(az);
-        translateGeometry(bladeGeo, petEnd.x, petEnd.y - 0.04, petEnd.z);
-        bladeGeos.push(bladeGeo);
-      }
-
-      const bladeMesh = new THREE.Mesh(mergeIndexedGeometries(bladeGeos), leafMat);
-      tagFoliage(bladeMesh, 'banana');
-      swayGroup.add(bladeMesh);
-      parts.roof.add(swayGroup);
+      const bladeGeo = createBananaBladeGeo(bladeLen, bladeW, archAng, droop);
+      bladeGeo.rotateY(az);
+      translateGeometry(
+        bladeGeo,
+        crownTop.x + petEnd.x - bananaPivot.x,
+        crownTop.y + petEnd.y - 0.04 - bananaPivot.y,
+        crownTop.z + petEnd.z - bananaPivot.z,
+      );
+      allBladeGeos.push(bladeGeo);
     }
   }
+
+  const bladeMesh = new THREE.Mesh(mergeIndexedGeometries(allBladeGeos), leafMat);
+  bladeMesh.position.copy(bananaPivot);
+  tagFoliage(bladeMesh, 'banana');
+  tagWindSway(bladeMesh, 'banana_sway', seed, 0.9);
+  parts.roof.add(bladeMesh);
 
   parts.timber.add(new THREE.Mesh(mergeIndexedGeometries(stemGeos), stemMat));
 }
@@ -3917,9 +3921,9 @@ function buildLotusPond(parts: StructuralGroups, seed: number, helpers: Realisti
     0.16,
   );
 
-  /** Builds a 4×4 organically undulating cupped lily pad quad (floating or bowl-cupped elevated) */
+  /** Builds a 2×2 organically undulating cupped lily pad quad (floating or bowl-cupped elevated) */
   const createCuppedLotusPadGeo = (size: number, cupRise: number, waveAmp: number): THREE.BufferGeometry => {
-    const seg = 4;
+    const seg = 2;
     const cols = seg + 1;
     const positions = new Float32Array(cols * cols * 3);
     const uvs = new Float32Array(cols * cols * 2);
@@ -3978,8 +3982,8 @@ function buildLotusPond(parts: StructuralGroups, seed: number, helpers: Realisti
     return geo;
   };
 
-  // 16 organically cupped lily pads (10 floating + 6 stalk-elevated tall swaying lotus leaves)
-  const padBucketGeos: THREE.BufferGeometry[][] = [[], [], []];
+  // 16 organically cupped lily pads merged into 1 gentle swaying mesh
+  const padGeos: THREE.BufferGeometry[] = [];
   const stalkGeos: THREE.BufferGeometry[] = [];
   const flowerGeos: THREE.BufferGeometry[] = [];
   const flowerStalkGeos: THREE.BufferGeometry[] = [];
@@ -4009,18 +4013,16 @@ function buildLotusPond(parts: StructuralGroups, seed: number, helpers: Realisti
         new THREE.Vector3(px * 0.96 + (rng() - 0.5) * 0.08, padY * 0.45, pz * 0.96 + (rng() - 0.5) * 0.08),
         new THREE.Vector3(px, padY, pz),
       ]);
-      stalkGeos.push(buildTaperedCurvedBranch(stalkCurve, 0.015, 0.010, 6, 5, { gnarl: 0.01 }));
+      stalkGeos.push(buildTaperedCurvedBranch(stalkCurve, 0.015, 0.010, 4, 4, { gnarl: 0.01 }));
     }
     translateGeometry(padGeo, px, padY, pz);
-    padBucketGeos[i % 3].push(padGeo);
+    padGeos.push(padGeo);
   }
 
-  for (let b = 0; b < 3; b++) {
-    const mesh = new THREE.Mesh(mergeIndexedGeometries(padBucketGeos[b]), padMat);
-    tagFoliage(mesh, 'lotus_pad');
-    tagWindSway(mesh, 'lotus_sway', seed + b * 1.4, 0.85);
-    parts.roof.add(mesh);
-  }
+  const padsMesh = new THREE.Mesh(mergeIndexedGeometries(padGeos), padMat);
+  tagFoliage(padsMesh, 'lotus_pad');
+  tagWindSway(padsMesh, 'lotus_sway', seed, 0.85);
+  parts.roof.add(padsMesh);
   if (stalkGeos.length > 0) {
     const stalkMesh = new THREE.Mesh(mergeIndexedGeometries(stalkGeos), stalkMat);
     tagFoliage(stalkMesh, 'lotus_pad');
@@ -4049,7 +4051,7 @@ function buildLotusPond(parts: StructuralGroups, seed: number, helpers: Realisti
       new THREE.Vector3(fx * 0.95 + (rng() - 0.5) * 0.06, fy * 0.45, fz * 0.95 + (rng() - 0.5) * 0.06),
       new THREE.Vector3(fx, fy, fz),
     ]);
-    flowerStalkGeos.push(buildTaperedCurvedBranch(stemCurve, 0.014, 0.010, 6, 5, { gnarl: 0.01 }));
+    flowerStalkGeos.push(buildTaperedCurvedBranch(stemCurve, 0.014, 0.010, 4, 4, { gnarl: 0.01 }));
 
     const isSeedPodOnly = f >= 6;
     const isBud = f === 5;
@@ -4176,7 +4178,7 @@ function buildLotusPond(parts: StructuralGroups, seed: number, helpers: Realisti
     [0xe4962c, 0xf8e6b4], // Yamabuki golden
     [0xcf3822, 0x2a292b], // Showa crimson-and-ink
   ];
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 2; k++) {
     const [c1, c2] = koiPalettes[k];
     parts.foundation.add(createRealisticKoi(c1, c2, seed, k));
   }
@@ -4224,7 +4226,7 @@ export function buildRealisticFloraGroup(
       break;
   }
 
-  enableShadows(parts.root, true, true);
+  enableShadows(parts.root, el.kind !== 'lotus_pond', true);
   return parts.root;
 }
 
@@ -4235,8 +4237,8 @@ export function buildRealisticFloraGroup(
 /** Builds a curved 2×4 arched tussock of pondside reeds / sweet-flag (菖蒲/芦苇) */
 function createReedTussockGeometry(): THREE.BufferGeometry {
   const rng = createRng(2101.4);
-  const segU = 2;
-  const segV = 4;
+  const segU = 1;
+  const segV = 3;
   const cols = segU + 1;
   const rows = segV + 1;
   const cardCount = 6;
@@ -4531,7 +4533,7 @@ function createBackdropTreeTrunkGeometry(): THREE.BufferGeometry {
     new THREE.Vector3(0.04, 5.4, -0.04),
   ]);
   geos.push(
-    buildTaperedCurvedBranch(trunkCurve, 0.44, 0.24, 9, 7, {
+    buildTaperedCurvedBranch(trunkCurve, 0.44, 0.24, 6, 5, {
       rootFlare: 0.16,
       buttressLobes: 4,
       flarePhase: 0.7,
@@ -4558,7 +4560,7 @@ function createBackdropTreeTrunkGeometry(): THREE.BufferGeometry {
       start.z + Math.sin(az) * reach,
     );
     geos.push(
-      buildTaperedCurvedBranch(new THREE.CatmullRomCurve3([start, mid, end]), 0.17, 0.055, 6, 5, {
+      buildTaperedCurvedBranch(new THREE.CatmullRomCurve3([start, mid, end]), 0.17, 0.055, 4, 4, {
         gnarl: 0.03,
       }),
     );
@@ -4581,18 +4583,18 @@ function createBackdropTreeCanopyGeometry(accentVariant: boolean): THREE.BufferG
   // 5 billowing organic foliage lobes creating an unmistakable ancient Jiangnan tree silhouette
   const lobes: Array<[number, number, number, number, number, number, number]> = accentVariant
     ? [
-        [0.0, 8.2, 0.0, 2.35, 1.45, 2.35, 22],
-        [-1.85, 6.7, 0.65, 1.95, 1.35, 1.85, 16],
-        [1.95, 6.9, -0.55, 1.9, 1.3, 1.95, 16],
-        [0.45, 6.2, 1.75, 1.75, 1.25, 1.75, 14],
-        [-0.65, 6.4, -1.75, 1.8, 1.25, 1.75, 14],
+        [0.0, 8.2, 0.0, 2.35, 1.45, 2.35, 15],
+        [-1.85, 6.7, 0.65, 1.95, 1.35, 1.85, 11],
+        [1.95, 6.9, -0.55, 1.9, 1.3, 1.95, 11],
+        [0.45, 6.2, 1.75, 1.75, 1.25, 1.75, 10],
+        [-0.65, 6.4, -1.75, 1.8, 1.25, 1.75, 10],
       ]
     : [
-        [0.0, 8.9, 0.0, 2.65, 1.65, 2.65, 26],
-        [-2.05, 7.2, 0.72, 2.15, 1.5, 2.05, 18],
-        [2.1, 7.4, -0.62, 2.1, 1.48, 2.15, 18],
-        [0.52, 6.6, 1.92, 1.95, 1.4, 1.9, 15],
-        [-0.75, 6.8, -1.92, 1.95, 1.42, 1.95, 15],
+        [0.0, 8.9, 0.0, 2.65, 1.65, 2.65, 17],
+        [-2.05, 7.2, 0.72, 2.15, 1.5, 2.05, 12],
+        [2.1, 7.4, -0.62, 2.1, 1.48, 2.15, 12],
+        [0.52, 6.6, 1.92, 1.95, 1.4, 1.9, 10],
+        [-0.75, 6.8, -1.92, 1.95, 1.42, 1.95, 10],
       ];
 
   for (const [lx, ly, lz, rx, ry, rz, count] of lobes) {
@@ -4603,7 +4605,7 @@ function createBackdropTreeCanopyGeometry(accentVariant: boolean): THREE.BufferG
       ry,
       rz,
       count,
-      accentVariant ? [1.75, 2.55] : [1.95, 2.85],
+      accentVariant ? [1.98, 2.82] : [2.18, 3.12],
       rng,
       { tiltPitchRange: [-0.45, 0.48], cupStrength: 0.3 },
     );
@@ -4614,6 +4616,7 @@ function createBackdropTreeCanopyGeometry(accentVariant: boolean): THREE.BufferG
     aoMin: 0.34,
     aoMax: 1.08,
     upBlend: 0.28,
+    cardSubdivs: 1,
   });
   geo.userData.sharedGeometry = true;
   return geo;
@@ -4630,14 +4633,14 @@ function createLushUnderstoryShrubGeometry(accentVariant: boolean): THREE.Buffer
 
   const mounds: Array<[number, number, number, number, number, number, number]> = accentVariant
     ? [
-        [0.0, 0.42, 0.0, 0.68, 0.34, 0.64, 14],
-        [0.52, 0.32, 0.22, 0.48, 0.28, 0.46, 10],
-        [-0.48, 0.30, -0.24, 0.46, 0.26, 0.46, 8],
+        [0.0, 0.42, 0.0, 0.68, 0.34, 0.64, 10],
+        [0.52, 0.32, 0.22, 0.48, 0.28, 0.46, 7],
+        [-0.48, 0.30, -0.24, 0.46, 0.26, 0.46, 6],
       ]
     : [
-        [0.0, 0.56, 0.0, 0.72, 0.44, 0.68, 18],
-        [-0.46, 0.38, 0.32, 0.54, 0.34, 0.50, 11],
-        [0.48, 0.40, -0.26, 0.52, 0.34, 0.50, 11],
+        [0.0, 0.56, 0.0, 0.72, 0.44, 0.68, 12],
+        [-0.46, 0.38, 0.32, 0.54, 0.34, 0.50, 8],
+        [0.48, 0.40, -0.26, 0.52, 0.34, 0.50, 8],
       ];
 
   for (const [mx, my, mz, rx, ry, rz, count] of mounds) {
@@ -4648,7 +4651,7 @@ function createLushUnderstoryShrubGeometry(accentVariant: boolean): THREE.Buffer
       ry,
       rz,
       count,
-      accentVariant ? [0.56, 0.84] : [0.62, 0.94],
+      accentVariant ? [0.62, 0.92] : [0.68, 1.02],
       rng,
       { tiltPitchRange: [-0.42, 0.46], cupStrength: 0.28 },
     );
@@ -4658,6 +4661,7 @@ function createLushUnderstoryShrubGeometry(accentVariant: boolean): THREE.Buffer
     aoMin: 0.36,
     aoMax: 1.08,
     upBlend: 0.32,
+    cardSubdivs: 1,
   });
   geo.userData.sharedGeometry = true;
   return geo;
