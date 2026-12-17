@@ -130,7 +130,7 @@ export function sampleTerrainElevation(
 // Element Classification & Spatial Collision Helpers
 // ============================================================================
 
-export const GOLD_STANDARD_VERSION = '1.0';
+export const GOLD_STANDARD_VERSION = '1.1';
 
 const BRIDGE_WATER_KINDS = new Set<ElementKind>([
   'bridge_arch',
@@ -164,6 +164,13 @@ const MAJOR_TERRACE_HALL_KINDS = new Set<ElementKind>([
 ]);
 
 const THRESHOLD_GATE_KINDS = new Set<ElementKind>([
+  'gate_moon',
+  'gate_begonia',
+]);
+
+const VP1_WALL_OR_GATE_KINDS = new Set<ElementKind>([
+  'wall_white',
+  'wall_lattice',
   'gate_moon',
   'gate_begonia',
 ]);
@@ -1871,7 +1878,7 @@ export function attachDossierCouplets(
 }
 
 // ============================================================================
-// Suzhou Classical Garden 3D Craft Standard v1.0 Compliance Auditor
+// Suzhou Classical Garden 3D Craft Standard v1.1 Compliance Auditor
 // ============================================================================
 
 export interface StandardAuditReport {
@@ -1884,6 +1891,7 @@ export interface StandardAuditReport {
   bridgeWaterSpanIssues: number;
   bridgeFloatingEndIssues: number;
   occludedViewpoints: number;
+  vp1WallBlockedIssues: number;
   duplicateViewpoints: number;
   badTourStart: boolean;
   viewpointCount: number;
@@ -1898,7 +1906,7 @@ export interface StandardAuditReport {
 
 /**
  * Audits any `GardenBlueprint` programmatically against all quantitative invariants of
- * 《苏州园林 3D 高保真营造工作规范与验收标准 v1.0》 (S1–S8).
+ * 《苏州园林 3D 高保真营造工作规范与验收标准 v1.1》 (S1–S8).
  */
 export function auditGardenAgainstStandard(bp: GardenBlueprint): StandardAuditReport {
   const issues: string[] = [];
@@ -1916,6 +1924,7 @@ export function auditGardenAgainstStandard(bp: GardenBlueprint): StandardAuditRe
   let bridgeWaterSpanIssues = 0;
   let bridgeFloatingEndIssues = 0;
   let occludedViewpoints = 0;
+  let vp1WallBlockedIssues = 0;
   let duplicateViewpoints = 0;
 
   // S4: Aquatic vs Dry Medium Consistency
@@ -2025,6 +2034,67 @@ export function auditGardenAgainstStandard(bp: GardenBlueprint): StandardAuditRe
     }
   }
 
+  // S5 (v1.1): Default Opening Viewpoint (VP1) Anti-Wall-Block & Anti-Framing Guard
+  if (bp.viewpoints.length > 0) {
+    const vp1 = bp.viewpoints[0];
+    if (vp1.mode === 'framing') {
+      vp1WallBlockedIssues++;
+      issues.push(
+        `[S5] 默认首机位 VP1「${vp1.name}」禁止设为 framing 洞门框景模式（应保留为 VP2–VP4）`,
+      );
+    }
+
+    const [cx, cy, cz] = vp1.cameraPos;
+    const [lx, ly, lz] = vp1.lookAt;
+    const dx = lx - cx;
+    const dy = ly - cy;
+    const dz = lz - cz;
+    const horizDist = Math.hypot(dx, dz);
+    if (horizDist > 0.6) {
+      const ux = dx / horizDist;
+      const uz = dz / horizDist;
+      const maxCheckDist = Math.min(8.5, 0.72 * horizDist);
+      const wallAndGateEls = bp.elements.filter(
+        (el) => VP1_WALL_OR_GATE_KINDS.has(el.kind) || el.visualVariant === 'cloud_wall',
+      );
+      const rayAnglesRad = [(-16 * Math.PI) / 180, 0, (16 * Math.PI) / 180];
+      let blockedRays = 0;
+      const blockerNames = new Set<string>();
+
+      for (const ang of rayAnglesRad) {
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const rx = ux * cosA - uz * sinA;
+        const rz = ux * sinA + uz * cosA;
+
+        let rayHitEl: GardenElement | null = null;
+        for (let d = 0.45; d <= maxCheckDist; d += 0.35) {
+          const px = cx + rx * d;
+          const pz = cz + rz * d;
+          const py = cy + (dy / horizDist) * d;
+          for (const el of wallAndGateEls) {
+            if (isPointInsideElement(px, py, pz, el, 0.12)) {
+              rayHitEl = el;
+              break;
+            }
+          }
+          if (rayHitEl) break;
+        }
+        if (rayHitEl) {
+          blockedRays++;
+          blockerNames.add(rayHitEl.name || rayHitEl.kind);
+        }
+      }
+
+      if (blockedRays >= 2) {
+        vp1WallBlockedIssues++;
+        issues.push(
+          `[S5] 默认首机位 VP1「${vp1.name}」前向 ${maxCheckDist.toFixed(1)}m 扇区（${blockedRays}/3 射线）被墙体/洞门 ${Array.from(blockerNames).join('、')} 遮挡`,
+        );
+      }
+    }
+  }
+
   const viewpointCount = bp.viewpoints.length;
   if (viewpointCount < 3) {
     issues.push(`[S5] 经典机位数量不足(${viewpointCount} < 3)`);
@@ -2112,6 +2182,7 @@ export function auditGardenAgainstStandard(bp: GardenBlueprint): StandardAuditRe
     bridgeWaterSpanIssues,
     bridgeFloatingEndIssues,
     occludedViewpoints,
+    vp1WallBlockedIssues,
     duplicateViewpoints,
     badTourStart,
     viewpointCount,

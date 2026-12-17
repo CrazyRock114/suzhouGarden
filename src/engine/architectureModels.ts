@@ -1382,6 +1382,37 @@ function addColumnWithPlinth(
   timberGroup.add(col);
 }
 
+/**
+ * Upper-story timber column seated cleanly onto the wooden 2F gallery deck or clerestory
+ * sill beam (uses a slim timber collar rather than a ground-level stone plinth so 2F column
+ * bases never appear to hover over lower roof tiles).
+ */
+function addUpperTimberColumn(
+  timberGroup: THREE.Group,
+  x: number,
+  z: number,
+  baseY: number,
+  height: number,
+  radius: number,
+  timberMat: THREE.Material,
+) {
+  const collarH = 0.075;
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 1.18, radius * 1.28, collarH, 12),
+    timberMat,
+  );
+  collar.position.set(x, baseY + collarH * 0.5, z);
+  timberGroup.add(collar);
+
+  const shaftH = Math.max(0.25, height - collarH * 0.5);
+  const col = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.94, radius, shaftH, 12),
+    timberMat,
+  );
+  col.position.set(x, baseY + collarH * 0.5 + shaftH * 0.5, z);
+  timberGroup.add(col);
+}
+
 /** Calligraphy Plaque (匾额) hung beneath front eave beam (refcounted LRU texture) */
 function addPlaqueBoard(
   parts: StructuralGroups,
@@ -2069,13 +2100,13 @@ function addPlasterWallWithCarvedWindow(
     midMullion.position.set(0, winCY, 0);
     tWrap.add(fTop, fBot, fL, fR, midTransom, midMullion);
 
-    // Projecting carved Qing-stone window sill (青石窗台板)
+    // Projecting window sill (ground floor: carved Qing-stone 青石窗台板; upper floor: carved wood sill 木窗台)
     const sill = new THREE.Mesh(
       new THREE.BoxGeometry(safeWinW + 0.28, 0.085, wallThick + 0.15),
-      stoneMat,
+      includeSkirt ? stoneMat : timberMat,
     );
     sill.position.set(0, winCY - safeWinH / 2 - 0.072, 0);
-    fWrap.add(sill);
+    (includeSkirt ? fWrap : tWrap).add(sill);
 
     // Crisp twin alpha-tested fretwork planes + warm glowing translucent paper/glass backing (scoped reuse per element)
     let matMap = parts.lattice.userData._latticeMats as Map<string, THREE.MeshStandardMaterial> | undefined;
@@ -2817,12 +2848,13 @@ function buildRectangularHall(
   }
 
   // --- TIMBER COLUMNS, CRESCENT BEAMS (月梁) & BRACKETS (雀替) ---
+  // Authentic Chinese odd-bay spacing (三开间 = 4 cols, 五开间 = 6 cols) so the central 明间
+  // doorway bay at x = 0 ALWAYS opens cleanly onto the front stone steps with zero center pillar!
   const colsX =
-    effW >= 6.8
-      ? [-effW / 2, -effW / 4, 0, effW / 4, effW / 2]
-      : effW >= 4.8
-        ? [-effW / 2, -effW / 6, effW / 6, effW / 2]
-        : [-effW / 2, 0, effW / 2];
+    effW >= 7.0
+      ? [-effW / 2, -effW * 0.31, -effW * 0.14, effW * 0.14, effW * 0.31, effW / 2]
+      : [-effW / 2, -effW * 0.18, effW * 0.18, effW / 2];
+  const innerBayHalfX = colsX.length === 6 ? effW * 0.14 : effW * 0.18;
   const colsZ = [-effD / 2, effD / 2];
   for (const cx of colsX) {
     for (const cz of colsZ) {
@@ -2979,10 +3011,7 @@ function buildRectangularHall(
 
   // Vertical carved wooden couplets (楹联) flanking the front central bay
   if (opts.allowCouplets && el.coupletUpper && el.coupletLower) {
-    const cX =
-      colsX.length === 4 || colsX.length === 5
-        ? Math.abs(colsX[1])
-        : effW * 0.28;
+    const cX = innerBayHalfX;
     addCoupletBoards(
       parts,
       el.coupletUpper,
@@ -3021,20 +3050,55 @@ function buildRectangularHall(
     addMeirenkaoSegment(parts.timber, -effW / 2, -effD / 2 + 0.2, -effW / 2, effD / 2 - 0.2, plinthH, timberMat);
     addMeirenkaoSegment(parts.timber, effW / 2, effD / 2 - 0.2, effW / 2, -effD / 2 + 0.2, plinthH, timberMat);
   } else {
-    // Front & back classic full-height see-through 格扇 doors
+    // Front facade: open central 明间 doorway directly facing the front stone steps (ZERO skirt/stile clash!)
+    // flanked symmetrically by left & right full-height see-through 格扇 lattice wings + upper transom lintel
+    const sideWingW = Math.max(0.55, effW / 2 - innerBayHalfX - 0.18);
+    const sideWingCenterX = innerBayHalfX + 0.06 + sideWingW / 2;
+    for (const sx of [-1, 1]) {
+      addLatticePanel(
+        parts.lattice,
+        sideWingW,
+        wallH - 0.22,
+        sx * sideWingCenterX,
+        panelY,
+        effD / 2 - 0.05,
+        0,
+        latticePattern,
+        timberMat,
+        timberFinish,
+        { seeThrough: true },
+      );
+      // Narrow folded doorway leaf tucked neatly beside each central doorway column
+      addLatticePanel(
+        parts.lattice,
+        0.34,
+        wallH - 0.24,
+        sx * (innerBayHalfX - 0.2),
+        panelY,
+        effD / 2 - 0.16,
+        sx * (Math.PI * 0.36),
+        latticePattern,
+        timberMat,
+        timberFinish,
+        { seeThrough: true },
+      );
+    }
+    // Delicate open upper lattice transom (门楣亮格) crowning the central entrance opening
+    const transomH = Math.min(0.56, wallH * 0.2);
     addLatticePanel(
       parts.lattice,
-      insetW,
-      wallH - 0.22,
+      Math.max(0.8, innerBayHalfX * 2 - 0.16),
+      transomH,
       0,
-      panelY,
+      plinthH + wallH - 0.12 - transomH / 2,
       effD / 2 - 0.05,
       0,
       latticePattern,
       timberMat,
       timberFinish,
-      { seeThrough: true },
+      { seeThrough: true, skipSkirt: true },
     );
+
     addLatticePanel(
       parts.lattice,
       insetW,
@@ -3152,14 +3216,27 @@ function buildRectangularHall(
       snowMat,
     );
 
-    const f2Y = lowerRoofBaseY + (isGrand ? 0.55 : 0.3);
-    const f2W = effW * (isGrand ? 0.82 : 0.86);
-    const f2D = effD * (isGrand ? 0.8 : 0.84);
-    const f2H = wallH * (isGrand ? 0.55 : 0.88);
-    const f2ColsX =
-      f2W >= 4.2 ? [-f2W / 2, -f2W / 6, f2W / 6, f2W / 2] : [-f2W / 2, 0, f2W / 2];
+    const f2Y = lowerRoofBaseY + (isGrand ? 0.46 : 0.3);
+    const f2W = effW * (isGrand ? 0.78 : 0.86);
+    const f2D = effD * (isGrand ? 0.74 : 0.84);
+    const f2H = wallH * (isGrand ? 0.54 : 0.88);
+    // Odd 3-bay 2F column grid (no center pillar blocking upper window symmetry)
+    const f2ColsX = [-f2W / 2, -f2W * 0.18, f2W * 0.18, f2W / 2];
 
-    if (!isGrand) {
+    if (isGrand) {
+      // Grounded dark-timber clerestory plinth/sill deck anchoring the upper eave cleanly into the lower roof
+      const sillBase = new THREE.Mesh(
+        new THREE.BoxGeometry(f2W + 0.28, 0.42, f2D + 0.28),
+        timberMat,
+      );
+      sillBase.position.y = f2Y - 0.16;
+      const sillTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(f2W + 0.36, 0.09, f2D + 0.36),
+        timberMat,
+      );
+      sillTrim.position.y = f2Y + 0.025;
+      parts.timber.add(sillBase, sillTrim);
+    } else {
       // Projecting Pingzuo balcony deck (平座台板) + molded perimeter fascia rim (雁翅板)
       const deckW = f2W + 0.74;
       const deckD = f2D + 0.74;
@@ -3216,15 +3293,15 @@ function buildRectangularHall(
       addCarvedBalustradeRun(parts.timber, parts.lattice, rX, rZ, rX, -rZ, balBaseY, railH, timberMat, valanceMat, false, false);
     }
 
-    // 2nd-floor columns with drum plinths, eave beams, crescent beams, QueTi & framed 3D Gualuo
-    const f2ColBaseY = isGrand ? f2Y : f2Y + 0.07;
-    const f2ColH = isGrand ? f2H : f2H - 0.07;
+    // 2nd-floor timber columns seated directly on the wooden 2F gallery deck / clerestory sill
+    // (zero floating ground-level stone plinths hovering over lower roof tiles!)
+    const f2ColBaseY = f2Y + 0.07;
+    const f2ColH = f2H - 0.07;
     const f2BeamY = f2Y + f2H - 0.09;
 
     for (const cx of f2ColsX) {
       for (const cz of [-f2D / 2, f2D / 2]) {
-        addColumnWithPlinth(
-          parts.foundation,
+        addUpperTimberColumn(
           parts.timber,
           cx,
           cz,
@@ -3232,7 +3309,6 @@ function buildRectangularHall(
           f2ColH,
           0.088,
           timberMat,
-          stoneMat,
         );
         if (shouldMountDougong) {
           addDougongBracket(
@@ -3250,8 +3326,7 @@ function buildRectangularHall(
     }
     if (!isGrand && f2D >= 2.6) {
       for (const sx of [-1, 1]) {
-        addColumnWithPlinth(
-          parts.foundation,
+        addUpperTimberColumn(
           parts.timber,
           sx * (f2W / 2),
           0,
@@ -3259,7 +3334,6 @@ function buildRectangularHall(
           f2ColH,
           0.082,
           timberMat,
-          stoneMat,
         );
       }
     }
@@ -4487,11 +4561,10 @@ function buildStoneBoat(el: GardenElement): THREE.Group {
   addCarvedBalustradeRun(parts.timber, parts.lattice, bxMin, -bzHalf, bxMin, bzHalf, bBaseY, bRailH, timberMat, valanceMat, false, false);
   addCarvedBalustradeRun(parts.timber, parts.lattice, bxMax, bzHalf, bxMax, -bzHalf, bBaseY, bRailH, timberMat, valanceMat, false, false);
 
-  // 2nd-floor stern columns, eave beams, QueTi, framed Gualuo & 4-sided see-through lattice windows
+  // 2nd-floor stern timber columns seated directly on the wooden 澄观楼 balcony deck
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      addColumnWithPlinth(
-        parts.foundation,
+      addUpperTimberColumn(
         parts.timber,
         sternCX + sx * (f2W / 2),
         sz * (f2D / 2),
@@ -4499,7 +4572,6 @@ function buildStoneBoat(el: GardenElement): THREE.Group {
         f2H - 0.06,
         0.074,
         timberMat,
-        stoneMat,
       );
       addDougongBracket(
         parts.timber,
@@ -5716,8 +5788,26 @@ function buildWallOrGate(
     variant === 'wall' &&
     Boolean(el.name && (el.name.includes('北粉墙') || el.name.includes('画壁') || el.name.includes('片石')));
 
+  const gatePlaqueText = ((el.plaqueText ?? '').trim() || (el.label ?? '').trim());
+  const hasGatePlaque =
+    !isSubo && (variant === 'moon' || variant === 'begonia') && gatePlaqueText.length >= 1;
+
   const w = 4.6;
-  const h = isSuboCanvasWall ? 3.55 : variant === 'wall' ? (isSubo ? 2.8 : 2.55) : 2.95;
+  const h = isSuboCanvasWall
+    ? 3.55
+    : variant === 'wall'
+      ? isSubo
+        ? 2.8
+        : 2.55
+      : variant === 'moon'
+        ? hasGatePlaque
+          ? 3.28
+          : 2.95
+        : variant === 'begonia'
+          ? hasGatePlaque
+            ? 3.38
+            : 3.05
+          : 2.95;
   const thick = 0.32;
   const plinthH = isSubo ? 0.16 : 0.34;
   const copeStoneMat = isSubo ? stoneMat : createStoneMaterial(0xb4bcc0);
@@ -5837,19 +5927,21 @@ function buildWallOrGate(
     return shape;
   };
 
-  // Helper: inset carved dark-brick lintel plaque surround (砖雕门额框) above moon/begonia gates
+  // Helper: inset carved dark-brick lintel plaque surround (砖雕门额框) mounted ONLY on the
+  // front (+Z) entry face when non-empty plaque text exists, keeping rear face clean plaster!
   const addGateLintelSurround = (centerY: number) => {
-    const fW = 1.24;
-    const fH = 0.38;
-    const fD = thick + 0.085;
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.12, 0.058, fD), brickMat);
-    topBar.position.set(0, centerY + fH / 2 + 0.02, 0);
-    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.16, 0.062, fD + 0.03), brickMat);
-    botBar.position.set(0, centerY - fH / 2 - 0.02, 0);
-    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, fH + 0.06, fD), brickMat);
-    leftBar.position.set(-fW / 2 - 0.025, centerY, 0);
+    const fW = 1.06;
+    const fH = 0.32;
+    const fD = 0.062;
+    const zFront = thick / 2 + 0.024;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.12, 0.052, fD), brickMat);
+    topBar.position.set(0, centerY + fH / 2 + 0.02, zFront);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(fW + 0.16, 0.056, fD + 0.022), brickMat);
+    botBar.position.set(0, centerY - fH / 2 - 0.02, zFront);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.056, fH + 0.05, fD), brickMat);
+    leftBar.position.set(-fW / 2 - 0.022, centerY, zFront);
     const rightBar = leftBar.clone();
-    rightBar.position.x = fW / 2 + 0.025;
+    rightBar.position.x = fW / 2 + 0.022;
     parts.timber.add(topBar, botBar, leftBar, rightBar);
   };
 
@@ -5865,8 +5957,8 @@ function buildWallOrGate(
     }
   } else if (variant === 'moon') {
     const wallShape = makeWallShape(0.12);
-    const holeR = 1.12;
-    const holeCenterY = 1.28;
+    const holeR = 1.1;
+    const holeCenterY = 1.24;
     if (isSubo) {
       // Pei geometric octagonal/hexagonal aperture
       const hole = new THREE.Path();
@@ -5895,26 +5987,31 @@ function buildWallOrGate(
         brickMat,
         -holeCenterY + 0.12,
       );
-      addGateLintelSurround(h - 0.28);
     }
 
     const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
-    if (el.plaqueText && !isSubo) {
-      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.28, thick / 2 + 0.05, 1.15, 0.34, 0);
+    // Only build lintel surround & plaque when text is non-empty, seated clearly ABOVE arch apex + brick ring!
+    if (hasGatePlaque) {
+      const archRingTopY = holeCenterY + holeR + 0.165; // ~2.505m
+      const plaqueY = Math.min(h - 0.36, Math.max(archRingTopY + 0.36, 2.88)); // ~2.88m (+0.18m white plaster gap!)
+      addGateLintelSurround(plaqueY);
+      addPlaqueBoard(parts, gatePlaqueText, 0, plaqueY, thick / 2 + 0.045, 1.18, 0.34, 0, {
+        tiltX: 0.04,
+      });
     }
   } else if (variant === 'begonia') {
     const wallShape = makeWallShape(0.12);
     const hole = new THREE.Path();
-    const cy = 1.36;
+    const cy = 1.31;
     const pts = 48;
-    const begoniaR = (ang: number) => 0.86 + 0.25 * Math.pow(Math.abs(Math.cos(2 * ang)), 0.75);
+    const begoniaR = (ang: number) => 0.85 + 0.24 * Math.pow(Math.abs(Math.cos(2 * ang)), 0.75);
     for (let i = 0; i <= pts; i++) {
       const ang = -(i / pts) * Math.PI * 2;
       const r = begoniaR(ang);
       const px = Math.cos(ang) * r;
-      const py = cy + Math.sin(ang) * (r * 1.04);
+      const py = cy + Math.sin(ang) * (r * 1.03);
       if (i === 0) hole.moveTo(px, py);
       else hole.lineTo(px, py);
     }
@@ -5932,7 +6029,7 @@ function buildWallOrGate(
           const ang = (i / pts) * Math.PI * 2;
           const r = begoniaR(ang) + drOut;
           const px = Math.cos(ang) * r;
-          const py = Math.max(0.12, cy + Math.sin(ang) * (r * 1.04));
+          const py = Math.max(0.12, cy + Math.sin(ang) * (r * 1.03));
           if (i === 0) ringShape.moveTo(px, py);
           else ringShape.lineTo(px, py);
         }
@@ -5943,7 +6040,7 @@ function buildWallOrGate(
           const ang = (i / pts) * Math.PI * 2;
           const r = begoniaR(ang) + drIn;
           const px = Math.cos(ang) * r;
-          const py = Math.max(0.14, cy + Math.sin(ang) * (r * 1.04));
+          const py = Math.max(0.14, cy + Math.sin(ang) * (r * 1.03));
           if (i === pts) ringHole.moveTo(px, py);
           else ringHole.lineTo(px, py);
         }
@@ -5959,11 +6056,15 @@ function buildWallOrGate(
         makeBegoniaRing(0.018, 0.132, thick + 0.095),
         makeBegoniaRing(0.122, 0.168, thick + 0.055),
       );
-      addGateLintelSurround(h - 0.28);
     }
 
-    if (el.plaqueText) {
-      addPlaqueBoard(parts, el.plaqueText, 0, h - 0.28, thick / 2 + 0.05, 1.15, 0.34, 0);
+    if (hasGatePlaque) {
+      const begoniaRingTopY = cy + (0.85 + 0.24 + 0.168) * 1.03; // ~2.606m
+      const plaqueY = Math.min(h - 0.36, Math.max(begoniaRingTopY + 0.38, 2.99)); // ~2.99m (+0.19m clear gap!)
+      addGateLintelSurround(plaqueY);
+      addPlaqueBoard(parts, gatePlaqueText, 0, plaqueY, thick / 2 + 0.045, 1.18, 0.34, 0, {
+        tiltX: 0.04,
+      });
     }
   } else {
     // 3D Deep-Recessed Brick-Framed Lattice Window Wall (砖雕套框漏窗墙)

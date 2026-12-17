@@ -1659,15 +1659,74 @@ export class GardenSceneEngine {
 
     const totalSpan = bp.gridSize * bp.cellSize;
     const half = totalSpan / 2;
-    const segs = bp.gridSize * 2;
+    // 3x cell subdivision keeps courtyard paving & pond-curb quays razor-level while
+    // isolating mound/water transitions strictly to non-paved cells (zero diagonal tile warp!)
+    const segs = bp.gridSize * 3;
     const geo = new THREE.PlaneGeometry(totalSpan, totalSpan, segs, segs);
     geo.rotateX(-Math.PI / 2);
+
+    const gSize = bp.gridSize;
+    const cellSz = bp.cellSize;
+    const isPavedCell = (r: number, c: number): boolean => {
+      const t = bp.terrain[r]?.[c];
+      return t === 'paving' || t === 'path';
+    };
+    const getPavedTerraceY = (r: number, c: number): number => {
+      const t = bp.terrain[r]?.[c];
+      const base = t === 'path' ? 0.03 : 0.02;
+      let moundNeighbors = 0;
+      if (r > 0 && bp.terrain[r - 1][c] === 'mound') moundNeighbors++;
+      if (r < gSize - 1 && bp.terrain[r + 1][c] === 'mound') moundNeighbors++;
+      if (c > 0 && bp.terrain[r][c - 1] === 'mound') moundNeighbors++;
+      if (c < gSize - 1 && bp.terrain[r][c + 1] === 'mound') moundNeighbors++;
+      // Keep courtyard/lakeside paving strictly flat; gently step isolated hillside-enclosed paths
+      if (moundNeighbors >= 3) {
+        return base + (moundNeighbors === 4 ? 0.58 : 0.28);
+      }
+      return base;
+    };
 
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      pos.setY(i, sampleTerrainElevation(bp.terrain, bp.gridSize, bp.cellSize, x, z));
+      const u = (x + half) / cellSz;
+      const v = (z + half) / cellSz;
+      const cRaw = Math.floor(u);
+      const rRaw = Math.floor(v);
+      const fx = u - cRaw;
+      const fz = v - rRaw;
+
+      const eps = 0.025;
+      const cols = fx < eps ? [cRaw - 1, cRaw] : fx > 1 - eps ? [cRaw, cRaw + 1] : [cRaw];
+      const rows = fz < eps ? [rRaw - 1, rRaw] : fz > 1 - eps ? [rRaw, rRaw + 1] : [rRaw];
+
+      let pavedCount = 0;
+      let pavedYSum = 0;
+      let hasMound = false;
+      for (const rr of rows) {
+        const cr = Math.max(0, Math.min(gSize - 1, rr));
+        for (const cc of cols) {
+          const cl = Math.max(0, Math.min(gSize - 1, cc));
+          const cellT = bp.terrain[cr]?.[cl];
+          if (isPavedCell(cr, cl)) {
+            pavedCount++;
+            pavedYSum += getPavedTerraceY(cr, cl);
+          } else if (cellT === 'mound') {
+            hasMound = true;
+          }
+        }
+      }
+
+      let vy: number;
+      if (pavedCount > 0) {
+        const avgPavedY = pavedYSum / pavedCount;
+        // Interior paving stays flat; mound edge gets a tiny 4cm curb bevel instead of a 40° tile tear
+        vy = hasMound ? avgPavedY + 0.04 : avgPavedY;
+      } else {
+        vy = sampleTerrainElevation(bp.terrain, gSize, cellSz, x, z);
+      }
+      pos.setY(i, vy);
     }
     geo.computeVertexNormals();
 
@@ -3367,8 +3426,15 @@ export class GardenSceneEngine {
     const canalMat = this.addBorrowedMat(0x264742, 'water', 0.90);
     const cbdMat = this.addBorrowedMat(0x8fa7b6, 'modern', 0.72);
 
+    const inGardenPagodaCount = bp.elements.filter((e) => e.visualVariant === 'pagoda').length;
+
     // 1. 北寺塔 (Bao'en Temple 9-Story Pagoda, 31.3242, 120.6206) — clear in front of 74m ridge ring
-    if (bp.gardenId !== 'beisi-ta') {
+    //    Skip for 双塔影园 & 塔影园 so distant 北寺塔 never turns Twin Pagodas into 3 pagodas!
+    if (
+      bp.gardenId !== 'beisi-ta' &&
+      bp.gardenId !== 'shuangtaying-yuan' &&
+      bp.gardenId !== 'taying-yuan'
+    ) {
       const { distM, dirX, dirZ } = computeBearing(31.3242, 120.6206);
       if (distM >= 150 && distM <= 4000) {
         const placeR = clamp(56 + distM * 0.0038, 56, 67);
@@ -3430,7 +3496,8 @@ export class GardenSceneEngine {
     }
 
     // 3. 罗汉院双塔 (Twin Song Brick Pagodas, 31.3065, 120.6296)
-    {
+    //    Deduplicate if garden already builds 2+ in-garden pagodas so 双塔影园 ALWAYS shows exact Twin Pagodas!
+    if (inGardenPagodaCount < 2) {
       const { distM, dirX, dirZ } = computeBearing(31.3065, 120.6296);
       if (distM >= 40 && distM <= 2200) {
         const placeR = clamp(53 + distM * 0.0058, 53, 66);
@@ -3458,7 +3525,7 @@ export class GardenSceneEngine {
     }
 
     // 4. 盘门瑞光塔 (Ruiguang Pagoda, 31.2904, 120.6164)
-    {
+    if (bp.gardenId !== 'shuangtaying-yuan' && bp.gardenId !== 'panmen') {
       const { distM, dirX, dirZ } = computeBearing(31.2904, 120.6164);
       if (distM >= 150 && distM <= 2500) {
         const placeR = clamp(55 + distM * 0.0048, 55, 67);
@@ -3640,10 +3707,18 @@ export class GardenSceneEngine {
     }
 
     // 8. 东方之门 / 金鸡湖现代天际线 (Gate of the Orient, 31.3186, 120.6746)
-    const showEastSkyline = lng >= 120.61 || Boolean(district && district.includes('工业园区'));
+    //    Strictly limited to genuine urban Gusu / SIP sightlines within 10km — NEVER shown behind
+    //    Wujiang, Tongli, Changshu, Taicang, Kunshan, Zhangjiagang, Zhouzhuang, Luzhi, Dongshan, Xishan, or Mudu!
+    const nonSipDistrictOrTown =
+      /吴江|同里|常熟|太仓|昆山|张家港|周庄|甪直|木渎|东山|西山|吴中|相城|虎丘|高新|震泽|黎里|盛泽|锦溪|千灯/i;
+    const gardenLocText = `${bp.gardenId ?? ''} ${bp.name ?? ''} ${district ?? ''}`;
+    const showEastSkyline =
+      !nonSipDistrictOrTown.test(gardenLocText) &&
+      Boolean(district && /姑苏|工业园区/.test(district)) &&
+      (lng >= 120.61 || (district ?? '').includes('工业园区'));
     if (showEastSkyline) {
       const { distM, dirX, dirZ } = computeBearing(31.3186, 120.6746);
-      if (distM >= 200) {
+      if (distM >= 200 && distM <= 10000) {
         const placeR = 126;
         const perpX = -dirZ;
         const perpZ = dirX;

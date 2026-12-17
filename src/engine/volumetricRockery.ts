@@ -957,10 +957,10 @@ function extractSurfaceNets(field: ScalarFieldSpec, opts: SurfaceNetOptions): TH
     //   into cool charcoal-grey (#2f3432, linear ~0.09–0.18) so carved holes pop crisply!
     const openClamped = clamp(openness, 0, 1);
     const ao = opts.isShoreline
-      ? 0.22 + 0.78 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.15)
+      ? 0.2 + 0.8 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.2)
       : style === 'taihu'
-        ? 0.09 + 0.91 * Math.pow(smoothstep(0.08, 0.84, openClamped), 1.32)
-        : 0.16 + 0.84 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.18);
+        ? 0.07 + 0.93 * Math.pow(smoothstep(0.08, 0.85, openClamped), 1.42)
+        : 0.13 + 0.87 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.26);
 
     // Mineral veining & geological stone color (linear-space reflectance multipliers)
     let r: number;
@@ -970,46 +970,44 @@ function extractSurfaceNets(field: ScalarFieldSpec, opts: SurfaceNetOptions): TH
 
     if (opts.isShoreline) {
       // Shoreline boulders use GardenSceneEngine's darker getTaihuStoneTextureSet() material:
-      // boost dry upper stone cleanly into sunlit pale weathered silver-grey granite/limestone
-      // (#c6cac2–#dcded6) while keeping subtle mineral clouding & crisp cavity depth.
+      // calibrate weathered silver-grey granite/limestone without chalky glare.
       const mineralVar = noise.fbm2(px * 1.45 + 3.7, py * 1.15 - 5.1, pz * 1.45 + 7.9) * 0.5 + 0.5;
       const calcite = 1 - Math.abs(noise.sample(px * 2.3 - 2.1, py * 1.9 + 4.6, pz * 2.3));
-      const paleFleck = smoothstep(0.64, 0.95, calcite) * 0.22;
-      const dryBoost = 2.18 + (mineralVar - 0.5) * 0.28 + paleFleck;
+      const paleFleck = smoothstep(0.66, 0.95, calcite) * 0.18;
+      const dryBoost = 1.94 + (mineralVar - 0.5) * 0.24 + paleFleck;
 
       r = dryBoost * 0.99;
-      g = dryBoost * 1.01;
+      g = dryBoost * 1.005;
       b = dryBoost * 0.97;
     } else if (style === 'yellow') {
       // Authentic photographic weathered Suzhou yellow-stone granite (黄石:
-      // warm ochre-taupe #b4a790, mid weathered taupe #948772, cool weathered slate #6d6558)
+      // warm ochre-taupe #a69881, mid weathered taupe #857863, cool weathered slate #60594d)
       const macroVar = noise.fbm2(px * 0.68 + 5.1, py * 0.58 - 2.3, pz * 0.68 + 8.4) * 0.5 + 0.5;
       const strataVar =
         noise.fbm2(px * 0.92 + py * 0.28, py * 1.35 - px * 0.24, pz * 0.92 + 3.1) * 0.5 + 0.5;
       const ochreWash = smoothstep(0.46, 0.86, strataVar) * 0.22;
-      const slatePatch = smoothstep(0.54, 0.88, 1 - macroVar) * 0.28;
+      const slatePatch = smoothstep(0.52, 0.88, 1 - macroVar) * 0.3;
 
-      r = 0.98 + (macroVar - 0.5) * 0.14 + ochreWash * 0.14 - slatePatch * 0.22;
-      g = 0.96 + (macroVar - 0.5) * 0.12 + ochreWash * 0.06 - slatePatch * 0.18;
-      b = 0.93 + (macroVar - 0.5) * 0.08 - ochreWash * 0.08 - slatePatch * 0.12;
+      r = 0.9 + (macroVar - 0.5) * 0.14 + ochreWash * 0.13 - slatePatch * 0.22;
+      g = 0.88 + (macroVar - 0.5) * 0.12 + ochreWash * 0.05 - slatePatch * 0.18;
+      b = 0.85 + (macroVar - 0.5) * 0.08 - ochreWash * 0.08 - slatePatch * 0.12;
     } else {
-      // Sunlit pale weathered silver-cream Taihu limestone (#cfd2ca–#e2e2da):
-      // bright weathered chalky mineral faces + pale calcite streaks + subtle silver-grey hollows
+      // Natural weathered silver-cream Taihu limestone (#bcc0b7–#d0d2c9) — sculpted depth without chalk glare
       const veinN = noise.fbm2(px * 1.25 + 4.1, py * 0.9 - 6.3, pz * 1.25 + 9.2);
       const calciteRidge = 1 - Math.abs(noise.sample(px * 2.2 - 3.1, py * 1.7 + 5.4, pz * 2.2));
-      const cream = smoothstep(0.62, 0.96, calciteRidge) * 0.11;
-      const warmCool = veinN * 0.5 + 0.5; // 0 = cool silver-grey, 1 = sunlit warm cream-limestone
+      const cream = smoothstep(0.64, 0.96, calciteRidge) * 0.085;
+      const warmCool = veinN * 0.5 + 0.5;
 
-      r = 0.94 + warmCool * 0.12 + cream * 0.95;
-      g = 0.96 + warmCool * 0.11 + cream * 0.9;
-      b = 0.95 + warmCool * 0.06 + cream * 0.72;
+      r = 0.86 + warmCool * 0.11 + cream * 0.8;
+      g = 0.88 + warmCool * 0.1 + cream * 0.76;
+      b = 0.87 + warmCool * 0.06 + cream * 0.62;
     }
 
-    // Crisp sunlit crest & upward ridge highlight (catches sunlight on carved karst ribs & cliff shoulders)
+    // Crisp sunlit crest & upward ridge highlight (controlled so peaks never blow out to chalk white)
     const ridgeBoost =
-      smoothstep(0.72, 0.98, ao) *
-      smoothstep(0.12, 0.78, nyv) *
-      (opts.isShoreline ? 0.22 : style === 'taihu' ? 0.09 : 0.07);
+      smoothstep(0.74, 0.98, ao) *
+      smoothstep(0.14, 0.8, nyv) *
+      (opts.isShoreline ? 0.16 : style === 'taihu' ? 0.055 : 0.045);
     r += ridgeBoost;
     g += ridgeBoost * 0.99;
     b += ridgeBoost * 0.94;
@@ -1076,7 +1074,7 @@ function extractSurfaceNets(field: ScalarFieldSpec, opts: SurfaceNetOptions): TH
       }
     }
 
-    const maxCol = opts.isShoreline ? 2.65 : 1.24;
+    const maxCol = opts.isShoreline ? 2.35 : 1.06;
     colorArr[o] = clamp(r, 0.04, maxCol);
     colorArr[o + 1] = clamp(g, 0.04, maxCol);
     colorArr[o + 2] = clamp(b, 0.04, maxCol);
@@ -2370,8 +2368,16 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
     const upperCleft = sdTaperedCapsule(x, y, z, 0.34, 1.95, 0.38, 0.56, 3.15, -0.18, 0.24, 0.28);
     dSmooth = smax(dSmooth, -upperCleft, 0.07);
 
-    // Ground the root firmly below terrain (y = -0.14)
-    dSmooth = smax(dSmooth, -0.14 - y, 0.06);
+    // Deep grounded bedrock root skirt beneath the entire yellow-stone massif (zero hovering foothill edges!)
+    const baseFootL = sdEllipsoid(x, y, z, -0.95, -0.04, 0.18, 1.48, 0.56, 1.24);
+    const baseFootR = sdEllipsoid(x, y, z, 1.18, -0.04, 0.08, 1.32, 0.54, 1.18);
+    const baseFootRear = sdEllipsoid(x, y, z, 0.08, -0.04, -0.78, 1.65, 0.52, 0.88);
+    dSmooth = smin(dSmooth, baseFootL, 0.12);
+    dSmooth = smin(dSmooth, baseFootR, 0.12);
+    dSmooth = smin(dSmooth, baseFootRear, 0.12);
+
+    // Ground the root firmly below terrain (y = -0.26)
+    dSmooth = smax(dSmooth, -0.26 - y, 0.06);
 
     const seamDist = Math.max(0, d2 - d1);
     const seamStrength = Math.exp(-seamDist * 8.5);
@@ -2425,7 +2431,7 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
     // Subtle natural irregular stepped rock bedding ledges (warped heavily so never uniform stripes)
     const strataStep = noise.sample(wx * 0.85, wy * 2.15 + chiseled * 0.9, wz * 0.85) * 0.05;
 
-    const groundFade = smoothstep(-0.12, 0.16, y);
+    const groundFade = smoothstep(-0.24, 0.16, y);
     const disp =
       (jointGroove + (frac1 - 0.48) * 0.17 + (frac2 - 0.46) * 0.075 + chiseled * 0.065 + strataStep) *
       groundFade;
@@ -2435,9 +2441,9 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
   const geo = extractSurfaceNets(
     { evalFull, evalCoarse, evalSeam, narrowMargin: 0.22 },
     {
-      bounds: { minX: -2.65, maxX: 2.65, minY: -0.26, maxY: 4.62, minZ: -1.85, maxZ: 1.85 },
+      bounds: { minX: -2.65, maxX: 2.65, minY: -0.38, maxY: 4.62, minZ: -1.85, maxZ: 1.85 },
       nx: 20,
-      ny: 18,
+      ny: 19,
       nz: 18,
       smoothPasses: 1, // Very light micro-pass keeps cleaved cliff faces & angular crag edges crisp!
       lambda: 0.14,
@@ -2445,7 +2451,7 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
       uvScale: 0.22,
       style: 'yellow',
       noise,
-      baseY: -0.14,
+      baseY: -0.26,
       topY: 4.42,
       aoRadiusScale: 1.05,
       creaseAngleDeg: 34, // Smooth weathered rock faces + razor-crisp chiseled bedrock ledges!
@@ -2546,14 +2552,19 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
   ];
 
   const evalBase = (x: number, y: number, z: number): number => {
-    // 1. Massive organic left & right karst haunches with stepped lower spurs
-    let d = sdEllipsoid(x, y, z, -1.44, 1.32, 0.04, 0.96, 1.54, 1.24);
-    const rightHaunch = sdEllipsoid(x, y, z, 1.46, 1.28, -0.04, 0.94, 1.48, 1.22);
-    const leftSpur = sdEllipsoid(x, y, z, -1.96, 0.72, 0.56, 0.62, 0.74, 0.58);
-    const rightSpur = sdEllipsoid(x, y, z, 1.94, 0.68, -0.44, 0.6, 0.7, 0.56);
+    // 1. Massive organic left & right karst haunches with wide deeply-grounded root skirts
+    //    (anchored solidly below y = -0.24 so neither arch leg nor outer spur EVER floats above paving!)
+    let d = sdEllipsoid(x, y, z, -1.44, 1.32, 0.04, 0.96, 1.56, 1.24);
+    const rightHaunch = sdEllipsoid(x, y, z, 1.46, 1.28, -0.04, 0.94, 1.54, 1.22);
+    const leftSpur = sdEllipsoid(x, y, z, -1.96, 0.64, 0.56, 0.66, 0.86, 0.62);
+    const rightSpur = sdEllipsoid(x, y, z, 1.94, 0.62, -0.44, 0.64, 0.86, 0.62);
+    const leftRootSkirt = sdEllipsoid(x, y, z, -1.52, -0.04, 0.12, 1.18, 0.52, 1.28);
+    const rightRootSkirt = sdEllipsoid(x, y, z, 1.52, -0.04, -0.08, 1.16, 0.52, 1.24);
     d = smin(d, rightHaunch, 0.28);
     d = smin(d, leftSpur, 0.24);
     d = smin(d, rightSpur, 0.24);
+    d = smin(d, leftRootSkirt, 0.22);
+    d = smin(d, rightRootSkirt, 0.22);
 
     // 2. Continuous vaulted roof arch + overhanging craggy front brow (悬崖挑檐)
     const vaultBridge = sdEllipsoid(x, y, z, 0.0, 2.52, -0.02, 2.02, 0.88, 1.34);
@@ -2609,8 +2620,8 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
     d = smin(d, subPeakR, 0.24);
     d = smin(d, browCrag, 0.24);
 
-    // Ground roots slightly below floor level
-    d = smax(d, -0.14 - y, 0.08);
+    // Ground roots solidly below floor & sloped terrain level (y = -0.28)
+    d = smax(d, -0.28 - y, 0.06);
 
     // 4. Carve main vaulted walkthrough tunnel
     const mainTunnel = evalMainArchTunnel(x, y, z);
@@ -2642,7 +2653,7 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
     const fbm = noise.fbm3(wx * 2.25, wy * 2.05, wz * 2.25);
     const pockRaw = noise.sample(wx * 3.1 + 4.3, wy * 2.8 - 6.2, wz * 3.1 + 1.9);
     const microCav = smoothstep(0.3, 0.78, pockRaw) * 0.115;
-    const groundFade = smoothstep(-0.12, 0.22, y);
+    const groundFade = smoothstep(-0.26, 0.16, y);
 
     if (style === 'yellow') {
       const cleave = Math.abs(noise.sample(wx * 1.25, wy * 1.05, wz * 1.25));
@@ -2654,9 +2665,9 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
   const geo = extractSurfaceNets(
     { evalFull, evalCoarse: evalBase, narrowMargin: 0.3 },
     {
-      bounds: { minX: -2.62, maxX: 2.62, minY: -0.26, maxY: 4.52, minZ: -1.88, maxZ: 1.88 },
+      bounds: { minX: -2.62, maxX: 2.62, minY: -0.4, maxY: 4.52, minZ: -1.88, maxZ: 1.88 },
       nx: 20,
-      ny: 23,
+      ny: 24,
       nz: 19,
       smoothPasses: style === 'yellow' ? 1 : 2,
       lambda: style === 'yellow' ? 0.26 : 0.38,
@@ -2664,7 +2675,7 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
       uvScale: 0.24,
       style,
       noise,
-      baseY: -0.14,
+      baseY: -0.28,
       topY: 4.3,
       aoRadiusScale: 1.18, // Deep high-contrast ambient occlusion inside grotto vault & karst pockmarks!
     },
@@ -2774,8 +2785,11 @@ function buildSingleScatterStone(
         d = smax(d, -sdCurvedTunnel(x, y, z, holeSpec), 0.08);
       }
     }
+    // Flared basal earth root ensuring every scatter stone anchors below y = -0.20 even on slopes
+    const rootLobe = sdEllipsoid(x, y, z, 0, -0.08, 0, rx * 0.88, Math.max(0.28, ry * 0.45), rz * 0.82);
+    d = smin(d, rootLobe, 0.12);
     // Root bottom firmly below earth
-    d = smax(d, -0.22 - y, 0.06);
+    d = smax(d, -0.26 - y, 0.06);
     return d;
   };
 
@@ -2785,11 +2799,12 @@ function buildSingleScatterStone(
     const ridged = noise.ridged2(x * scale, y * scale * 0.9, z * scale);
     const fbm = noise.fbm2(x * scale * 1.5, y * scale * 1.5, z * scale * 1.5);
     const amp = Math.min(rx, ry, rz) * 0.24;
+    const rootFade = smoothstep(-0.24, 0.1, y);
     if (style === 'yellow') {
       const cleave = Math.abs(noise.sample(x * scale * 0.9, y * scale * 0.75, z * scale * 0.9));
-      return base + (cleave - 0.46) * amp * 0.75 + fbm * amp * 0.35;
+      return base + ((cleave - 0.46) * amp * 0.75 + fbm * amp * 0.35) * rootFade;
     }
-    return base + (0.52 - ridged) * amp + fbm * amp * 0.55;
+    return base + ((0.52 - ridged) * amp + fbm * amp * 0.55) * rootFade;
   };
 
   const padX = rx * 1.45 + 0.2;
@@ -2799,7 +2814,7 @@ function buildSingleScatterStone(
   return extractSurfaceNets(
     { evalFull, evalCoarse: evalBase, narrowMargin: 0.24 },
     {
-      bounds: { minX: -padX, maxX: padX, minY: -0.34, maxY, minZ: -padZ, maxZ: padZ },
+      bounds: { minX: -padX, maxX: padX, minY: -0.38, maxY, minZ: -padZ, maxZ: padZ },
       nx: 14,
       ny: 13,
       nz: 14,
@@ -2942,8 +2957,8 @@ export function getVolumetricShorelineBoulderGeometry(seedIdx: number): THREE.Bu
       const lobe = sdEllipsoid(x, y, z, subOffX, 0.18, subOffZ, rx * 0.62, ry * 0.58, rz * 0.6);
       d = smin(d, lobe, 0.28);
     }
-    // Natural slightly flattened resting underside
-    d = smax(d, -ry * 0.82 - y, 0.18);
+    // Natural grounded resting underside extending deep into sloped pond banks
+    d = smax(d, -ry * 0.94 - y, 0.16);
     return d;
   };
 
@@ -2960,7 +2975,7 @@ export function getVolumetricShorelineBoulderGeometry(seedIdx: number): THREE.Bu
   const geo = extractSurfaceNets(
     { evalFull, evalCoarse: evalBase, narrowMargin: 0.28 },
     {
-      bounds: { minX: -1.36, maxX: 1.36, minY: -1.16, maxY: 1.24, minZ: -1.34, maxZ: 1.34 },
+      bounds: { minX: -1.36, maxX: 1.36, minY: -1.24, maxY: 1.24, minZ: -1.34, maxZ: 1.34 },
       nx: 14,
       ny: 12,
       nz: 14,
@@ -3011,8 +3026,8 @@ function getTaihuPedestalGeometry(): THREE.BufferGeometry {
     g.dispose();
   };
 
-  // Tier 1: Stepped base plinth (下枋 + 圭角 chamfer)
-  addCyl(1.16, 1.22, 0.08, 0.04);
+  // Tier 1: Deeply grounded base plinth skirt (y = -0.24..+0.08 so pedestal NEVER floats on slopes!) + 圭角 chamfer
+  addCyl(1.16, 1.24, 0.32, -0.08);
   addCyl(1.04, 1.15, 0.1, 0.13);
   addCyl(0.94, 1.04, 0.04, 0.2);
 
@@ -3057,8 +3072,8 @@ function getGuanyunPedestalGeometry(): THREE.BufferGeometry {
     g.dispose();
   };
 
-  // Tier 1: Compact stepped octagonal plinth (下枋 + 圭角)
-  addCyl(0.9, 0.96, 0.075, 0.038);
+  // Tier 1: Deeply grounded compact octagonal plinth skirt (y = -0.24..+0.075) + 圭角
+  addCyl(0.9, 0.98, 0.315, -0.0825);
   addCyl(0.8, 0.89, 0.09, 0.12);
   addCyl(0.73, 0.8, 0.035, 0.182);
 
@@ -3152,39 +3167,48 @@ function getGuanyunCollarGeometry(seedBucket: number, style: StoneStyle): THREE.
   return geo;
 }
 
-/** Irregular weathered stone steps embedded organically into the Yellow Stone front gorge. */
+/**
+ * Solid continuous stone masonry steps embedded deeply into the Yellow Stone front gorge
+ * (every riser extends continuously down to y = -0.24 and overlaps deep into the rock core
+ * behind it so ZERO floating horizontal wafer slabs or air gaps can ever appear!).
+ */
 function getYellowHillStepsGeometry(seedBucket: number): THREE.BufferGeometry {
-  const key = `foundation_yellow_steps_${seedBucket}`;
+  const key = `foundation_yellow_steps_solid_v2_${seedBucket}`;
   const cached = foundationGeoCache.get(key);
   if (cached) return cached;
 
   const rand = mulberry32(61091 + seedBucket * 3571);
   const parts: THREE.BufferGeometry[] = [];
   const stepCount = 6;
+  const baseFloorY = -0.24;
 
   for (let s = 0; s < stepCount; s++) {
     const t = s / (stepCount - 1);
-    const w = 0.78 - t * 0.14 + (rand() - 0.5) * 0.1;
-    const h = 0.16 + (rand() - 0.5) * 0.03;
-    const d = 0.44 + (rand() - 0.5) * 0.06;
+    const w = 0.84 - t * 0.12 + (rand() - 0.5) * 0.08;
+    const topY = 0.22 + t * 1.44;
+    const h = topY - baseFloorY;
+    // Generous depth overlapping deep into the gorge & next step behind it (zero vertical/back air gap!)
+    const d = 0.72 + (rand() - 0.5) * 0.06;
 
-    // Slight organic bevel via subdivided box with subtle corner jitter
-    const g = new THREE.BoxGeometry(w, h, d, 2, 1, 2);
+    const g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
     const pos = g.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vy = pos.getY(i);
       const vz = pos.getZ(i);
-      const j = (rand() - 0.5) * 0.035;
-      const topTaper = vy > 0 ? 0.94 : 1.02;
-      pos.setXYZ(i, vx * topTaper + j, vy + (rand() - 0.5) * 0.012, vz * topTaper + j);
+      const j = (rand() - 0.5) * 0.028;
+      // Gently battered solid masonry step base (wider at earth root, subtly beveled at top tread)
+      const isTop = vy > h * 0.35;
+      const taper = isTop ? 0.94 : 1.05;
+      pos.setXYZ(i, vx * taper + j, vy + (isTop ? (rand() - 0.5) * 0.01 : 0), vz * taper + j);
     }
-    g.rotateY(-0.26 + (rand() - 0.5) * 0.16);
-    g.rotateZ((rand() - 0.5) * 0.05);
+    const yaw = -0.26 + (rand() - 0.5) * 0.1;
+    g.rotateY(yaw);
+    g.rotateZ((rand() - 0.5) * 0.03);
     g.translate(
-      -0.2 + t * 0.62 + (rand() - 0.5) * 0.06,
-      0.09 + t * 1.48,
-      1.68 - t * 1.16,
+      -0.2 + t * 0.62 + (rand() - 0.5) * 0.04,
+      baseFloorY + h * 0.5,
+      1.62 - t * 1.12 - 0.1,
     );
     parts.push(normalizeForMerge(g));
     g.dispose();
@@ -3200,9 +3224,9 @@ function getYellowHillStepsGeometry(seedBucket: number): THREE.BufferGeometry {
   return merged;
 }
 
-/** Weathered Qing-stone flagstones paving the curved grotto cave floor. */
+/** Weathered Qing-stone flagstones paving the curved grotto cave floor (deeply grounded to -0.18m). */
 function getCaveFloorGeometry(seedBucket: number): THREE.BufferGeometry {
-  const key = `foundation_cave_floor_${seedBucket}`;
+  const key = `foundation_cave_floor_v2_${seedBucket}`;
   const cached = foundationGeoCache.get(key);
   if (cached) return cached;
 
@@ -3212,13 +3236,13 @@ function getCaveFloorGeometry(seedBucket: number): THREE.BufferGeometry {
 
   for (let i = 0; i < slabCount; i++) {
     const z = -1.36 + i * 0.68;
-    const w = 1.42 + (rand() - 0.5) * 0.2;
-    const d = 0.62 + (rand() - 0.5) * 0.06;
-    const g = new THREE.BoxGeometry(w, 0.13, d, 2, 1, 2);
+    const w = 1.48 + (rand() - 0.5) * 0.18;
+    const d = 0.66 + (rand() - 0.5) * 0.05;
+    const g = new THREE.BoxGeometry(w, 0.28, d, 2, 1, 2);
     const pos = g.getAttribute('position') as THREE.BufferAttribute;
     for (let k = 0; k < pos.count; k++) {
       const vy = pos.getY(k);
-      const bevel = vy > 0 ? 0.96 : 1.02;
+      const bevel = vy > 0 ? 0.96 : 1.04;
       pos.setXYZ(
         k,
         pos.getX(k) * bevel + (rand() - 0.5) * 0.025,
@@ -3226,8 +3250,8 @@ function getCaveFloorGeometry(seedBucket: number): THREE.BufferGeometry {
         pos.getZ(k) * bevel + (rand() - 0.5) * 0.02,
       );
     }
-    g.rotateY((rand() - 0.5) * 0.1);
-    g.translate((rand() - 0.5) * 0.12, 0.055, z);
+    g.rotateY((rand() - 0.5) * 0.08);
+    g.translate((rand() - 0.5) * 0.1, -0.04, z);
     parts.push(normalizeForMerge(g));
     g.dispose();
   }
@@ -3487,23 +3511,23 @@ function getFracturedYellowStoneTextureSet(): ProceduralRockPbr {
         const ochreAmt = smoothstep(0.32, 0.76, ochrePatch * 0.65 + strata * 0.35);
         const slateAmt = smoothstep(0.56, 0.86, slatePocket) * 0.56;
 
-        let rCol = 166 + (macro - 0.5) * 32 + (strata - 0.5) * 20 + (medGrain - 0.5) * 15;
-        let gCol = 154 + (macro - 0.5) * 29 + (strata - 0.5) * 18 + (medGrain - 0.5) * 14;
-        let bCol = 134 + (macro - 0.5) * 24 + (strata - 0.5) * 14 + (medGrain - 0.5) * 11;
+        let rCol = 152 + (macro - 0.5) * 32 + (strata - 0.5) * 20 + (medGrain - 0.5) * 15;
+        let gCol = 140 + (macro - 0.5) * 29 + (strata - 0.5) * 18 + (medGrain - 0.5) * 14;
+        let bCol = 121 + (macro - 0.5) * 24 + (strata - 0.5) * 14 + (medGrain - 0.5) * 11;
 
-        // Blend warm sunlit ochre-taupe mineral wash (#b4a790 -> 180, 167, 144)
-        rCol = rCol * (1 - ochreAmt * 0.52) + 194 * (ochreAmt * 0.52);
-        gCol = gCol * (1 - ochreAmt * 0.52) + 179 * (ochreAmt * 0.52);
-        bCol = bCol * (1 - ochreAmt * 0.52) + 152 * (ochreAmt * 0.52);
+        // Blend warm sunlit ochre-taupe mineral wash (#a89a82)
+        rCol = rCol * (1 - ochreAmt * 0.52) + 178 * (ochreAmt * 0.52);
+        gCol = gCol * (1 - ochreAmt * 0.52) + 163 * (ochreAmt * 0.52);
+        bCol = bCol * (1 - ochreAmt * 0.52) + 137 * (ochreAmt * 0.52);
 
-        // Blend cool weathered slate-taupe mineral patches (#6d6558 -> 109, 101, 88)
-        rCol = rCol * (1 - slateAmt) + 112 * slateAmt;
-        gCol = gCol * (1 - slateAmt) + 106 * slateAmt;
-        bCol = bCol * (1 - slateAmt) + 95 * slateAmt;
+        // Blend cool weathered slate-taupe mineral patches (#645d52)
+        rCol = rCol * (1 - slateAmt) + 102 * slateAmt;
+        gCol = gCol * (1 - slateAmt) + 96 * slateAmt;
+        bCol = bCol * (1 - slateAmt) + 86 * slateAmt;
 
-        // Add subtle granite crystal tooth + very gentle low-contrast hairline rock fissure
-        const gritDelta = (fineGrit - 0.5) * 14 + micaSpeck * 0.65;
-        const crackMul = 1 - hairline * 0.14;
+        // Add crisp granite crystal tooth + weathered low-contrast hairline rock fissure
+        const gritDelta = (fineGrit - 0.5) * 15 + micaSpeck * 0.72;
+        const crackMul = 1 - hairline * 0.2;
         rCol = (rCol + gritDelta) * crackMul;
         gCol = (gCol + gritDelta * 0.96) * crackMul;
         bCol = (bCol + gritDelta * 0.9) * crackMul;
@@ -3513,15 +3537,15 @@ function getFracturedYellowStoneTextureSet(): ProceduralRockPbr {
         const lichenEdge = periodicValNoise(u, v, 32, 151.7);
         const lichenAmt = smoothstep(0.62, 0.82, lichenField * 0.78 + lichenEdge * 0.22) * 0.34;
         if (lichenAmt > 0.005) {
-          rCol = rCol * (1 - lichenAmt) + 136 * lichenAmt;
-          gCol = gCol * (1 - lichenAmt) + 148 * lichenAmt;
-          bCol = bCol * (1 - lichenAmt) + 122 * lichenAmt;
+          rCol = rCol * (1 - lichenAmt) + 124 * lichenAmt;
+          gCol = gCol * (1 - lichenAmt) + 136 * lichenAmt;
+          bCol = bCol * (1 - lichenAmt) + 110 * lichenAmt;
         }
 
         const p = idx * 4;
-        dData[p] = clamp(Math.round(rCol), 72, 214);
-        dData[p + 1] = clamp(Math.round(gCol), 66, 204);
-        dData[p + 2] = clamp(Math.round(bCol), 58, 184);
+        dData[p] = clamp(Math.round(rCol), 64, 198);
+        dData[p + 1] = clamp(Math.round(gCol), 58, 188);
+        dData[p + 2] = clamp(Math.round(bCol), 50, 168);
         dData[p + 3] = 255;
 
         const rv = clamp(Math.round(rough[idx] * 255), 0, 255);
@@ -3532,7 +3556,7 @@ function getFracturedYellowStoneTextureSet(): ProceduralRockPbr {
       }
     }
 
-    buildSobelNormalData(heights, nData, w, h, 2.1);
+    buildSobelNormalData(heights, nData, w, h, 2.45);
 
     dCtx.putImageData(dImg, 0, 0);
     nCtx.putImageData(nImg, 0, 0);
@@ -3620,39 +3644,39 @@ function getSunlitTaihuLimestoneTextureSet(): ProceduralRockPbr {
         heights[idx] = hVal;
         rough[idx] = clamp(0.84 + pit * 0.065 + (1 - macro) * 0.03 + (grain - 0.5) * 0.04, 0.84, 0.93);
 
-        // Sunlit pale silver-cream Taihu limestone (#cfd2ca–#e4e4dc)
+        // Weathered sunlit silver-cream Taihu limestone (#b8bcb4–#cfd2c9) — balanced tone avoiding chalk glare
         const baseLum =
-          220 +
-          (macro - 0.5) * 24 -
-          pit * 24 +
-          calcite * 13 +
-          (grain - 0.5) * 11 +
-          (micro - 0.5) * 5;
+          196 +
+          (macro - 0.5) * 26 -
+          pit * 34 +
+          calcite * 11 +
+          (grain - 0.5) * 13 +
+          (micro - 0.5) * 6;
 
-        let rCol = baseLum * 0.996;
-        let gCol = baseLum * 1.004;
-        let bCol = baseLum * 0.976;
+        let rCol = baseLum * 0.994;
+        let gCol = baseLum * 1.002;
+        let bCol = baseLum * 0.974;
 
-        // Subtle cool weathered mineral tint inside dissolved karst micro-dimples
+        // Crisp cool weathered mineral tint inside dissolved karst micro-dimples & fissures
         if (pit > 0.05) {
-          const pCool = pit * 0.12;
-          rCol *= 1 - pCool * 0.35;
-          gCol *= 1 - pCool * 0.15;
-          bCol *= 1 + pCool * 0.1;
+          const pCool = pit * 0.18;
+          rCol *= 1 - pCool * 0.42;
+          gCol *= 1 - pCool * 0.22;
+          bCol *= 1 + pCool * 0.06;
         }
 
         // Delicate weathered pale grey-green lichen flecks on dry exposed shoulders
         if (lichen > 0.66 && pit < 0.32) {
           const lf = clamp((lichen - 0.66) * 0.85, 0, 0.26);
-          rCol = rCol * (1 - lf) + 174 * lf;
-          gCol = gCol * (1 - lf) + 184 * lf;
-          bCol = bCol * (1 - lf) + 162 * lf;
+          rCol = rCol * (1 - lf) + 158 * lf;
+          gCol = gCol * (1 - lf) + 168 * lf;
+          bCol = bCol * (1 - lf) + 146 * lf;
         }
 
         const p = idx * 4;
-        dData[p] = clamp(Math.round(rCol), 140, 236);
-        dData[p + 1] = clamp(Math.round(gCol), 143, 238);
-        dData[p + 2] = clamp(Math.round(bCol), 138, 232);
+        dData[p] = clamp(Math.round(rCol), 116, 214);
+        dData[p + 1] = clamp(Math.round(gCol), 119, 216);
+        dData[p + 2] = clamp(Math.round(bCol), 114, 210);
         dData[p + 3] = 255;
 
         const rv = clamp(Math.round(rough[idx] * 255), 0, 255);
@@ -3663,7 +3687,7 @@ function getSunlitTaihuLimestoneTextureSet(): ProceduralRockPbr {
       }
     }
 
-    buildSobelNormalData(heights, nData, w, h, 2.45);
+    buildSobelNormalData(heights, nData, w, h, 2.85);
 
     dCtx.putImageData(dImg, 0, 0);
     nCtx.putImageData(nImg, 0, 0);
@@ -3688,10 +3712,10 @@ function createVolumetricRockMaterial(
       new THREE.MeshStandardMaterial({
         map: yellowTex.map,
         normalMap: yellowTex.normalMap,
-        normalScale: new THREE.Vector2(0.95, 0.95),
+        normalScale: new THREE.Vector2(1.1, 1.1),
         roughnessMap: yellowTex.roughnessMap,
-        color: 0xfbf8f2,
-        roughness: 0.9,
+        color: 0xf2ede4,
+        roughness: 0.91,
         metalness: 0.015,
         vertexColors: true,
       }),
@@ -3704,10 +3728,10 @@ function createVolumetricRockMaterial(
     new THREE.MeshStandardMaterial({
       map: taihuTex.map,
       normalMap: taihuTex.normalMap,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.18, 1.18),
       roughnessMap: taihuTex.roughnessMap,
-      color: 0xffffff,
-      roughness: 0.88,
+      color: 0xf0f1ec,
+      roughness: 0.9,
       metalness: 0.01,
       vertexColors: true,
     }),
