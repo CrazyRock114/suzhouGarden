@@ -4505,6 +4505,234 @@ export function createShorelineGroundcoverPack(): {
   };
 }
 
+export interface GardenFoliageEnhancementPack {
+  backdropTrunkGeometry: THREE.BufferGeometry;
+  backdropTrunkMaterial: THREE.MeshStandardMaterial;
+  backdropCanopyGeometry: THREE.BufferGeometry;
+  backdropCanopyMaterial: THREE.MeshStandardMaterial;
+  backdropAccentCanopyGeometry: THREE.BufferGeometry;
+  backdropAccentCanopyMaterial: THREE.MeshStandardMaterial;
+  lushShrubGeometry: THREE.BufferGeometry;
+  lushShrubMaterial: THREE.MeshStandardMaterial;
+  lushShrubAccentGeometry: THREE.BufferGeometry;
+  lushShrubAccentMaterial: THREE.MeshStandardMaterial;
+  dispose: () => void;
+}
+
+/** Builds an ancient gnarled camphor/ginkgo perimeter backdrop trunk + 4 spreading main limbs */
+function createBackdropTreeTrunkGeometry(): THREE.BufferGeometry {
+  const rng = createRng(4109.7);
+  const geos: THREE.BufferGeometry[] = [];
+
+  const trunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.35, 0),
+    new THREE.Vector3(0.08, 1.8, -0.05),
+    new THREE.Vector3(-0.06, 3.6, 0.08),
+    new THREE.Vector3(0.04, 5.4, -0.04),
+  ]);
+  geos.push(
+    buildTaperedCurvedBranch(trunkCurve, 0.44, 0.24, 9, 7, {
+      rootFlare: 0.16,
+      buttressLobes: 4,
+      flarePhase: 0.7,
+      gnarl: 0.04,
+      gnarlPhase: 1.9,
+      vScale: 0.55,
+    }),
+  );
+
+  // 4 spreading primary crown boughs lifting into the multi-lobe backdrop foliage
+  for (let i = 0; i < 4; i++) {
+    const az = (i / 4) * Math.PI * 2 + 0.45 + (rng() - 0.5) * 0.35;
+    const start = trunkCurve.getPoint(0.62 + (i % 2) * 0.16);
+    const reach = 1.85 + rng() * 0.65;
+    const endY = 6.2 + (i % 2) * 0.9 + rng() * 0.6;
+    const mid = new THREE.Vector3(
+      start.x + Math.cos(az) * reach * 0.55,
+      lerp(start.y, endY, 0.58),
+      start.z + Math.sin(az) * reach * 0.55,
+    );
+    const end = new THREE.Vector3(
+      start.x + Math.cos(az) * reach,
+      endY,
+      start.z + Math.sin(az) * reach,
+    );
+    geos.push(
+      buildTaperedCurvedBranch(new THREE.CatmullRomCurve3([start, mid, end]), 0.17, 0.055, 6, 5, {
+        gnarl: 0.03,
+      }),
+    );
+  }
+
+  const merged = mergeIndexedGeometries(geos);
+  merged.userData.sharedGeometry = true;
+  return merged;
+}
+
+/**
+ * Builds a towering, lush multi-lobed ancient camphor / broadleaf backdrop tree crown
+ * (7–11m height range at scale 1.0, 92 curved alpha-tested cards, ZERO spheres!).
+ */
+function createBackdropTreeCanopyGeometry(accentVariant: boolean): THREE.BufferGeometry {
+  const rng = createRng(accentVariant ? 5231.9 : 4817.3);
+  const crownCenter = new THREE.Vector3(0, accentVariant ? 6.5 : 7.0, 0);
+  const cards: FoliageCardSpec[] = [];
+
+  // 5 billowing organic foliage lobes creating an unmistakable ancient Jiangnan tree silhouette
+  const lobes: Array<[number, number, number, number, number, number, number]> = accentVariant
+    ? [
+        [0.0, 8.2, 0.0, 2.35, 1.45, 2.35, 22],
+        [-1.85, 6.7, 0.65, 1.95, 1.35, 1.85, 16],
+        [1.95, 6.9, -0.55, 1.9, 1.3, 1.95, 16],
+        [0.45, 6.2, 1.75, 1.75, 1.25, 1.75, 14],
+        [-0.65, 6.4, -1.75, 1.8, 1.25, 1.75, 14],
+      ]
+    : [
+        [0.0, 8.9, 0.0, 2.65, 1.65, 2.65, 26],
+        [-2.05, 7.2, 0.72, 2.15, 1.5, 2.05, 18],
+        [2.1, 7.4, -0.62, 2.1, 1.48, 2.15, 18],
+        [0.52, 6.6, 1.92, 1.95, 1.4, 1.9, 15],
+        [-0.75, 6.8, -1.92, 1.95, 1.42, 1.95, 15],
+      ];
+
+  for (const [lx, ly, lz, rx, ry, rz, count] of lobes) {
+    populateEllipsoidFoliageCloud(
+      cards,
+      new THREE.Vector3(lx, ly, lz),
+      rx,
+      ry,
+      rz,
+      count,
+      accentVariant ? [1.75, 2.55] : [1.95, 2.85],
+      rng,
+      { tiltPitchRange: [-0.45, 0.48], cupStrength: 0.3 },
+    );
+  }
+
+  // Dramatic sunlit crown crest (1.08) -> deep shaded lower canopy underside (0.34)
+  const geo = buildFoliageCloudGeometry(cards, crownCenter, accentVariant ? 3.85 : 4.25, {
+    aoMin: 0.34,
+    aoMax: 1.08,
+    upBlend: 0.28,
+  });
+  geo.userData.sharedGeometry = true;
+  return geo;
+}
+
+/**
+ * Builds dense, lush multi-tone Jiangnan garden understory shrubs (黄杨 / 杜鹃 / 南天竹 / 麦冬)
+ * that spill organically around rockery bases, pond banks, and courtyard corners (ZERO spheres!).
+ */
+function createLushUnderstoryShrubGeometry(accentVariant: boolean): THREE.BufferGeometry {
+  const rng = createRng(accentVariant ? 6119.5 : 5903.1);
+  const center = new THREE.Vector3(0, accentVariant ? 0.42 : 0.52, 0);
+  const cards: FoliageCardSpec[] = [];
+
+  const mounds: Array<[number, number, number, number, number, number, number]> = accentVariant
+    ? [
+        [0.0, 0.42, 0.0, 0.68, 0.34, 0.64, 14],
+        [0.52, 0.32, 0.22, 0.48, 0.28, 0.46, 10],
+        [-0.48, 0.30, -0.24, 0.46, 0.26, 0.46, 8],
+      ]
+    : [
+        [0.0, 0.56, 0.0, 0.72, 0.44, 0.68, 18],
+        [-0.46, 0.38, 0.32, 0.54, 0.34, 0.50, 11],
+        [0.48, 0.40, -0.26, 0.52, 0.34, 0.50, 11],
+      ];
+
+  for (const [mx, my, mz, rx, ry, rz, count] of mounds) {
+    populateEllipsoidFoliageCloud(
+      cards,
+      new THREE.Vector3(mx, my, mz),
+      rx,
+      ry,
+      rz,
+      count,
+      accentVariant ? [0.56, 0.84] : [0.62, 0.94],
+      rng,
+      { tiltPitchRange: [-0.42, 0.46], cupStrength: 0.28 },
+    );
+  }
+
+  const geo = buildFoliageCloudGeometry(cards, center, accentVariant ? 0.96 : 1.05, {
+    aoMin: 0.36,
+    aoMax: 1.08,
+    upBlend: 0.32,
+  });
+  geo.userData.sharedGeometry = true;
+  return geo;
+}
+
+export function createGardenFoliageEnhancementPack(): GardenFoliageEnhancementPack {
+  const backdropTrunkGeometry = createBackdropTreeTrunkGeometry();
+  const backdropTrunkMaterial = new THREE.MeshStandardMaterial({
+    color: 0x4b3f34,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  backdropTrunkMaterial.userData.sharedMaterial = true;
+
+  const backdropCanopyGeometry = createBackdropTreeCanopyGeometry(false);
+  const backdropCanopyMaterial = createFoliageMaterial(getBroadleafSprayTexture(), 0x456b38, {
+    alphaTest: 0.34,
+    roughness: 0.78,
+  });
+  backdropCanopyMaterial.userData.sharedMaterial = true;
+
+  const backdropAccentCanopyGeometry = createBackdropTreeCanopyGeometry(true);
+  const backdropAccentCanopyMaterial = createFoliageMaterial(getMapleSprayTexture(), 0x5c7f41, {
+    alphaTest: 0.34,
+    roughness: 0.76,
+  });
+  backdropAccentCanopyMaterial.userData.sharedMaterial = true;
+
+  const lushShrubGeometry = createLushUnderstoryShrubGeometry(false);
+  const lushShrubMaterial = createFoliageMaterial(getBroadleafSprayTexture(), 0x4b7038, {
+    alphaTest: 0.35,
+    roughness: 0.76,
+  });
+  lushShrubMaterial.userData.sharedMaterial = true;
+
+  const lushShrubAccentGeometry = createLushUnderstoryShrubGeometry(true);
+  // getShoreShrubTexture() already carries natural olive-moss leaf pigmentation, so keep
+  // material.color near-white for seasonal tinting without double-darkening.
+  const lushShrubAccentMaterial = createFoliageMaterial(getShoreShrubTexture(), 0xdce8cc, {
+    alphaTest: 0.35,
+    roughness: 0.74,
+  });
+  lushShrubAccentMaterial.userData.sharedMaterial = true;
+
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    backdropTrunkGeometry.dispose();
+    backdropTrunkMaterial.dispose();
+    backdropCanopyGeometry.dispose();
+    backdropCanopyMaterial.dispose();
+    backdropAccentCanopyGeometry.dispose();
+    backdropAccentCanopyMaterial.dispose();
+    lushShrubGeometry.dispose();
+    lushShrubMaterial.dispose();
+    lushShrubAccentGeometry.dispose();
+    lushShrubAccentMaterial.dispose();
+  };
+
+  return {
+    backdropTrunkGeometry,
+    backdropTrunkMaterial,
+    backdropCanopyGeometry,
+    backdropCanopyMaterial,
+    backdropAccentCanopyGeometry,
+    backdropAccentCanopyMaterial,
+    lushShrubGeometry,
+    lushShrubMaterial,
+    lushShrubAccentGeometry,
+    lushShrubAccentMaterial,
+    dispose,
+  };
+}
+
 export function disposeRealisticFloraCache(): void {
   for (const tex of floraTextureCache.values()) {
     tex.dispose();

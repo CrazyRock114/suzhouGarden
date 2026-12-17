@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GardenElement } from '../types/blueprint';
-import { getTaihuStoneTextureSet } from './proceduralTextures';
 
 // ============================================================================
 // Public Export Contract
@@ -372,7 +371,7 @@ interface Bounds3 {
 
 interface ScalarFieldSpec {
   /** Full high-detail signed distance field (<0 inside rock, >0 outside in air). */
-  evalFull: (x: number, y: number, z: number) => number;
+  evalFull: (x: number, y: number, z: number, coarseVal?: number) => number;
   /** Optional fast analytical bound; if |coarse| > narrowMargin, evalFull is skipped during grid sampling. */
   evalCoarse?: (x: number, y: number, z: number) => number;
   /** Optional [0..1] interlocking block-seam crevice strength for deep charcoal-brown joint shading. */
@@ -452,6 +451,8 @@ function extractSurfaceNets(field: ScalarFieldSpec, opts: SurfaceNetOptions): TH
             values[idx] = c;
             continue;
           }
+          values[idx] = evalFull(x, y, z, c);
+          continue;
         }
         values[idx] = evalFull(x, y, z);
       }
@@ -949,96 +950,136 @@ function extractSurfaceNets(field: ScalarFieldSpec, opts: SurfaceNetOptions): TH
 
     const openness =
       o0 * 0.19 + o1 * 0.19 + (o2 + o3 + o4 + o5) * 0.115 + o6 * 0.16;
-    const ao = 0.38 + 0.62 * Math.pow(clamp(openness, 0, 1), 0.9);
 
-    // Mineral veining & geological stone color (linear-space reflectance multipliers around ~1.0)
+    // High-contrast photographic 3D SDF Cavity AO:
+    // - Exposed sunlit karst crests & faces stay bright (~0.94–1.0)
+    // - Deep internal cavities, sky-windows, undercuts & grotto recesses drop sharply
+    //   into cool charcoal-grey (#2f3432, linear ~0.09–0.18) so carved holes pop crisply!
+    const openClamped = clamp(openness, 0, 1);
+    const ao = opts.isShoreline
+      ? 0.22 + 0.78 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.15)
+      : style === 'taihu'
+        ? 0.09 + 0.91 * Math.pow(smoothstep(0.08, 0.84, openClamped), 1.32)
+        : 0.16 + 0.84 * Math.pow(smoothstep(0.06, 0.86, openClamped), 1.18);
+
+    // Mineral veining & geological stone color (linear-space reflectance multipliers)
     let r: number;
     let g: number;
     let b: number;
     const seamStrength = field.evalSeam ? clamp(field.evalSeam(px, py, pz), 0, 1) : 0;
 
-    if (style === 'yellow') {
-      // Authentic weathered Suzhou yellow-stone granite (黄石: muted stone grey-taupe #a99b82,
-      // subtle iron-ochre mineral streaks #9a825c, cool weathered slate facets, deep charcoal-brown seams #35302a)
-      const macroVar = noise.fbm2(px * 0.72 + 5.1, py * 0.65 - 2.3, pz * 0.72 + 8.4) * 0.5 + 0.5;
-      const ochreVein =
-        1 - Math.abs(noise.sample(px * 1.15 - 4.2, py * 0.85 + 6.7, pz * 1.15 + 1.9));
-      const ochreStreak = smoothstep(0.58, 0.94, ochreVein) * 0.45;
-      const slatePatch = smoothstep(0.56, 0.88, 1 - macroVar) * 0.36;
+    if (opts.isShoreline) {
+      // Shoreline boulders use GardenSceneEngine's darker getTaihuStoneTextureSet() material:
+      // boost dry upper stone cleanly into sunlit pale weathered silver-grey granite/limestone
+      // (#c6cac2–#dcded6) while keeping subtle mineral clouding & crisp cavity depth.
+      const mineralVar = noise.fbm2(px * 1.45 + 3.7, py * 1.15 - 5.1, pz * 1.45 + 7.9) * 0.5 + 0.5;
+      const calcite = 1 - Math.abs(noise.sample(px * 2.3 - 2.1, py * 1.9 + 4.6, pz * 2.3));
+      const paleFleck = smoothstep(0.64, 0.95, calcite) * 0.22;
+      const dryBoost = 2.18 + (mineralVar - 0.5) * 0.28 + paleFleck;
 
-      // Muted warm stone grey-taupe base (calibrated so exposed faces hit authentic Suzhou #a99b82!)
-      r = 0.98 + (macroVar - 0.5) * 0.14 + ochreStreak * 0.12 - slatePatch * 0.15;
-      g = 0.96 + (macroVar - 0.5) * 0.11 + ochreStreak * 0.02 - slatePatch * 0.1;
-      b = 0.92 + (macroVar - 0.5) * 0.07 - ochreStreak * 0.18 - slatePatch * 0.02;
+      r = dryBoost * 0.99;
+      g = dryBoost * 1.01;
+      b = dryBoost * 0.97;
+    } else if (style === 'yellow') {
+      // Authentic photographic weathered Suzhou yellow-stone granite (黄石:
+      // warm ochre-taupe #b4a790, mid weathered taupe #948772, cool weathered slate #6d6558)
+      const macroVar = noise.fbm2(px * 0.68 + 5.1, py * 0.58 - 2.3, pz * 0.68 + 8.4) * 0.5 + 0.5;
+      const strataVar =
+        noise.fbm2(px * 0.92 + py * 0.28, py * 1.35 - px * 0.24, pz * 0.92 + 3.1) * 0.5 + 0.5;
+      const ochreWash = smoothstep(0.46, 0.86, strataVar) * 0.22;
+      const slatePatch = smoothstep(0.54, 0.88, 1 - macroVar) * 0.28;
+
+      r = 0.98 + (macroVar - 0.5) * 0.14 + ochreWash * 0.14 - slatePatch * 0.22;
+      g = 0.96 + (macroVar - 0.5) * 0.12 + ochreWash * 0.06 - slatePatch * 0.18;
+      b = 0.93 + (macroVar - 0.5) * 0.08 - ochreWash * 0.08 - slatePatch * 0.12;
     } else {
-      // Taihu limestone: warm cream calcite veins + cool Jiangnan slate-grey karst
-      const veinN = noise.fbm2(px * 1.35 + 4.1, py * 0.95 - 6.3, pz * 1.35 + 9.2);
-      const calciteRidge = 1 - Math.abs(noise.sample(px * 2.4 - 3.1, py * 1.8 + 5.4, pz * 2.4));
-      const cream = smoothstep(0.62, 0.95, calciteRidge) * 0.18;
-      const warmCool = veinN * 0.5 + 0.5; // 0 = cool slate, 1 = warm limestone
+      // Sunlit pale weathered silver-cream Taihu limestone (#cfd2ca–#e2e2da):
+      // bright weathered chalky mineral faces + pale calcite streaks + subtle silver-grey hollows
+      const veinN = noise.fbm2(px * 1.25 + 4.1, py * 0.9 - 6.3, pz * 1.25 + 9.2);
+      const calciteRidge = 1 - Math.abs(noise.sample(px * 2.2 - 3.1, py * 1.7 + 5.4, pz * 2.2));
+      const cream = smoothstep(0.62, 0.96, calciteRidge) * 0.11;
+      const warmCool = veinN * 0.5 + 0.5; // 0 = cool silver-grey, 1 = sunlit warm cream-limestone
 
-      r = 0.88 + warmCool * 0.16 + cream * 0.95;
-      g = 0.9 + warmCool * 0.13 + cream * 0.85;
-      b = 0.94 + warmCool * 0.06 + cream * 0.55;
+      r = 0.94 + warmCool * 0.12 + cream * 0.95;
+      g = 0.96 + warmCool * 0.11 + cream * 0.9;
+      b = 0.95 + warmCool * 0.06 + cream * 0.72;
     }
 
-    // Subtle sunlit ridge highlight on exposed crests
-    const ridgeBoost = smoothstep(0.78, 0.99, ao) * smoothstep(0.15, 0.75, nyv) * 0.07;
+    // Crisp sunlit crest & upward ridge highlight (catches sunlight on carved karst ribs & cliff shoulders)
+    const ridgeBoost =
+      smoothstep(0.72, 0.98, ao) *
+      smoothstep(0.12, 0.78, nyv) *
+      (opts.isShoreline ? 0.22 : style === 'taihu' ? 0.09 : 0.07);
     r += ridgeBoost;
-    g += ridgeBoost * 0.98;
-    b += ridgeBoost * 0.92;
+    g += ridgeBoost * 0.99;
+    b += ridgeBoost * 0.94;
 
-    // Apply 3D Cavity AO (+ deep charcoal-brown #35302a interlocking slab-seam crevice darkening for yellow stone)
-    const effectiveAo = style === 'yellow' ? ao * (1 - seamStrength * 0.56) : ao;
-    const cavityTint = clamp((0.88 - effectiveAo) / 0.5, 0, 1);
+    // Apply high-contrast 3D Cavity AO (plus gentle natural monolith-joint shadow for yellow bedrock)
+    const effectiveAo = style === 'yellow' ? ao * (1 - seamStrength * 0.34) : ao;
+    const cavityTint = clamp((0.82 - effectiveAo) / 0.68, 0, 1);
     if (style === 'yellow') {
-      // Warm deep charcoal-brown shadow inside interlocking granite seams & crevices
-      r *= effectiveAo * (1 - cavityTint * 0.04);
-      g *= effectiveAo * (1 - cavityTint * 0.07);
-      b *= effectiveAo * (1 - cavityTint * 0.11);
+      // Natural warm-umber / cool-slate cliff shadow inside bedrock overhangs & gorges
+      r *= effectiveAo * (1 - cavityTint * 0.06);
+      g *= effectiveAo * (1 - cavityTint * 0.08);
+      b *= effectiveAo * (1 - cavityTint * 0.1);
     } else {
-      // Cool charcoal-blue karst ambient shift inside deep Taihu hollows/caves
-      r *= effectiveAo * (1 - cavityTint * 0.14);
-      g *= effectiveAo * (1 - cavityTint * 0.07);
-      b *= effectiveAo * (1 + cavityTint * 0.07);
+      // Crisp cool charcoal-grey (#2f3432) shadow inside deep Taihu cavities, holes & caves
+      r *= effectiveAo * (1 - cavityTint * 0.16);
+      g *= effectiveAo * (1 - cavityTint * 0.06);
+      b *= effectiveAo * (1 - cavityTint * 0.05);
     }
 
-    // Natural Jiangnan moss (#4a623c / cool slate-moss #4d5e3e calibrated for linear multiplication over rock albedo)
+    // Vibrant natural Jiangnan moss (#4f753a–#638a46) tucked organically onto horizontal ledges & damp hollows
     const hNorm = clamp((py - opts.baseY) / heightSpan, 0, 1);
-    const mossNoise = noise.fbm2(px * 1.9 + 11.4, py * 1.5 - 4.7, pz * 1.9 + 6.8) * 0.5 + 0.5;
-    const upFacing = smoothstep(0.54, 0.84, nyv);
-    const creviceBoost = clamp((0.82 - ao) * 1.15 + seamStrength * 0.55, 0, 0.52);
+    const mossNoise = noise.fbm2(px * 1.65 + 11.4, py * 1.35 - 4.7, pz * 1.65 + 6.8) * 0.5 + 0.5;
+    const mossDetail = noise.sample(px * 3.8 - 3.3, py * 3.4 + 7.1, pz * 3.8) * 0.5 + 0.5;
+    const upFacing = smoothstep(0.34, 0.72, nyv);
+    const creviceBoost = clamp((0.8 - ao) * 1.05 + seamStrength * 0.42, 0, 0.52);
     const heightEnvelope = opts.isShoreline
-      ? smoothstep(0.32, 0.72, hNorm)
-      : 1 - smoothstep(0.76, 0.97, hNorm) * 0.55;
-    const rawMoss = (upFacing * 0.78 + creviceBoost * 0.52) * smoothstep(0.42, 0.78, mossNoise) * heightEnvelope;
-    const mossAmt = clamp(rawMoss * (style === 'yellow' ? 0.68 : 0.62), 0, 0.7);
+      ? smoothstep(0.06, 0.24, py)
+      : 1 - smoothstep(0.76, 0.97, hNorm) * 0.48;
+    const rawMoss =
+      (upFacing * 0.92 + creviceBoost * 0.48 * smoothstep(0.08, 0.55, nyv)) *
+      smoothstep(0.32, 0.66, mossNoise * 0.74 + mossDetail * 0.26) *
+      heightEnvelope;
+    const mossAmt = clamp(rawMoss * (opts.isShoreline ? 0.88 : style === 'yellow' ? 0.82 : 0.85), 0, 0.86);
 
     if (mossAmt > 0.005) {
-      // Calibrated linear-space multiplier so (stoneTex * mossMult) renders as authentic Jiangnan moss (#4d5e3e / #4a623c)
-      const shade = 0.56 + 0.44 * effectiveAo;
-      const mR = (style === 'yellow' ? 0.25 : 0.34) * shade;
-      const mG = (style === 'yellow' ? 0.44 : 0.53) * shade;
-      const mB = (style === 'yellow' ? 0.26 : 0.22) * shade;
+      // Calibrated linear-space moss targets so (stoneTex * mossMult) renders authentic #4f753a–#638a46!
+      const shade = 0.52 + 0.56 * effectiveAo;
+      const mR = (opts.isShoreline ? 0.54 : style === 'yellow' ? 0.21 : 0.15) * shade;
+      const mG = (opts.isShoreline ? 1.28 : style === 'yellow' ? 0.56 : 0.365) * shade;
+      const mB = (opts.isShoreline ? 0.26 : style === 'yellow' ? 0.16 : 0.082) * shade;
       r = r * (1 - mossAmt) + mR * mossAmt;
       g = g * (1 - mossAmt) + mG * mossAmt;
       b = b * (1 - mossAmt) + mB * mossAmt;
     }
 
-    // Capillary moisture darkening on bottom 18% near soil/waterline (deeper wet band on shoreline boulders)
-    const dampZone = opts.isShoreline ? 0.44 : 0.18;
-    if (hNorm < dampZone) {
-      const damp = smoothstep(dampZone, 0, hNorm);
-      const wetStrength = opts.isShoreline ? 0.56 : 0.34;
-      const factor = 1 - damp * wetStrength;
-      r *= factor * (1 - damp * 0.1);
-      g *= factor * (1 - damp * 0.03);
-      b *= factor * (1 + damp * 0.05);
+    // Shoreline wet waterline darkening (py < 0.05 -> clean transition to wet charcoal)
+    // & capillary soil moisture on bottom 16% of terrestrial rockeries
+    if (opts.isShoreline) {
+      const wetBand = smoothstep(0.16, -0.04, py);
+      if (wetBand > 0.002) {
+        const wetFactor = 1 - wetBand * 0.84;
+        r *= wetFactor * (1 - wetBand * 0.12);
+        g *= wetFactor * (1 - wetBand * 0.06);
+        b *= wetFactor * (1 + wetBand * 0.03);
+      }
+    } else {
+      const dampZone = 0.16;
+      if (hNorm < dampZone) {
+        const damp = smoothstep(dampZone, 0, hNorm);
+        const factor = 1 - damp * 0.28;
+        r *= factor * (1 - damp * 0.08);
+        g *= factor * (1 - damp * 0.03);
+        b *= factor * (1 + damp * 0.03);
+      }
     }
 
-    colorArr[o] = clamp(r, 0.05, 1.18);
-    colorArr[o + 1] = clamp(g, 0.05, 1.18);
-    colorArr[o + 2] = clamp(b, 0.05, 1.18);
+    const maxCol = opts.isShoreline ? 2.65 : 1.24;
+    colorArr[o] = clamp(r, 0.04, maxCol);
+    colorArr[o + 1] = clamp(g, 0.04, maxCol);
+    colorArr[o + 2] = clamp(b, 0.04, maxCol);
   }
 
   // 7. Seam-Aware Triplanar UV Projection (+ Optional Crease-Preserving Normals for Fractured Cliffs!)
@@ -1556,7 +1597,15 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
     },
   ];
 
-  // Analytical base silhouette + tunnel subtraction (fast, Lipschitz-clean)
+  // Carved exterior karst pockmarks ("涡洞 / 漏") catching crisp high-contrast shadow
+  const pockets: Array<[number, number, number, number, number, number]> = [
+    [-crestBiasX * 0.45, 2.86, 0.48, 0.24, 0.26, 0.22],
+    [crestBiasX * 0.52, 2.02, -0.44, 0.22, 0.28, 0.22],
+    [wingSign * 0.62, 2.62, 0.34, 0.24, 0.24, 0.22],
+    [crestBiasX * 0.92, 3.74, 0.46, 0.26, 0.24, 0.22],
+    [-crestBiasX * 0.18, 1.06, 0.38, 0.22, 0.22, 0.2],
+  ];
+
   const evalBase = (x: number, y: number, z: number): number => {
     // 1. Slender pinched-waist structural spine (seated at y=0.45 on Xumi pedestal)
     let d = sdTaperedCapsule(
@@ -1569,15 +1618,15 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
       leanX * 0.45,
       1.85,
       leanZ * 0.4,
-      0.48,
-      0.38,
+      0.46,
+      0.36,
     );
 
     // 2. Sculpted basal gripping spurs anchored firmly onto pedestal top
     const spurL = sdEllipsoid(x, y, z, -0.34, 0.76, 0.15, 0.34, 0.38, 0.3);
     const spurR = sdEllipsoid(x, y, z, 0.33, 0.7, -0.14, 0.32, 0.34, 0.28);
-    d = smin(d, spurL, 0.22);
-    d = smin(d, spurR, 0.22);
+    d = smin(d, spurL, 0.2);
+    d = smin(d, spurR, 0.2);
 
     // 3. Flaring mid-body twin karst ribs (gives 3D bulk around tunnels from all 360° viewpoints)
     const midSpine = sdTaperedCapsule(
@@ -1590,8 +1639,8 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
       crestBiasX * 0.68,
       3.18,
       crestBiasZ * 0.5,
-      0.56,
-      0.74,
+      0.54,
+      0.72,
     );
     const midWing = sdEllipsoid(
       x,
@@ -1615,11 +1664,11 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
       0.66,
       0.38,
     );
-    d = smin(d, midSpine, 0.34);
-    d = smin(d, midWing, 0.36);
-    d = smin(d, crossRib, 0.34);
+    d = smin(d, midSpine, 0.32);
+    d = smin(d, midWing, 0.32);
+    d = smin(d, crossRib, 0.32);
 
-    // 4. Dramatic overhanging cloud crest (上大下小 · 冠云峰 silhouette!)
+    // 4. Dramatic overhanging craggy cloud crest (上大下小)
     const cloudMain = sdEllipsoid(
       x,
       y,
@@ -1639,10 +1688,10 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
       3.44,
       crestBiasZ * 0.5,
       crestBiasX * 1.32,
-      4.2,
+      4.26,
       crestBiasZ * 0.3,
       0.48,
-      0.24,
+      0.22,
     );
     const cloudCounter = sdEllipsoid(
       x,
@@ -1655,57 +1704,349 @@ function getTaihuPeakGeometry(seedBucket: number, style: StoneStyle): THREE.Buff
       0.45,
       0.44,
     );
-    d = smin(d, cloudMain, 0.38);
-    d = smin(d, cloudPeak, 0.3);
-    d = smin(d, cloudCounter, 0.34);
+    d = smin(d, cloudMain, 0.34);
+    d = smin(d, cloudPeak, 0.28);
+    d = smin(d, cloudCounter, 0.32);
 
     // 5. Gently flatten underside at pedestal seating plane (y = 0.44)
     d = smax(d, 0.44 - y, 0.08);
 
-    // 6. Carve 5 curved 3D karst through-tunnels with rounded water-worn lips
+    // 6. Carve 5 curved 3D karst through-tunnels with crisp water-worn lips
     for (let i = 0; i < tunnels.length; i++) {
       const td = sdCurvedTunnel(x, y, z, tunnels[i]);
-      d = smax(d, -td, 0.13);
+      d = smax(d, -td, 0.11);
+    }
+
+    // 7. Carve sculpted exterior karst pockmarks (涡洞)
+    for (let i = 0; i < pockets.length; i++) {
+      const p = pockets[i];
+      const pd = sdEllipsoid(x, y, z, p[0], p[1], p[2], p[3], p[4], p[5]);
+      d = smax(d, -pd, 0.08);
     }
 
     return d;
   };
 
-  const evalFull = (x: number, y: number, z: number): number => {
-    const base = evalBase(x, y, z);
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
 
-    // Domain-warped 3D ridged karst erosion waves ("皱")
-    const wx = x + noise.fbm2(x * 1.05, y * 0.85, z * 1.05) * 0.24;
-    const wy = y + noise.fbm2(x * 1.05 + 19.3, y * 0.85 - 7.1, z * 1.05 + 4.2) * 0.2;
-    const wz = z + noise.fbm2(x * 1.05 - 8.7, y * 0.85 + 14.2, z * 1.05 - 11.5) * 0.24;
+    // Craggier domain-warped 3D ridged karst erosion waves ("皱") & micro-cavities
+    const wx = x + noise.fbm2(x * 1.15, y * 0.92, z * 1.15) * 0.24;
+    const wy = y + noise.fbm2(x * 1.15 + 19.3, y * 0.92 - 7.1, z * 1.15 + 4.2) * 0.2;
+    const wz = z + noise.fbm2(x * 1.15 - 8.7, y * 0.92 + 14.2, z * 1.15 - 11.5) * 0.24;
 
-    const ridged = noise.ridged2(wx * 1.45, wy * 1.15, wz * 1.45); // [0, 1]
-    const dimple = noise.fbm3(wx * 2.15, wy * 1.85, wz * 2.15); // [-1, 1]
-    // Subtle vertical rainwater karst fluting
-    const flute = Math.sin((wx * 3.8 + wz * 2.7) + dimple * 1.6) * 0.035;
+    const ridged = noise.ridged2(wx * 1.65, wy * 1.3, wz * 1.65); // [0, 1]
+    const dimple = noise.fbm3(wx * 2.45, wy * 2.1, wz * 2.45); // [-1, 1]
+    const pockRaw = noise.sample(wx * 3.2 - 5.1, wy * 2.9 + 7.3, wz * 3.2 + 2.4);
+    const microCav = smoothstep(0.32, 0.78, pockRaw) * 0.1;
+    // Crisp vertical rainwater karst fluting
+    const flute = Math.sin(wx * 4.2 + wz * 3.1 + dimple * 1.8) * 0.042;
 
     // Fade displacement near flat pedestal base so seating remains flush
     const baseMask = smoothstep(0.45, 0.72, y);
-    const disp = ((0.52 - ridged) * 0.22 + dimple * 0.11 + flute) * baseMask;
+    const disp = ((0.52 - ridged) * 0.25 + dimple * 0.12 + microCav + flute) * baseMask;
     return base + disp;
   };
 
   const geo = extractSurfaceNets(
-    { evalFull, evalCoarse: evalBase, narrowMargin: 0.28 },
+    { evalFull, evalCoarse: evalBase, narrowMargin: 0.3 },
     {
-      bounds: { minX: -1.52, maxX: 1.52, minY: 0.3, maxY: 4.65, minZ: -1.2, maxZ: 1.2 },
+      bounds: { minX: -1.52, maxX: 1.52, minY: 0.3, maxY: 4.68, minZ: -1.2, maxZ: 1.2 },
       nx: 19,
-      ny: 26,
+      ny: 25,
       nz: 19,
       smoothPasses: 2,
-      lambda: 0.45,
-      mu: -0.47,
+      lambda: 0.38,
+      mu: -0.4,
       uvScale: 0.26,
       style,
       noise,
       baseY: 0.44,
-      topY: 4.38,
-      aoRadiusScale: 0.95,
+      topY: 4.42,
+      aoRadiusScale: 1.0,
+    },
+  );
+
+  markShared(geo);
+  rockeryGeoCache.set(key, geo);
+  return geo;
+}
+
+// ============================================================================
+// Variant 1B: Dedicated Ultra-Slender Sculptural Hero Spire (冠云峰 / 瑞云峰 / 庆云峰)
+// Height ~4.9m, pinched slender waist ~0.95m, overhanging cloud crest ~1.65m (2.8:1 aspect!),
+// with 6 crisp sky-piercing karst apertures including the iconic upper-right oval window.
+// ============================================================================
+
+function getGuanyunSpireGeometry(
+  seedBucket: number,
+  style: StoneStyle,
+  isCanonicalGuanyun: boolean,
+): THREE.BufferGeometry {
+  const variantTag = isCanonicalGuanyun ? 'canonical' : `s${seedBucket}`;
+  const key = `guanyun_spire_${style}_${variantTag}`;
+  const cached = rockeryGeoCache.get(key);
+  if (cached) return cached;
+
+  const effSeed = isCanonicalGuanyun ? 2 : seedBucket;
+  const rand = mulberry32(167843 + effSeed * 8623);
+  const noise = new Noise3D(5717 + effSeed * 1109);
+
+  // Canonical 冠云峰 leans gently right with iconic upper-right oval aperture; other peaks vary naturally
+  const sideSign = isCanonicalGuanyun ? 1 : seedBucket % 2 === 0 ? 1 : -1;
+  const swayAmp = isCanonicalGuanyun ? 0.14 : 0.12 + rand() * 0.08;
+  const depthTilt = isCanonicalGuanyun ? 0.05 : (rand() - 0.5) * 0.12;
+
+  // 6 crisp sky-piercing karst windows (透 / 漏) from BOTH front-back AND cross-side angles
+  const tunnels: KarstTunnelSpec[] = [
+    // 1. ICONIC UPPER-RIGHT OVAL SKY APERTURE (冠云峰 signature cloud-head oval window!)
+    {
+      cx: sideSign * 0.27,
+      cy: 4.34,
+      cz: 0.0,
+      dirX: Math.sin(0.11 * sideSign),
+      dirZ: Math.cos(0.11 * sideSign),
+      rx: 0.21,
+      ry: 0.31,
+      bendAmp: 0.03,
+      bendFreq: 1.6,
+      tiltY: -0.02,
+    },
+    // 2. Upper-left overhanging wing sky eyelet (delicate lacy cloud perforation)
+    {
+      cx: -sideSign * 0.29,
+      cy: 3.68,
+      cz: 0.02,
+      dirX: Math.sin(-0.12 * sideSign),
+      dirZ: Math.cos(-0.12 * sideSign),
+      rx: 0.21,
+      ry: 0.25,
+      bendAmp: 0.025,
+      bendFreq: 1.7,
+      tiltY: 0.03,
+    },
+    // 3. Upper cross-side karst aperture (visible from 3/4 and lateral sightlines)
+    {
+      cx: sideSign * 0.05,
+      cy: 3.96,
+      cz: 0.02,
+      dirX: Math.cos(0.12),
+      dirZ: Math.sin(0.12) * sideSign,
+      rx: 0.19,
+      ry: 0.25,
+      bendAmp: 0.03,
+      bendFreq: 1.5,
+      tiltY: -0.03,
+    },
+    // 4. Mid-body showcase front-oblique sky window
+    {
+      cx: sideSign * 0.09,
+      cy: 2.86,
+      cz: -0.02,
+      dirX: Math.sin(-0.08 * sideSign),
+      dirZ: Math.cos(-0.08 * sideSign),
+      rx: 0.21,
+      ry: 0.28,
+      bendAmp: 0.04,
+      bendFreq: 1.4,
+      tiltY: 0.03,
+    },
+    // 5. Mid-lower cross-side eyelet piercing the slender trunk
+    {
+      cx: 0.0,
+      cy: 2.38,
+      cz: 0.0,
+      dirX: Math.cos(-0.14),
+      dirZ: Math.sin(-0.14) * sideSign,
+      rx: 0.18,
+      ry: 0.23,
+      bendAmp: 0.03,
+      bendFreq: 1.5,
+      tiltY: 0.02,
+    },
+    // 6. Slender lower-waist piercing eye (透腰小孔)
+    {
+      cx: -sideSign * 0.04,
+      cy: 1.82,
+      cz: 0.02,
+      dirX: Math.sin(0.08 * sideSign),
+      dirZ: Math.cos(0.08 * sideSign),
+      rx: 0.19,
+      ry: 0.25,
+      bendAmp: 0.02,
+      bendFreq: 1.8,
+      tiltY: -0.02,
+    },
+  ];
+
+  // Sculpted blind karst pockets ("涡洞") carved on front/back/side ribs for crisp photographic shading
+  const pockets: Array<[number, number, number, number, number, number]> = [
+    [-sideSign * 0.24, 3.24, 0.36, 0.18, 0.22, 0.18],
+    [sideSign * 0.48, 3.62, -0.34, 0.2, 0.22, 0.18],
+    [sideSign * 0.34, 2.48, 0.34, 0.17, 0.2, 0.16],
+    [-sideSign * 0.28, 2.26, -0.32, 0.17, 0.22, 0.16],
+    [-sideSign * 0.26, 4.46, 0.34, 0.19, 0.22, 0.17],
+    [sideSign * 0.24, 1.32, 0.3, 0.16, 0.18, 0.16],
+  ];
+
+  const evalBase = (x: number, y: number, z: number): number => {
+    // 1. Compact gripping foot anchored onto refined octagonal plinth (y = 0.44..1.15)
+    let d = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      0,
+      0.48,
+      0,
+      -sideSign * swayAmp * 0.65,
+      1.35,
+      depthTilt * 0.4,
+      0.4,
+      0.3,
+    );
+    const rootL = sdEllipsoid(x, y, z, -sideSign * 0.26, 0.66, 0.1, 0.25, 0.32, 0.22);
+    const rootR = sdEllipsoid(x, y, z, sideSign * 0.24, 0.62, -0.09, 0.23, 0.28, 0.21);
+    d = smin(d, rootL, 0.16);
+    d = smin(d, rootR, 0.16);
+
+    // 2. Ultra-slender pinched lower-to-mid waist (瘦腰 ~0.95m wide, subtle S-curve rhythm!)
+    const lowerWaist = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      -sideSign * swayAmp * 0.58,
+      1.26,
+      depthTilt * 0.32,
+      sideSign * swayAmp * 0.18,
+      2.48,
+      -depthTilt * 0.22,
+      0.34,
+      0.4,
+    );
+    // Crisp narrow vertical karst ribs bracketing the waist eyelet so stone struts remain continuous
+    const waistRibL = sdEllipsoid(x, y, z, -sideSign * 0.29, 1.84, 0.03, 0.18, 0.52, 0.23);
+    const waistRibR = sdEllipsoid(x, y, z, sideSign * 0.26, 1.94, -0.04, 0.19, 0.54, 0.23);
+    d = smin(d, lowerWaist, 0.18);
+    d = smin(d, waistRibL, 0.14);
+    d = smin(d, waistRibR, 0.14);
+
+    // 3. Flaring mid-upper lacy trunk (~1.22–1.35m wide)
+    const midTrunk = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      sideSign * swayAmp * 0.15,
+      2.34,
+      -depthTilt * 0.2,
+      sideSign * 0.15,
+      3.58,
+      depthTilt * 0.28,
+      0.43,
+      0.54,
+    );
+    const midFlankL = sdEllipsoid(x, y, z, -sideSign * 0.35, 2.98, 0.05, 0.27, 0.6, 0.31);
+    const midFlankR = sdEllipsoid(x, y, z, sideSign * 0.4, 3.16, -0.04, 0.29, 0.56, 0.31);
+    d = smin(d, midTrunk, 0.24);
+    d = smin(d, midFlankL, 0.2);
+    d = smin(d, midFlankR, 0.2);
+
+    // 4. Dramatic overhanging upper cloud head (~1.65m wide, 上大下小 · 冠云峰 crown!)
+    // Left counter-wing overhang
+    const cloudWingL = sdEllipsoid(x, y, z, -sideSign * 0.38, 3.84, 0.04, 0.41, 0.5, 0.35);
+    // Main sculptural right-sweeping cloud body framing the iconic upper-right oval aperture
+    const cloudCore = sdEllipsoid(x, y, z, sideSign * 0.14, 4.18, 0.0, 0.64, 0.76, 0.45);
+    // Right outer arch rim curving smoothly up around the iconic upper-right oval aperture!
+    const cloudOuterArch = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      sideSign * 0.61,
+      3.72,
+      0.02,
+      sideSign * 0.54,
+      4.78,
+      -0.02,
+      0.26,
+      0.22,
+    );
+    // Sculpted upper crown crest bridging over the oval window up to y ≈ 5.34m!
+    const cloudCrownBridge = sdEllipsoid(x, y, z, sideSign * 0.2, 4.92, -0.02, 0.48, 0.41, 0.34);
+    const cloudSummit = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      sideSign * 0.06,
+      4.68,
+      -0.03,
+      sideSign * 0.17,
+      5.26,
+      0.02,
+      0.3,
+      0.15,
+    );
+    const cloudTipSub = sdEllipsoid(x, y, z, -sideSign * 0.2, 4.56, 0.04, 0.28, 0.36, 0.28);
+
+    d = smin(d, cloudWingL, 0.22);
+    d = smin(d, cloudCore, 0.26);
+    d = smin(d, cloudOuterArch, 0.2);
+    d = smin(d, cloudCrownBridge, 0.22);
+    d = smin(d, cloudSummit, 0.2);
+    d = smin(d, cloudTipSub, 0.2);
+
+    // 5. Clean flush seating plane on octagonal plinth (y = 0.44)
+    d = smax(d, 0.44 - y, 0.07);
+
+    // 6. Carve all 6 crisp sky-piercing karst windows (透 / 漏)
+    for (let i = 0; i < tunnels.length; i++) {
+      const td = sdCurvedTunnel(x, y, z, tunnels[i]);
+      d = smax(d, -td, 0.085);
+    }
+
+    // 7. Carve sculpted exterior karst pockmarks (涡洞)
+    for (let i = 0; i < pockets.length; i++) {
+      const p = pockets[i];
+      const pd = sdEllipsoid(x, y, z, p[0], p[1], p[2], p[3], p[4], p[5]);
+      d = smax(d, -pd, 0.07);
+    }
+
+    return d;
+  };
+
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
+
+    // Rich domain-warped Taihu karst erosion ("皱") + vertical rainwater fluting
+    const wx = x + noise.fbm2(x * 1.25, y * 0.95, z * 1.25) * 0.18;
+    const wy = y + noise.fbm2(x * 1.25 + 17.4, y * 0.95 - 8.2, z * 1.25 + 5.6) * 0.16;
+    const wz = z + noise.fbm2(x * 1.25 - 9.3, y * 0.95 + 13.5, z * 1.25 - 10.4) * 0.18;
+
+    const ridged = noise.ridged2(wx * 1.75, wy * 1.35, wz * 1.75);
+    const dimple = noise.fbm3(wx * 2.55, wy * 2.2, wz * 2.55);
+    const pockRaw = noise.sample(wx * 3.3 - 4.7, wy * 2.8 + 6.9, wz * 3.3 + 1.8);
+    const microCav = smoothstep(0.35, 0.8, pockRaw) * 0.075;
+    const flute = Math.sin(wx * 4.6 + wz * 3.4 + dimple * 1.7) * 0.03;
+
+    const baseMask = smoothstep(0.45, 0.72, y);
+    const disp = ((0.52 - ridged) * 0.18 + dimple * 0.09 + microCav + flute) * baseMask;
+    return base + disp;
+  };
+
+  const geo = extractSurfaceNets(
+    { evalFull, evalCoarse: evalBase, narrowMargin: 0.23 },
+    {
+      bounds: { minX: -1.24, maxX: 1.24, minY: 0.32, maxY: 5.52, minZ: -0.96, maxZ: 0.96 },
+      nx: 18,
+      ny: 28,
+      nz: 17,
+      smoothPasses: 2,
+      lambda: 0.36,
+      mu: -0.38,
+      uvScale: 0.28,
+      style,
+      noise,
+      baseY: 0.44,
+      topY: 5.34,
+      aoRadiusScale: 1.02,
     },
   );
 
@@ -1797,146 +2138,173 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
     };
   };
 
-  // 10 interlocking sharp-beveled granite cliff monoliths (主峰危崖 + 挑石 + 次峰叠嶂 + 拉底山脚)
+  // 12 interlocking sharp-beveled granite cliff monoliths (主峰危崖 + 双层悬崖挑石 + 阶梯断岩 + 拉底山脚)
+  // Designed for deep real geometric overhangs & stepped natural bedrock ledges ("斧劈皴")!
   const crags: CleavedCragSpec[] = [
     // 1. Tall dramatic western-central Master Cliff Monolith (主峰危崖 — diagonally cleaved jagged peak!)
     makeCrag(
-      -0.66,
-      2.18,
-      -0.28,
+      -0.72,
+      2.28,
+      -0.32,
       0.86,
-      1.98,
-      0.78,
-      0.055,
+      2.08,
+      0.76,
+      0.045,
       -0.18,
       0.16,
-      [0.62, 0.78, 0.14, 1.38], // sharp diagonal Song-painting crag summit ridge
-      [-0.55, 0.65, 0.52, 1.34], // bevelled front-left axe-cut flank
+      [0.64, 0.76, 0.14, 1.4], // sharp diagonal Song-painting crag summit ridge
+      [-0.56, 0.64, 0.52, 1.32], // bevelled front-left axe-cut flank
     ),
     // 2. Stepped summit capstone interlocking with Master Cliff (收顶危石)
     makeCrag(
-      -0.16,
-      3.16,
-      -0.36,
-      0.66,
-      0.94,
-      0.6,
-      0.05,
-      0.22,
-      -0.12,
-      [-0.68, 0.72, 0.12, 0.64], // opposite angled peak facet creates crisp asymmetric crag saddle
-      [0.35, 0.68, 0.64, 0.68],
-    ),
-    // 3. Cantilevered mid-left cliff overhang shelf (悬崖挑石 casting real shadow!)
-    makeCrag(
-      -1.28,
-      1.86,
-      0.26,
-      0.78,
-      0.62,
-      0.68,
-      0.05,
-      0.34,
       -0.14,
-      [-0.45, 0.85, 0.25, 0.54],
-      [0.2, -0.78, 0.6, 0.56], // undercut cliff overhang
-    ),
-    // 4. Eastern stepped cliff bastion (次峰叠嶂, separated from Master Cliff by front stair gorge)
-    makeCrag(
-      1.26,
-      1.42,
-      -0.06,
-      0.88,
-      1.28,
-      0.76,
-      0.055,
-      0.28,
-      -0.18,
-      [0.58, 0.8, 0.12, 1.02],
-      [-0.3, 0.5, 0.8, 0.88],
-    ),
-    // 5. Eastern upper angular shoulder block keyed on top of bastion
-    makeCrag(
-      1.04,
-      2.48,
-      -0.32,
-      0.64,
-      0.68,
+      3.34,
+      -0.42,
+      0.66,
+      1.02,
       0.58,
-      0.05,
-      -0.24,
-      0.14,
-      [0.72, 0.68, -0.1, 0.56],
-      [-0.28, 0.72, 0.62, 0.58],
+      0.042,
+      0.24,
+      -0.12,
+      [-0.7, 0.7, 0.12, 0.66], // opposite angled peak facet creates crisp asymmetric crag saddle
+      [0.36, 0.66, 0.65, 0.68],
     ),
-    // 6. Rear-center granite spine linking both peaks behind the stair gorge
+    // 3. Bold cantilevered upper-left cliff overhang shelf (高悬挑石 — deep physical shadow beneath!)
     makeCrag(
-      0.32,
-      1.84,
-      -0.86,
-      1.08,
-      1.42,
-      0.64,
-      0.06,
-      0.08,
-      0.08,
-      [0.42, 0.88, -0.22, 1.18],
-    ),
-    // 7. Grounded front-left angular foothill boulder framing the lower steps (拉底前左)
-    makeCrag(
-      -1.48,
-      0.62,
-      0.74,
-      0.82,
-      0.76,
-      0.66,
-      0.055,
-      0.42,
-      0.12,
-      [-0.55, 0.82, 0.16, 0.66],
-    ),
-    // 8. Grounded front-right angular foothill slab framing the right side of the gorge (拉底前右)
-    makeCrag(
-      1.44,
-      0.56,
-      0.72,
-      0.78,
-      0.68,
-      0.62,
-      0.055,
-      -0.36,
-      -0.14,
-      [0.52, 0.82, 0.22, 0.62],
-    ),
-    // 9. Broad keyed base plinth slab tying western & central roots into the earth
-    makeCrag(
-      -0.52,
+      -1.36,
+      2.22,
+      0.34,
+      0.84,
       0.52,
-      0.04,
-      1.18,
-      0.68,
-      0.98,
-      0.06,
-      -0.1,
-      0.05,
-      [0.3, 0.92, 0.25, 0.68],
+      0.74,
+      0.042,
+      0.32,
+      -0.12,
+      [-0.42, 0.88, 0.24, 0.48], // flat-tilted natural mossy cliff terrace on top
+      [0.18, -0.84, 0.52, 0.42], // sharp undercut cliff overhang casting real shadow
     ),
-    // 10. Rear flanking granite bastion for rich 360-degree silhouette
+    // 4. Stepped mid-left bedrock terrace shelf tucked beneath the overhang
     makeCrag(
       -1.18,
-      1.04,
-      -0.96,
-      0.86,
-      0.96,
+      1.18,
+      -0.06,
+      0.76,
+      0.68,
+      0.64,
+      0.048,
+      -0.2,
+      0.1,
+      [-0.3, 0.92, 0.22, 0.62],
+    ),
+    // 5. Eastern stepped cliff bastion (次峰叠嶂, framing right wall of the front mountain gorge)
+    makeCrag(
+      1.32,
+      1.48,
+      -0.08,
+      0.88,
+      1.36,
+      0.74,
+      0.046,
+      0.28,
+      -0.18,
+      [0.58, 0.8, 0.12, 1.04],
+      [-0.3, 0.5, 0.8, 0.88],
+    ),
+    // 6. Eastern cantilevered cliff brow (东崖挑檐 — bold asymmetric stepped ledge!)
+    makeCrag(
+      1.08,
+      2.62,
+      -0.22,
+      0.74,
+      0.58,
+      0.66,
+      0.042,
+      -0.24,
+      0.14,
+      [0.72, 0.68, -0.1, 0.54],
+      [-0.22, -0.8, 0.56, 0.46], // crisp undercut beneath eastern upper crag
+    ),
+    // 7. Rear-center granite spine linking both peaks behind the stair gorge
+    makeCrag(
+      0.32,
+      1.96,
+      -0.88,
+      1.12,
+      1.54,
+      0.64,
+      0.052,
+      0.08,
+      0.08,
+      [0.42, 0.88, -0.22, 1.24],
+    ),
+    // 8. Grounded front-left angular foothill boulder framing the lower steps (拉底前左)
+    makeCrag(
+      -1.56,
       0.62,
-      0.055,
+      0.78,
+      0.84,
+      0.74,
+      0.66,
+      0.048,
+      0.42,
+      0.12,
+      [-0.55, 0.82, 0.16, 0.64],
+    ),
+    // 9. Grounded front-right angular foothill slab framing the right side of the gorge (拉底前右)
+    makeCrag(
+      1.5,
+      0.56,
+      0.76,
+      0.8,
+      0.66,
+      0.62,
+      0.048,
+      -0.36,
+      -0.14,
+      [0.52, 0.82, 0.22, 0.6],
+    ),
+    // 10. Broad keyed base plinth slab tying western & central roots into the earth
+    makeCrag(
+      -0.52,
+      0.5,
+      0.06,
+      1.2,
+      0.64,
+      0.98,
+      0.052,
+      -0.1,
+      0.05,
+      [0.3, 0.92, 0.25, 0.64],
+    ),
+    // 11. Rear flanking granite bastion for rich 360-degree silhouette
+    makeCrag(
+      -1.22,
+      1.1,
+      -0.96,
+      0.88,
+      1.04,
+      0.62,
+      0.05,
       -0.32,
       -0.12,
-      [-0.6, 0.78, -0.18, 0.82],
+      [-0.6, 0.78, -0.18, 0.86],
+    ),
+    // 12. Far-right stepped bedrock terrace anchoring eastern flank
+    makeCrag(
+      1.86,
+      0.96,
+      -0.58,
+      0.62,
+      0.88,
+      0.56,
+      0.048,
+      0.38,
+      -0.16,
+      [0.64, 0.74, -0.18, 0.72],
     ),
   ];
 
-  // Track closest (d1) and second-closest (d2) crag SDFs to carve real dark interlocking block joints!
+  // Track closest (d1) and second-closest (d2) crag SDFs to accent ONLY real 3D monolith bedrock joints
   const evalCragUnionAndSeam = (x: number, y: number, z: number): [number, number] => {
     let d1 = 1e6;
     let d2 = 1e6;
@@ -1974,85 +2342,113 @@ function getYellowHillGeometry(seedBucket: number): THREE.BufferGeometry {
       } else if (bd < d2) {
         d2 = bd;
       }
-      // Tight angular union (k=0.065) preserves bold interlocking edges while guaranteeing 100% solid connectivity
-      dSmooth = i === 0 ? bd : smin(dSmooth, bd, 0.065);
+      // Crisp angular union (k=0.05) keeps stepped overhangs & bedrock ledges bold while watertight
+      dSmooth = i === 0 ? bd : smin(dSmooth, bd, 0.05);
     }
 
-    // Carve an angular recessed mountain gorge along the front steps (-0.20, 0.18, 1.68 -> 0.42, 1.72, 0.44)
+    // Carve an angular recessed mountain gorge along the front steps (-0.20, 0.24, 1.72 -> 0.44, 1.82, 0.36)
     const gorgeD = sdTaperedCapsule(
       x,
       y,
       z,
       -0.2,
       0.24,
-      1.72,
+      1.74,
       0.44,
-      1.76,
-      0.4,
-      0.5,
-      0.34,
+      1.84,
+      0.36,
+      0.54,
+      0.36,
     );
-    dSmooth = smax(dSmooth, -gorgeD, 0.09);
+    dSmooth = smax(dSmooth, -gorgeD, 0.08);
+
+    // Deep recessed geometric shadow pocket beneath western cantilevered cliff overhang (真实悬崖阴影凹槽)
+    const overhangHollow = sdEllipsoid(x, y, z, -1.28, 1.48, 0.66, 0.58, 0.36, 0.46);
+    dSmooth = smax(dSmooth, -overhangHollow, 0.08);
+
+    // Recessed bedrock cleft between western master peak and eastern bastion
+    const upperCleft = sdTaperedCapsule(x, y, z, 0.34, 1.95, 0.38, 0.56, 3.15, -0.18, 0.24, 0.28);
+    dSmooth = smax(dSmooth, -upperCleft, 0.07);
 
     // Ground the root firmly below terrain (y = -0.14)
     dSmooth = smax(dSmooth, -0.14 - y, 0.06);
 
     const seamDist = Math.max(0, d2 - d1);
-    const seamStrength = Math.exp(-seamDist * 7.5);
+    const seamStrength = Math.exp(-seamDist * 8.5);
     return [dSmooth, seamStrength];
   };
 
-  const evalCoarse = (x: number, y: number, z: number): number => evalCragUnionAndSeam(x, y, z)[0];
+  let lastCragX = NaN;
+  let lastCragY = NaN;
+  let lastCragZ = NaN;
+  let lastCragD = 0;
+  let lastCragSeam = 0;
+
+  const evalCoarse = (x: number, y: number, z: number): number => {
+    const [d, seam] = evalCragUnionAndSeam(x, y, z);
+    lastCragX = x;
+    lastCragY = y;
+    lastCragZ = z;
+    lastCragD = d;
+    lastCragSeam = seam;
+    return d;
+  };
 
   const evalSeam = (x: number, y: number, z: number): number => {
     const [, seam] = evalCragUnionAndSeam(x, y, z);
-    // Add coarse irregular vertical/diagonal geological fissure joints (NOT horizontal stripes!)
-    const f1 = 1 - Math.abs(noise.sample(x * 1.15 + y * 0.25, y * 0.48 - x * 0.2, z * 1.15));
-    const fissure = smoothstep(0.84, 0.98, f1) * 0.72;
-    return clamp(seam * 0.92 + fissure * 0.65, 0, 1);
+    // Keep seams strictly grounded in real 3D interlocking monolith joints (no synthetic painted grid!)
+    return clamp(seam * 0.85, 0, 1);
   };
 
   const evalFull = (x: number, y: number, z: number): number => {
-    const [base, seam] = evalCragUnionAndSeam(x, y, z);
+    let base: number;
+    let seam: number;
+    if (x === lastCragX && y === lastCragY && z === lastCragZ) {
+      base = lastCragD;
+      seam = lastCragSeam;
+    } else {
+      [base, seam] = evalCragUnionAndSeam(x, y, z);
+    }
 
-    // Physically recess interlocking granite block seams near the exterior surface (avoid internal bubbles)
-    const surfMask = smoothstep(-0.22, -0.02, base);
-    const jointGroove = seam * 0.044 * surfMask;
+    // Subtle physical recess where real stepped granite cliff blocks interlock
+    const surfMask = smoothstep(-0.2, -0.02, base);
+    const jointGroove = seam * 0.036 * surfMask;
 
-    // Coarse irregular multi-directional craggy rock fracture noise (ZERO horizontal sine stripes!)
+    // Coarse irregular multi-directional craggy rock fracture relief ("斧劈皴" natural bedrock facets)
     const wx = x * 0.92 + z * 0.24;
     const wy = y * 0.78 - x * 0.22;
     const wz = z * 0.92 - y * 0.16;
 
-    // Diagonal axe-cut planar fractures ("斧劈皴" coarse chiseled facets)
-    const frac1 = Math.abs(noise.sample(wx * 1.15 + 2.7, wy * 0.95 - 1.4, wz * 1.15 + 4.1));
-    const frac2 = Math.abs(noise.sample(wx * 2.1 - 6.3, wy * 1.75 + 3.8, wz * 2.1 - 5.2));
-    const chiseled = noise.fbm2(wx * 1.65, wy * 1.45, wz * 1.65);
+    const frac1 = Math.abs(noise.sample(wx * 1.1 + 2.7, wy * 0.9 - 1.4, wz * 1.1 + 4.1));
+    const frac2 = Math.abs(noise.sample(wx * 2.05 - 6.3, wy * 1.7 + 3.8, wz * 2.05 - 5.2));
+    const chiseled = noise.fbm2(wx * 1.6, wy * 1.4, wz * 1.6);
+    // Subtle natural irregular stepped rock bedding ledges (warped heavily so never uniform stripes)
+    const strataStep = noise.sample(wx * 0.85, wy * 2.15 + chiseled * 0.9, wz * 0.85) * 0.05;
 
     const groundFade = smoothstep(-0.12, 0.16, y);
     const disp =
-      (jointGroove + (frac1 - 0.48) * 0.16 + (frac2 - 0.46) * 0.07 + chiseled * 0.065) *
+      (jointGroove + (frac1 - 0.48) * 0.17 + (frac2 - 0.46) * 0.075 + chiseled * 0.065 + strataStep) *
       groundFade;
     return base + disp;
   };
 
   const geo = extractSurfaceNets(
-    { evalFull, evalCoarse, evalSeam, narrowMargin: 0.26 },
+    { evalFull, evalCoarse, evalSeam, narrowMargin: 0.22 },
     {
-      bounds: { minX: -2.5, maxX: 2.5, minY: -0.26, maxY: 4.46, minZ: -1.85, maxZ: 1.85 },
-      nx: 22,
-      ny: 19,
-      nz: 20,
+      bounds: { minX: -2.65, maxX: 2.65, minY: -0.26, maxY: 4.62, minZ: -1.85, maxZ: 1.85 },
+      nx: 20,
+      ny: 18,
+      nz: 18,
       smoothPasses: 1, // Very light micro-pass keeps cleaved cliff faces & angular crag edges crisp!
-      lambda: 0.16,
-      mu: -0.17,
-      uvScale: 0.24,
+      lambda: 0.14,
+      mu: -0.15,
+      uvScale: 0.22,
       style: 'yellow',
       noise,
       baseY: -0.14,
-      topY: 4.2,
-      aoRadiusScale: 0.95,
-      creaseAngleDeg: 36, // Smooth weathered rock faces + razor-crisp chiseled cliff ridges!
+      topY: 4.42,
+      aoRadiusScale: 1.05,
+      creaseAngleDeg: 34, // Smooth weathered rock faces + razor-crisp chiseled bedrock ledges!
     },
   );
 
@@ -2138,87 +2534,139 @@ function getCaveGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeo
     return Math.max(floorD, smin(lowerTunnel, archEllipse, 0.24));
   };
 
+  // Sculpted front/flank karst pockmark hollows ("涡洞 / 漏孔") for authentic 狮子林 & 环秀山庄 pitted karst texture!
+  const karstPockets: Array<[number, number, number, number, number, number]> = [
+    [-1.48, 2.02, 0.98, 0.34, 0.36, 0.34],
+    [1.46, 1.94, 0.96, 0.32, 0.38, 0.34],
+    [-1.12, 0.94, 1.06, 0.3, 0.32, 0.3],
+    [1.18, 0.88, 1.04, 0.32, 0.3, 0.3],
+    [cragSide * 0.18, 2.58, 1.16, 0.34, 0.28, 0.32],
+    [-cragSide * 0.66, 2.86, 0.72, 0.28, 0.3, 0.28],
+    [cragSide * 1.28, 2.48, -0.82, 0.32, 0.34, 0.32],
+  ];
+
   const evalBase = (x: number, y: number, z: number): number => {
-    // 1. Massive organic left & right karst haunches
-    let d = sdEllipsoid(x, y, z, -1.42, 1.32, 0.04, 0.94, 1.54, 1.24);
-    const rightHaunch = sdEllipsoid(x, y, z, 1.44, 1.28, -0.04, 0.92, 1.48, 1.22);
+    // 1. Massive organic left & right karst haunches with stepped lower spurs
+    let d = sdEllipsoid(x, y, z, -1.44, 1.32, 0.04, 0.96, 1.54, 1.24);
+    const rightHaunch = sdEllipsoid(x, y, z, 1.46, 1.28, -0.04, 0.94, 1.48, 1.22);
+    const leftSpur = sdEllipsoid(x, y, z, -1.96, 0.72, 0.56, 0.62, 0.74, 0.58);
+    const rightSpur = sdEllipsoid(x, y, z, 1.94, 0.68, -0.44, 0.6, 0.7, 0.56);
     d = smin(d, rightHaunch, 0.28);
+    d = smin(d, leftSpur, 0.24);
+    d = smin(d, rightSpur, 0.24);
 
     // 2. Continuous vaulted roof arch + overhanging craggy front brow (悬崖挑檐)
-    const vaultBridge = sdEllipsoid(x, y, z, 0.0, 2.52, -0.02, 1.98, 0.88, 1.34);
-    const frontBrow = sdEllipsoid(x, y, z, -0.14 * cragSide, 2.66, 0.88, 1.38, 0.56, 0.62);
-    const rearBrow = sdEllipsoid(x, y, z, 0.18 * cragSide, 2.48, -0.82, 1.26, 0.52, 0.56);
-    d = smin(d, vaultBridge, 0.36);
-    d = smin(d, frontBrow, 0.32);
-    d = smin(d, rearBrow, 0.32);
+    const vaultBridge = sdEllipsoid(x, y, z, 0.0, 2.52, -0.02, 2.02, 0.88, 1.34);
+    const frontBrow = sdEllipsoid(x, y, z, -0.14 * cragSide, 2.66, 0.88, 1.4, 0.56, 0.64);
+    const rearBrow = sdEllipsoid(x, y, z, 0.18 * cragSide, 2.48, -0.84, 1.28, 0.52, 0.58);
+    d = smin(d, vaultBridge, 0.34);
+    d = smin(d, frontBrow, 0.28);
+    d = smin(d, rearBrow, 0.28);
 
-    // 3. Asymmetric sculptural summit crag crowning the grotto
+    // 3. Craggy multi-peak limestone cliff skyline (峰峦叠嶂 — 狮子林 / 环秀山庄 tiered pinnacles!)
     const summit = sdTaperedCapsule(
       x,
       y,
       z,
-      cragSide * 0.56,
-      2.65,
+      cragSide * 0.52,
+      2.62,
       -0.08,
-      cragSide * 0.28,
-      3.88,
+      cragSide * 0.26,
+      4.08,
       0.06,
-      0.78,
-      0.34,
+      0.74,
+      0.26,
     );
-    const subPeak = sdEllipsoid(x, y, z, -cragSide * 0.95, 3.16, -0.14, 0.68, 0.62, 0.64);
-    d = smin(d, summit, 0.32);
-    d = smin(d, subPeak, 0.3);
+    const subPeakL = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      -cragSide * 1.12,
+      2.34,
+      -0.14,
+      -cragSide * 0.94,
+      3.62,
+      0.1,
+      0.66,
+      0.24,
+    );
+    const subPeakR = sdTaperedCapsule(
+      x,
+      y,
+      z,
+      cragSide * 1.48,
+      2.06,
+      -0.22,
+      cragSide * 1.34,
+      3.18,
+      -0.06,
+      0.56,
+      0.22,
+    );
+    const browCrag = sdEllipsoid(x, y, z, -cragSide * 0.28, 3.36, 0.36, 0.52, 0.54, 0.44);
+    d = smin(d, summit, 0.28);
+    d = smin(d, subPeakL, 0.26);
+    d = smin(d, subPeakR, 0.24);
+    d = smin(d, browCrag, 0.24);
 
     // Ground roots slightly below floor level
     d = smax(d, -0.14 - y, 0.08);
 
     // 4. Carve main vaulted walkthrough tunnel
     const mainTunnel = evalMainArchTunnel(x, y, z);
-    d = smax(d, -mainTunnel, 0.18);
+    d = smax(d, -mainTunnel, 0.16);
 
-    // 5. Carve 3 side peering karst apertures (漏窗洞)
+    // 5. Carve 3 side & upper peering karst apertures (漏窗洞)
     for (let i = 0; i < sideApertures.length; i++) {
       const ad = sdCurvedTunnel(x, y, z, sideApertures[i]);
-      d = smax(d, -ad, 0.14);
+      d = smax(d, -ad, 0.12);
+    }
+
+    // 6. Carve deeply recessed karst pockmark hollows (涡洞) catching high-contrast charcoal AO
+    for (let i = 0; i < karstPockets.length; i++) {
+      const p = karstPockets[i];
+      const pd = sdEllipsoid(x, y, z, p[0], p[1], p[2], p[3], p[4], p[5]);
+      d = smax(d, -pd, 0.09);
     }
 
     return d;
   };
 
-  const evalFull = (x: number, y: number, z: number): number => {
-    const base = evalBase(x, y, z);
-    const wx = x + noise.fbm2(x * 0.95, y * 0.85, z * 0.95) * 0.22;
-    const wy = y + noise.fbm2(x * 0.95 + 11.2, y * 0.85 - 5.4, z * 0.95 + 8.1) * 0.18;
-    const wz = z + noise.fbm2(x * 0.95 - 6.8, y * 0.85 + 13.7, z * 0.95 - 4.9) * 0.22;
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
+    const wx = x + noise.fbm2(x * 1.05, y * 0.92, z * 1.05) * 0.23;
+    const wy = y + noise.fbm2(x * 1.05 + 11.2, y * 0.92 - 5.4, z * 1.05 + 8.1) * 0.19;
+    const wz = z + noise.fbm2(x * 1.05 - 6.8, y * 0.92 + 13.7, z * 1.05 - 4.9) * 0.23;
 
-    const ridged = noise.ridged2(wx * 1.35, wy * 1.15, wz * 1.35);
-    const fbm = noise.fbm3(wx * 2.0, wy * 1.85, wz * 2.0);
+    const ridged = noise.ridged2(wx * 1.55, wy * 1.28, wz * 1.55);
+    const fbm = noise.fbm3(wx * 2.25, wy * 2.05, wz * 2.25);
+    const pockRaw = noise.sample(wx * 3.1 + 4.3, wy * 2.8 - 6.2, wz * 3.1 + 1.9);
+    const microCav = smoothstep(0.3, 0.78, pockRaw) * 0.115;
     const groundFade = smoothstep(-0.12, 0.22, y);
 
     if (style === 'yellow') {
-      const strata = Math.sin(wy * 4.5 + wx * 0.9) * 0.07;
-      return base + ((0.5 - ridged) * 0.18 + fbm * 0.11 + strata) * groundFade;
+      const cleave = Math.abs(noise.sample(wx * 1.25, wy * 1.05, wz * 1.25));
+      return base + ((cleave - 0.46) * 0.19 + fbm * 0.11) * groundFade;
     }
-    return base + ((0.52 - ridged) * 0.22 + fbm * 0.11) * groundFade;
+    return base + ((0.52 - ridged) * 0.26 + fbm * 0.125 + microCav) * groundFade;
   };
 
   const geo = extractSurfaceNets(
     { evalFull, evalCoarse: evalBase, narrowMargin: 0.3 },
     {
-      bounds: { minX: -2.55, maxX: 2.55, minY: -0.26, maxY: 4.42, minZ: -1.85, maxZ: 1.85 },
-      nx: 19,
+      bounds: { minX: -2.62, maxX: 2.62, minY: -0.26, maxY: 4.52, minZ: -1.88, maxZ: 1.88 },
+      nx: 20,
       ny: 23,
       nz: 19,
       smoothPasses: style === 'yellow' ? 1 : 2,
-      lambda: style === 'yellow' ? 0.36 : 0.45,
-      mu: style === 'yellow' ? -0.38 : -0.47,
+      lambda: style === 'yellow' ? 0.26 : 0.38,
+      mu: style === 'yellow' ? -0.28 : -0.4,
       uvScale: 0.24,
       style,
       noise,
       baseY: -0.14,
-      topY: 4.18,
-      aoRadiusScale: 1.15, // Deeper ambient occlusion probe radius for rich grotto interior shadow!
+      topY: 4.3,
+      aoRadiusScale: 1.18, // Deep high-contrast ambient occlusion inside grotto vault & karst pockmarks!
     },
   );
 
@@ -2331,8 +2779,8 @@ function buildSingleScatterStone(
     return d;
   };
 
-  const evalFull = (x: number, y: number, z: number): number => {
-    const base = evalBase(x, y, z);
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
     const scale = 1.6 / Math.max(0.45, (rx + ry + rz) / 3);
     const ridged = noise.ridged2(x * scale, y * scale * 0.9, z * scale);
     const fbm = noise.fbm2(x * scale * 1.5, y * scale * 1.5, z * scale * 1.5);
@@ -2499,8 +2947,8 @@ export function getVolumetricShorelineBoulderGeometry(seedIdx: number): THREE.Bu
     return d;
   };
 
-  const evalFull = (x: number, y: number, z: number): number => {
-    const base = evalBase(x, y, z);
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
     const gx = x * dipCos + y * dipSin;
     const gy = -x * dipSin + y * dipCos;
     const ridged = noise.ridged2(gx * 1.45, gy * 1.6, z * 1.45);
@@ -2592,6 +3040,116 @@ function getTaihuPedestalGeometry(): THREE.BufferGeometry {
   markShared(merged);
   foundationGeoCache.set(key, merged);
   return merged;
+}
+
+/** Refined, slender-proportioned octagonal carved stone plinth for hero Taihu spires (冠云峰 / 瑞云峰). */
+function getGuanyunPedestalGeometry(): THREE.BufferGeometry {
+  const key = 'foundation_guanyun_pedestal_v1';
+  const cached = foundationGeoCache.get(key);
+  if (cached) return cached;
+
+  const parts: THREE.BufferGeometry[] = [];
+  const addCyl = (rt: number, rb: number, h: number, y: number, segs = 8) => {
+    const g = new THREE.CylinderGeometry(rt, rb, h, segs);
+    g.rotateY(Math.PI / segs);
+    g.translate(0, y, 0);
+    parts.push(normalizeForMerge(g));
+    g.dispose();
+  };
+
+  // Tier 1: Compact stepped octagonal plinth (下枋 + 圭角)
+  addCyl(0.9, 0.96, 0.075, 0.038);
+  addCyl(0.8, 0.89, 0.09, 0.12);
+  addCyl(0.73, 0.8, 0.035, 0.182);
+
+  // Tier 2: Crisp recessed waist (束腰) + 8 slim corner pilasters (隅柱)
+  addCyl(0.64, 0.65, 0.13, 0.265);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const pil = new THREE.BoxGeometry(0.068, 0.135, 0.068);
+    pil.rotateY(-a);
+    pil.translate(Math.cos(a) * 0.65, 0.265, Math.sin(a) * 0.65);
+    parts.push(normalizeForMerge(pil));
+    pil.dispose();
+  }
+
+  // Tier 3: Flared carved lotus table & chamfered capstone (仰莲 + 上枋)
+  addCyl(0.81, 0.68, 0.075, 0.368);
+  addCyl(0.85, 0.83, 0.055, 0.432);
+  addCyl(0.79, 0.84, 0.024, 0.472);
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!merged) throw new Error('Failed to build Guanyun pedestal geometry');
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  markShared(merged);
+  foundationGeoCache.set(key, merged);
+  return merged;
+}
+
+/** Organic mossy limestone collar boulders hugging the narrow base of hero spires on the plinth. */
+function getGuanyunCollarGeometry(seedBucket: number, style: StoneStyle): THREE.BufferGeometry {
+  const key = `foundation_guanyun_collar_${style}_${seedBucket}`;
+  const cached = foundationGeoCache.get(key);
+  if (cached) return cached;
+
+  const rand = mulberry32(84217 + seedBucket * 4093);
+  const noise = new Noise3D(2917 + seedBucket * 677);
+
+  // 5 organic limestone collar wedges seated naturally on top of the plinth (y ≈ 0.44..0.92)
+  const wedges: Array<[number, number, number, number, number, number]> = [];
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2 + 0.35 + (rand() - 0.5) * 0.28;
+    const rad = 0.44 + rand() * 0.14;
+    const rx = 0.24 + rand() * 0.09;
+    const ry = 0.18 + rand() * 0.11;
+    const rz = 0.22 + rand() * 0.08;
+    wedges.push([Math.cos(ang) * rad, 0.52 + ry * 0.42, Math.sin(ang) * rad, rx, ry, rz]);
+  }
+
+  const evalBase = (x: number, y: number, z: number): number => {
+    let d = 1e6;
+    for (let i = 0; i < wedges.length; i++) {
+      const w = wedges[i];
+      const ed = sdEllipsoid(x, y, z, w[0], w[1], w[2], w[3], w[4], w[5]);
+      d = i === 0 ? ed : smin(d, ed, 0.14);
+    }
+    // Rest cleanly on the plinth capstone (y = 0.44)
+    d = smax(d, 0.44 - y, 0.05);
+    return d;
+  };
+
+  const evalFull = (x: number, y: number, z: number, coarseVal?: number): number => {
+    const base = coarseVal !== undefined ? coarseVal : evalBase(x, y, z);
+    const ridged = noise.ridged2(x * 2.4, y * 2.2, z * 2.4);
+    const fbm = noise.fbm2(x * 3.1, y * 2.8, z * 3.1);
+    const mask = smoothstep(0.45, 0.62, y);
+    return base + ((0.5 - ridged) * 0.09 + fbm * 0.05) * mask;
+  };
+
+  const geo = extractSurfaceNets(
+    { evalFull, evalCoarse: evalBase, narrowMargin: 0.18 },
+    {
+      bounds: { minX: -0.96, maxX: 0.96, minY: 0.36, maxY: 1.04, minZ: -0.96, maxZ: 0.96 },
+      nx: 14,
+      ny: 9,
+      nz: 14,
+      smoothPasses: 2,
+      lambda: 0.38,
+      mu: -0.4,
+      uvScale: 0.42,
+      style,
+      noise,
+      baseY: 0.44,
+      topY: 0.95,
+      aoRadiusScale: 0.85,
+    },
+  );
+
+  markShared(geo);
+  foundationGeoCache.set(key, geo);
+  return geo;
 }
 
 /** Irregular weathered stone steps embedded organically into the Yellow Stone front gorge. */
@@ -2737,20 +3295,22 @@ function createRockeryStructuralContainer(): {
 }
 
 // ============================================================================
-// Dedicated Weathered Suzhou Fractured Granite PBR Texture (黄石斧劈皴, Zero Stripes!)
+// Dedicated Photographic PBR Texture Sets (Weathered Suzhou Yellow Granite & Sunlit Taihu Limestone)
 // ============================================================================
 
-interface FracturedYellowPbr {
+interface ProceduralRockPbr {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
 }
 
-let cachedFracturedYellowPbr: FracturedYellowPbr | null = null;
+let cachedFracturedYellowPbr: ProceduralRockPbr | null = null;
+let cachedTaihuLimestonePbr: ProceduralRockPbr | null = null;
 
 function hash2Periodic(ix: number, iy: number, seed: number): number {
-  const n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123;
-  return n - Math.floor(n);
+  let h = (Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263) + Math.imul((seed * 100) | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
 function periodicValNoise(u: number, v: number, freq: number, seed: number): number {
@@ -2788,12 +3348,63 @@ function periodicFbm(u: number, v: number, baseFreq: number, octaves: number, se
   return sum / norm;
 }
 
+function buildSobelNormalData(
+  heights: Float32Array,
+  nData: Uint8ClampedArray,
+  w: number,
+  h: number,
+  nStrength: number,
+): void {
+  const sampleH = (sx: number, sy: number) => heights[(((sy % h) + h) % h) * w + (((sx % w) + w) % w)];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sampleH(x - 1, y - 1);
+      const t = sampleH(x, y - 1);
+      const tr = sampleH(x + 1, y - 1);
+      const l = sampleH(x - 1, y);
+      const rH = sampleH(x + 1, y);
+      const bl = sampleH(x - 1, y + 1);
+      const b = sampleH(x, y + 1);
+      const br = sampleH(x + 1, y + 1);
+
+      const dX = (tr + 2 * rH + br - (tl + 2 * l + bl)) * nStrength;
+      const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * nStrength;
+      const nx = -dX;
+      const ny = -dY;
+      const nz = 1.0;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+
+      const p = (y * w + x) * 4;
+      nData[p] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+      nData[p + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+      nData[p + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+      nData[p + 3] = 255;
+    }
+  }
+}
+
+function finalizePbrCanvasTexture(
+  canvas: HTMLCanvasElement,
+  srgb: boolean,
+  repeat = 2,
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /**
- * Generates a tileable 512x512 weathered Suzhou granite/yellow-stone PBR texture set:
- * muted stone grey-taupe (#a99b82), weathered iron-ochre mineral wash (#9a825c),
- * multi-directional angular fracture cracks (NO horizontal stripes!), and crisp Sobel micro-normals.
+ * Generates a seamless 512x512 photographic weathered Suzhou yellow-stone granite/sandstone PBR set:
+ * subtle irregular mineral strata, fine granite crystal grain, sparse low-contrast hairline micro-cracks
+ * (ZERO polygonal Voronoi outlines!), warm muted ochre-taupe-slate tones (#b4a790, #948772, #6d6558),
+ * and organic green-grey lichen patches.
  */
-function getFracturedYellowStoneTextureSet(): FracturedYellowPbr {
+function getFracturedYellowStoneTextureSet(): ProceduralRockPbr {
   if (cachedFracturedYellowPbr) return cachedFracturedYellowPbr;
 
   const w = 512;
@@ -2815,19 +3426,153 @@ function getFracturedYellowStoneTextureSet(): FracturedYellowPbr {
   const nCtx = nCanvas.getContext('2d');
   const rCtx = rCanvas.getContext('2d');
 
-  // Pre-generate 16 periodic Voronoi rock-facet seeds for angular chiseled cleavage planes
-  const cellGrid = 4;
-  const cellPtsX = new Float32Array(cellGrid * cellGrid);
-  const cellPtsY = new Float32Array(cellGrid * cellGrid);
-  const cellFacetLum = new Float32Array(cellGrid * cellGrid);
-  for (let cy = 0; cy < cellGrid; cy++) {
-    for (let cx = 0; cx < cellGrid; cx++) {
-      const idx = cy * cellGrid + cx;
-      cellPtsX[idx] = cx + 0.16 + hash2Periodic(cx, cy, 13.7) * 0.68;
-      cellPtsY[idx] = cy + 0.16 + hash2Periodic(cx, cy, 29.1) * 0.68;
-      cellFacetLum[idx] = (hash2Periodic(cx, cy, 53.9) - 0.5) * 26;
+  if (dCtx && nCtx && rCtx) {
+    const dImg = dCtx.createImageData(w, h);
+    const nImg = nCtx.createImageData(w, h);
+    const rImg = rCtx.createImageData(w, h);
+    const dData = dImg.data;
+    const nData = nImg.data;
+    const rData = rImg.data;
+
+    for (let y = 0; y < h; y++) {
+      const v = y / h;
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const idx = y * w + x;
+
+        // Gentle organic domain warp for irregular geological strata (no straight bands or cell lines)
+        const warpU = u + (periodicFbm(u, v, 4, 2, 11.2) - 0.5) * 0.12;
+        const warpV = v + (periodicFbm(u, v, 4, 2, 37.8) - 0.5) * 0.12;
+
+        // Broad mineral clouding + subtle broken irregular strata grain
+        const macro = periodicFbm(warpU, warpV, 4, 4, 21.5);
+        const strata = periodicFbm(warpU * 0.85 + warpV * 0.25, warpV * 2.1 - warpU * 0.35, 5, 3, 47.2);
+        const ochrePatch = periodicFbm(u, v, 3, 3, 83.2);
+        const slatePocket = periodicFbm(u + 0.31, v - 0.19, 5, 3, 97.4);
+
+        // Fine weathered sandstone/granite mineral grit + quartz/mica crystal speckling
+        const medGrain = periodicFbm(u, v, 14, 3, 31.7);
+        const fineGrit = periodicValNoise(u, v, 48, 41.9);
+        const microCrystal = periodicValNoise(u, v, 112, 73.1);
+        const micaSpeck = microCrystal > 0.84 ? -12 : microCrystal < 0.14 ? 9 : 0;
+
+        // Sparse, ultra-fine, low-contrast hairline micro-cracks (localized pockets ONLY, NEVER polygons!)
+        const crackZone = smoothstep(0.62, 0.85, periodicFbm(u, v, 4, 2, 53.7));
+        const shearField = Math.abs(
+          periodicFbm(warpU * 1.15 + warpV * 0.45, warpV * 1.15 - warpU * 0.4, 6, 3, 61.4) - 0.5,
+        );
+        const hairline = Math.exp(-Math.pow(shearField * 62, 2)) * crackZone;
+
+        // Natural tactile granite heightfield (smoothly weathered rock tooth, subtle strata relief)
+        const hVal = clamp(
+          0.54 +
+            (macro - 0.5) * 0.28 +
+            (strata - 0.5) * 0.22 +
+            (medGrain - 0.5) * 0.16 +
+            (fineGrit - 0.5) * 0.1 +
+            (microCrystal - 0.5) * 0.05 -
+            hairline * 0.065,
+          0,
+          1,
+        );
+        heights[idx] = hVal;
+        rough[idx] = clamp(
+          0.85 + (1 - macro) * 0.06 + (fineGrit - 0.5) * 0.07 + hairline * 0.05,
+          0.82,
+          0.97,
+        );
+
+        // Authentic weathered Suzhou yellow-stone palette:
+        // warm ochre-taupe (#b4a790), weathered mid taupe (#948772), cool weathered slate (#6d6558)
+        const ochreAmt = smoothstep(0.32, 0.76, ochrePatch * 0.65 + strata * 0.35);
+        const slateAmt = smoothstep(0.56, 0.86, slatePocket) * 0.56;
+
+        let rCol = 166 + (macro - 0.5) * 32 + (strata - 0.5) * 20 + (medGrain - 0.5) * 15;
+        let gCol = 154 + (macro - 0.5) * 29 + (strata - 0.5) * 18 + (medGrain - 0.5) * 14;
+        let bCol = 134 + (macro - 0.5) * 24 + (strata - 0.5) * 14 + (medGrain - 0.5) * 11;
+
+        // Blend warm sunlit ochre-taupe mineral wash (#b4a790 -> 180, 167, 144)
+        rCol = rCol * (1 - ochreAmt * 0.52) + 194 * (ochreAmt * 0.52);
+        gCol = gCol * (1 - ochreAmt * 0.52) + 179 * (ochreAmt * 0.52);
+        bCol = bCol * (1 - ochreAmt * 0.52) + 152 * (ochreAmt * 0.52);
+
+        // Blend cool weathered slate-taupe mineral patches (#6d6558 -> 109, 101, 88)
+        rCol = rCol * (1 - slateAmt) + 112 * slateAmt;
+        gCol = gCol * (1 - slateAmt) + 106 * slateAmt;
+        bCol = bCol * (1 - slateAmt) + 95 * slateAmt;
+
+        // Add subtle granite crystal tooth + very gentle low-contrast hairline rock fissure
+        const gritDelta = (fineGrit - 0.5) * 14 + micaSpeck * 0.65;
+        const crackMul = 1 - hairline * 0.14;
+        rCol = (rCol + gritDelta) * crackMul;
+        gCol = (gCol + gritDelta * 0.96) * crackMul;
+        bCol = (bCol + gritDelta * 0.9) * crackMul;
+
+        // Subtle organic weathered green-grey lichen patches (#89947c / #7b866f)
+        const lichenField = periodicFbm(u - 0.17, v + 0.29, 7, 3, 129.3);
+        const lichenEdge = periodicValNoise(u, v, 32, 151.7);
+        const lichenAmt = smoothstep(0.62, 0.82, lichenField * 0.78 + lichenEdge * 0.22) * 0.34;
+        if (lichenAmt > 0.005) {
+          rCol = rCol * (1 - lichenAmt) + 136 * lichenAmt;
+          gCol = gCol * (1 - lichenAmt) + 148 * lichenAmt;
+          bCol = bCol * (1 - lichenAmt) + 122 * lichenAmt;
+        }
+
+        const p = idx * 4;
+        dData[p] = clamp(Math.round(rCol), 72, 214);
+        dData[p + 1] = clamp(Math.round(gCol), 66, 204);
+        dData[p + 2] = clamp(Math.round(bCol), 58, 184);
+        dData[p + 3] = 255;
+
+        const rv = clamp(Math.round(rough[idx] * 255), 0, 255);
+        rData[p] = rv;
+        rData[p + 1] = rv;
+        rData[p + 2] = rv;
+        rData[p + 3] = 255;
+      }
     }
+
+    buildSobelNormalData(heights, nData, w, h, 2.1);
+
+    dCtx.putImageData(dImg, 0, 0);
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
   }
+
+  cachedFracturedYellowPbr = {
+    map: finalizePbrCanvasTexture(dCanvas, true, 2),
+    normalMap: finalizePbrCanvasTexture(nCanvas, false, 2),
+    roughnessMap: finalizePbrCanvasTexture(rCanvas, false, 2),
+  };
+  return cachedFracturedYellowPbr;
+}
+
+/**
+ * Generates a seamless 512x512 photographic sunlit pale silver-cream Taihu limestone PBR set:
+ * weathered pale limestone (#cfd2ca–#e4e4dc), delicate karst water-eroded micro-pockmarks (涡洞/皱),
+ * pale calcite mineral streaks, matte mineral roughness (0.84–0.92), and crisp balanced micro-normals.
+ */
+function getSunlitTaihuLimestoneTextureSet(): ProceduralRockPbr {
+  if (cachedTaihuLimestonePbr) return cachedTaihuLimestonePbr;
+
+  const w = 512;
+  const h = 512;
+  const heights = new Float32Array(w * h);
+  const rough = new Float32Array(w * h);
+
+  const makeCanvas = () => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+
+  const dCanvas = makeCanvas();
+  const nCanvas = makeCanvas();
+  const rCanvas = makeCanvas();
+  const dCtx = dCanvas.getContext('2d');
+  const nCtx = nCanvas.getContext('2d');
+  const rCtx = rCanvas.getContext('2d');
 
   if (dCtx && nCtx && rCtx) {
     const dImg = dCtx.createImageData(w, h);
@@ -2843,86 +3588,71 @@ function getFracturedYellowStoneTextureSet(): FracturedYellowPbr {
         const u = x / w;
         const idx = y * w + x;
 
-        // Domain-warped periodic Voronoi angular rock facets + hairline fracture joints (NO horizontal stripes!)
-        const warpU = u + (periodicFbm(u, v, 5, 2, 11.2) - 0.5) * 0.085;
-        const warpV = v + (periodicFbm(u, v, 5, 2, 37.8) - 0.5) * 0.085;
-        const gx = (((warpU % 1) + 1) % 1) * cellGrid;
-        const gy = (((warpV % 1) + 1) % 1) * cellGrid;
-        const ix = Math.floor(gx);
-        const iy = Math.floor(gy);
+        // Softly warped weathered limestone clouding + dissolved karst micro-pockmarks
+        const macro = periodicFbm(u, v, 5, 4, 3.7);
+        const wu = u + (macro - 0.5) * 0.14;
+        const wv = v - (periodicFbm(u, v, 5, 3, 19.3) - 0.5) * 0.14;
 
-        let d1 = 1e9;
-        let d2 = 1e9;
-        let bestCell = 0;
-        for (let oy = -1; oy <= 1; oy++) {
-          for (let ox = -1; ox <= 1; ox++) {
-            const nxCell = (((ix + ox) % cellGrid) + cellGrid) % cellGrid;
-            const nyCell = (((iy + oy) % cellGrid) + cellGrid) % cellGrid;
-            const cIdx = nyCell * cellGrid + nxCell;
-            const px = cellPtsX[cIdx] + (ix + ox - nxCell);
-            const py = cellPtsY[cIdx] + (iy + oy - nyCell);
-            const dist = Math.hypot(gx - px, gy - py);
-            if (dist < d1) {
-              d2 = d1;
-              d1 = dist;
-              bestCell = cIdx;
-            } else if (dist < d2) {
-              d2 = dist;
-            }
-          }
-        }
+        // Subtle karst water-dissolved micro-dimples (adds crisp pale-limestone pockmark tooth without coal mud)
+        const pitNoise1 = periodicFbm(wu, wv, 9, 3, 27.1);
+        const pitNoise2 = periodicFbm(wu * 1.4, wv * 1.4, 18, 2, 59.4);
+        const pit1 = smoothstep(0.64, 0.88, 1 - Math.abs(pitNoise1 - 0.5) * 2.2);
+        const pit2 = smoothstep(0.68, 0.92, 1 - Math.abs(pitNoise2 - 0.5) * 2.4);
+        const pit = clamp(pit1 * 0.58 + pit2 * 0.42, 0, 1);
 
-        // Sharp irregular diagonal hairline fracture cracks where Voronoi rock facets meet
-        const edgeDist = d2 - d1;
-        const crack = Math.exp(-Math.pow(edgeDist * 18, 2));
-        const facetStep = smoothstep(0.02, 0.14, edgeDist);
-
-        // Secondary diagonal shear hairline crack
-        const shearField = Math.abs(periodicFbm(u * 1.4 + v * 0.6, v * 1.2 - u * 0.5, 6, 3, 61.4) - 0.5);
-        const microCrack = Math.exp(-Math.pow(shearField * 34, 2)) * 0.65;
-
-        // Coarse mineral mottling + fine granite crystal grit
-        const mottle = periodicFbm(u, v, 6, 4, 21.5);
-        const ochrePatch = periodicFbm(u, v, 4, 3, 83.2);
-        const grit = periodicValNoise(u, v, 48, 41.9);
-        const fine = periodicValNoise(u, v, 96, 73.1);
+        // Pale chalky calcite streaks & fine porous limestone mineral grain
+        const calciteField = 1 - Math.abs(periodicFbm(wu * 0.9, wv * 1.35, 6, 3, 81.2) - 0.5) * 2;
+        const calcite = smoothstep(0.72, 0.96, calciteField);
+        const grain = periodicValNoise(u, v, 48, 33.9);
+        const micro = periodicValNoise(u, v, 112, 67.5);
+        const lichen = periodicFbm(u + 0.23, v - 0.17, 10, 3, 103.8);
 
         const hVal = clamp(
-          0.56 +
-            (facetStep - 0.5) * 0.24 +
-            (mottle - 0.5) * 0.28 +
-            (grit - 0.5) * 0.14 +
-            (fine - 0.5) * 0.06 -
-            crack * 0.36 -
-            microCrack * 0.2,
+          0.58 +
+            (macro - 0.5) * 0.34 -
+            pit * 0.24 +
+            calcite * 0.08 +
+            (grain - 0.5) * 0.12 +
+            (micro - 0.5) * 0.05,
           0,
           1,
         );
         heights[idx] = hVal;
-        rough[idx] = clamp(0.8 + crack * 0.14 + microCrack * 0.08 + (1 - mottle) * 0.08 + grit * 0.06, 0.74, 0.98);
+        rough[idx] = clamp(0.84 + pit * 0.065 + (1 - macro) * 0.03 + (grain - 0.5) * 0.04, 0.84, 0.93);
 
-        // Muted weathered Suzhou yellow-stone palette: stone grey-taupe (#a99b82) + subtle iron-ochre (#9a825c)
+        // Sunlit pale silver-cream Taihu limestone (#cfd2ca–#e4e4dc)
         const baseLum =
-          (174 + cellFacetLum[bestCell] * 0.65 + (mottle - 0.5) * 34 + (grit - 0.5) * 20 + (fine - 0.5) * 10) *
-          (1 - crack * 0.42 - microCrack * 0.22);
-        const warmShift = smoothstep(0.42, 0.78, ochrePatch);
+          220 +
+          (macro - 0.5) * 24 -
+          pit * 24 +
+          calcite * 13 +
+          (grain - 0.5) * 11 +
+          (micro - 0.5) * 5;
 
-        let rCol = baseLum * (1.02 + warmShift * 0.05);
-        let gCol = baseLum * (0.97 + warmShift * 0.01);
-        let bCol = baseLum * (0.86 - warmShift * 0.08);
+        let rCol = baseLum * 0.996;
+        let gCol = baseLum * 1.004;
+        let bCol = baseLum * 0.976;
 
-        // Subtle cool weathered granite-lichen flecks on high spots
-        if (mottle > 0.68 && crack < 0.15) {
-          const lf = Math.min(0.32, (mottle - 0.68) * 1.2);
-          rCol = rCol * (1 - lf) + 144 * lf;
-          gCol = gCol * (1 - lf) + 148 * lf;
-          bCol = bCol * (1 - lf) + 132 * lf;
+        // Subtle cool weathered mineral tint inside dissolved karst micro-dimples
+        if (pit > 0.05) {
+          const pCool = pit * 0.12;
+          rCol *= 1 - pCool * 0.35;
+          gCol *= 1 - pCool * 0.15;
+          bCol *= 1 + pCool * 0.1;
+        }
+
+        // Delicate weathered pale grey-green lichen flecks on dry exposed shoulders
+        if (lichen > 0.66 && pit < 0.32) {
+          const lf = clamp((lichen - 0.66) * 0.85, 0, 0.26);
+          rCol = rCol * (1 - lf) + 174 * lf;
+          gCol = gCol * (1 - lf) + 184 * lf;
+          bCol = bCol * (1 - lf) + 162 * lf;
         }
 
         const p = idx * 4;
-        dData[p] = clamp(Math.round(rCol), 42, 218);
-        dData[p + 1] = clamp(Math.round(gCol), 38, 212);
-        dData[p + 2] = clamp(Math.round(bCol), 34, 198);
+        dData[p] = clamp(Math.round(rCol), 140, 236);
+        dData[p + 1] = clamp(Math.round(gCol), 143, 238);
+        dData[p + 2] = clamp(Math.round(bCol), 138, 232);
         dData[p + 3] = 255;
 
         const rv = clamp(Math.round(rough[idx] * 255), 0, 255);
@@ -2933,57 +3663,19 @@ function getFracturedYellowStoneTextureSet(): FracturedYellowPbr {
       }
     }
 
-    // Sobel tangent-space normal map from fractured granite heightfield
-    const sampleH = (sx: number, sy: number) => heights[(((sy % h) + h) % h) * w + (((sx % w) + w) % w)];
-    const nStrength = 3.2;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const tl = sampleH(x - 1, y - 1);
-        const t = sampleH(x, y - 1);
-        const tr = sampleH(x + 1, y - 1);
-        const l = sampleH(x - 1, y);
-        const rH = sampleH(x + 1, y);
-        const bl = sampleH(x - 1, y + 1);
-        const b = sampleH(x, y + 1);
-        const br = sampleH(x + 1, y + 1);
-
-        const dX = (tr + 2 * rH + br - (tl + 2 * l + bl)) * nStrength;
-        const dY = (bl + 2 * b + br - (tl + 2 * t + tr)) * nStrength;
-        const nx = -dX;
-        const ny = -dY;
-        const nz = 1.0;
-        const inv = 1 / Math.hypot(nx, ny, nz);
-
-        const p = (y * w + x) * 4;
-        nData[p] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-        nData[p + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-        nData[p + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
-        nData[p + 3] = 255;
-      }
-    }
+    buildSobelNormalData(heights, nData, w, h, 2.45);
 
     dCtx.putImageData(dImg, 0, 0);
     nCtx.putImageData(nImg, 0, 0);
     rCtx.putImageData(rImg, 0, 0);
   }
 
-  const finalize = (canvas: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture => {
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2, 2);
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.anisotropy = 8;
-    tex.needsUpdate = true;
-    return tex;
+  cachedTaihuLimestonePbr = {
+    map: finalizePbrCanvasTexture(dCanvas, true, 2),
+    normalMap: finalizePbrCanvasTexture(nCanvas, false, 2),
+    roughnessMap: finalizePbrCanvasTexture(rCanvas, false, 2),
   };
-
-  cachedFracturedYellowPbr = {
-    map: finalize(dCanvas, true),
-    normalMap: finalize(nCanvas, false),
-    roughnessMap: finalize(rCanvas, false),
-  };
-  return cachedFracturedYellowPbr;
+  return cachedTaihuLimestonePbr;
 }
 
 function createVolumetricRockMaterial(
@@ -2996,31 +3688,30 @@ function createVolumetricRockMaterial(
       new THREE.MeshStandardMaterial({
         map: yellowTex.map,
         normalMap: yellowTex.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
+        normalScale: new THREE.Vector2(0.95, 0.95),
         roughnessMap: yellowTex.roughnessMap,
-        color: 0xf2ece0,
+        color: 0xfbf8f2,
         roughness: 0.9,
-        metalness: 0.02,
+        metalness: 0.015,
         vertexColors: true,
       }),
-      0.22,
+      0.24,
     );
   }
 
-  const taihuTex = getTaihuStoneTextureSet();
+  const taihuTex = getSunlitTaihuLimestoneTextureSet();
   return helpers.markWettable(
     new THREE.MeshStandardMaterial({
       map: taihuTex.map,
       normalMap: taihuTex.normalMap,
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: taihuTex.roughnessMap,
-      ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.4 } : {}),
-      color: 0xe8eeef,
-      roughness: 0.86,
-      metalness: 0.03,
+      color: 0xffffff,
+      roughness: 0.88,
+      metalness: 0.01,
       vertexColors: true,
     }),
-    0.2,
+    0.22,
   );
 }
 
@@ -3042,29 +3733,62 @@ export function buildVolumetricRockeryGroup(
   const snowMat = helpers.createSnowMaterial();
 
   if (variant === 'taihu_peak') {
-    // 1. Chamfered 3-tier octagonal Qing-stone Xumi pedestal (须弥座)
-    const pedMat = helpers.createStoneMaterial(0xcbd1d5);
-    const pedMesh = new THREE.Mesh(getTaihuPedestalGeometry(), pedMat);
-    parts.foundation.add(pedMesh);
+    const spireText = `${el.name ?? ''}${el.label ?? ''}${el.plaqueText ?? ''}`;
+    const isHeroSpire = /冠云|瑞云|庆云|峰|奇石/.test(spireText);
+    const isCanonicalGuanyun = /冠云/.test(spireText);
 
-    // 2. Volumetric 3D Surface-Nets karst peak with 5 curved through-tunnels
-    const rockGeo = getTaihuPeakGeometry(seedBucket, style);
-    const rockMesh = new THREE.Mesh(rockGeo, rockMat);
-    parts.timber.add(rockMesh);
+    if (isHeroSpire) {
+      // 1. Refined compact octagonal carved stone plinth + natural mossy limestone anchor collar
+      const pedMat = helpers.createStoneMaterial(0xd4d8d5);
+      const pedMesh = new THREE.Mesh(getGuanyunPedestalGeometry(), pedMat);
+      parts.foundation.add(pedMesh);
 
-    // 3. Conforming winter snow mantle on upper karst crest & shoulders
-    const snowGeo = getCachedSnowGeometry(
-      `snow_taihu_peak_${style}_${seedBucket}`,
-      rockGeo,
-      1.95,
-      0.56,
-      0.52,
-      0.036,
-    );
-    const snowMesh = new THREE.Mesh(snowGeo, snowMat);
-    snowMesh.userData.winterSnow = true;
-    snowMesh.visible = false;
-    parts.roof.add(snowMesh);
+      const collarMesh = new THREE.Mesh(getGuanyunCollarGeometry(seedBucket, style), rockMat);
+      parts.foundation.add(collarMesh);
+
+      // 2. Ultra-slender sculptural hero spire (height ~4.9m, pinched waist ~0.95m, 6 crisp sky-windows)
+      const rockGeo = getGuanyunSpireGeometry(seedBucket, style, isCanonicalGuanyun);
+      const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+      parts.timber.add(rockMesh);
+
+      // 3. Conforming winter snow mantle on upper cloud crest & overhanging shoulders
+      const snowGeo = getCachedSnowGeometry(
+        `snow_guanyun_${style}_${isCanonicalGuanyun ? 'canonical' : seedBucket}`,
+        rockGeo,
+        2.55,
+        0.56,
+        0.48,
+        0.036,
+      );
+      const snowMesh = new THREE.Mesh(snowGeo, snowMat);
+      snowMesh.userData.winterSnow = true;
+      snowMesh.visible = false;
+      parts.roof.add(snowMesh);
+    } else {
+      // 1. Chamfered 3-tier octagonal Qing-stone Xumi pedestal (须弥座)
+      const pedMat = helpers.createStoneMaterial(0xd2d6d4);
+      const pedMesh = new THREE.Mesh(getTaihuPedestalGeometry(), pedMat);
+      parts.foundation.add(pedMesh);
+
+      // 2. Volumetric 3D Surface-Nets karst peak with 5 curved through-tunnels
+      const rockGeo = getTaihuPeakGeometry(seedBucket, style);
+      const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+      parts.timber.add(rockMesh);
+
+      // 3. Conforming winter snow mantle on upper karst crest & shoulders
+      const snowGeo = getCachedSnowGeometry(
+        `snow_taihu_peak_${style}_${seedBucket}`,
+        rockGeo,
+        1.95,
+        0.56,
+        0.48,
+        0.036,
+      );
+      const snowMesh = new THREE.Mesh(snowGeo, snowMat);
+      snowMesh.userData.winterSnow = true;
+      snowMesh.visible = false;
+      parts.roof.add(snowMesh);
+    }
   } else if (variant === 'yellow_hill') {
     // 1. Embedded weathered stone steps ascending the front mountain gorge
     const stepMat = helpers.createStoneMaterial(0xb9b09f);
@@ -3155,4 +3879,18 @@ export function disposeVolumetricRockeryCache(): void {
 
   for (const geo of shorelineBoulderCache.values()) geo.dispose();
   shorelineBoulderCache.clear();
+
+  if (cachedFracturedYellowPbr) {
+    cachedFracturedYellowPbr.map.dispose();
+    cachedFracturedYellowPbr.normalMap.dispose();
+    cachedFracturedYellowPbr.roughnessMap.dispose();
+    cachedFracturedYellowPbr = null;
+  }
+
+  if (cachedTaihuLimestonePbr) {
+    cachedTaihuLimestonePbr.map.dispose();
+    cachedTaihuLimestonePbr.normalMap.dispose();
+    cachedTaihuLimestonePbr.roughnessMap.dispose();
+    cachedTaihuLimestonePbr = null;
+  }
 }

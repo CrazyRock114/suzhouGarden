@@ -102,14 +102,400 @@ function createPlasterMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.5, 0.5),
+    normalScale: new THREE.Vector2(0.38, 0.38),
     roughnessMap: tex.roughnessMap,
-    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.35 } : {}),
-    color: 0xfbf8f2,
-    roughness: 0.9,
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.22 } : {}),
+    color: 0xf6f3ec,
+    roughness: 0.86,
     metalness: 0.0,
   });
-  return markWettable(mat, 0.07);
+  return markWettable(mat, 0.06);
+}
+
+// ============================================================================
+// Local Cached Suzhou Museum Flamed-Granite Ink-Wash & Black-Pebble Textures
+// ============================================================================
+
+interface LocalStoneTextures {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+let cachedSuboInkGranite: LocalStoneTextures | null = null;
+let cachedSuboBlackPebble: LocalStoneTextures | null = null;
+
+function suboHash2(ix: number, iy: number, seed: number): number {
+  const n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function suboPeriodicNoise(u: number, v: number, freq: number, seed: number): number {
+  const x = (((u % 1) + 1) % 1) * freq;
+  const y = (((v % 1) + 1) % 1) * freq;
+  const x0 = Math.floor(x) % freq;
+  const y0 = Math.floor(y) % freq;
+  const x1 = (x0 + 1) % freq;
+  const y1 = (y0 + 1) % freq;
+  const fx = x - Math.floor(x);
+  const fy = y - Math.floor(y);
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const n00 = suboHash2(x0, y0, seed);
+  const n10 = suboHash2(x1, y0, seed);
+  const n01 = suboHash2(x0, y1, seed);
+  const n11 = suboHash2(x1, y1, seed);
+  return n00 + (n10 - n00) * sx + (n01 - n00 + (n00 - n10 - n01 + n11) * sx) * sy;
+}
+
+function suboFbm(u: number, v: number, baseFreq: number, octaves: number, seed: number): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let freq = baseFreq;
+  for (let o = 0; o < octaves; o++) {
+    sum += suboPeriodicNoise(u, v, freq, seed + o * 17.3) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return sum / norm;
+}
+
+function buildLocalNormalAndRoughness(
+  heights: Float32Array,
+  rough: Float32Array,
+  w: number,
+  h: number,
+  strength: number,
+  repeatX: number,
+  repeatY: number,
+  clampT: boolean,
+): { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = w;
+  nCanvas.height = h;
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = w;
+  rCanvas.height = h;
+  const nCtx = nCanvas.getContext('2d');
+  const rCtx = rCanvas.getContext('2d');
+
+  if (nCtx && rCtx) {
+    const nImg = nCtx.createImageData(w, h);
+    const rImg = rCtx.createImageData(w, h);
+    const nData = nImg.data;
+    const rData = rImg.data;
+    for (let y = 0; y < h; y++) {
+      const ym = clampT ? Math.max(0, y - 1) : (y - 1 + h) % h;
+      const yp = clampT ? Math.min(h - 1, y + 1) : (y + 1) % h;
+      for (let x = 0; x < w; x++) {
+        const xm = (x - 1 + w) % w;
+        const xp = (x + 1) % w;
+        const idx = y * w + x;
+        const dx = (heights[y * w + xp] - heights[y * w + xm]) * strength;
+        const dy = (heights[yp * w + x] - heights[ym * w + x]) * strength;
+        const inv = 1 / Math.hypot(-dx, -dy, 1);
+        const p = idx * 4;
+        nData[p] = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+        nData[p + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+        nData[p + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        nData[p + 3] = 255;
+
+        const rv = Math.max(20, Math.min(250, Math.round(rough[idx] * 255)));
+        rData[p] = rv;
+        rData[p + 1] = rv;
+        rData[p + 2] = rv;
+        rData[p + 3] = 255;
+      }
+    }
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+  }
+
+  const normalMap = new THREE.CanvasTexture(nCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  normalMap.repeat.set(repeatX, repeatY);
+  normalMap.colorSpace = THREE.NoColorSpace;
+  normalMap.anisotropy = 8;
+  normalMap.needsUpdate = true;
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  roughnessMap.repeat.set(repeatX, repeatY);
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+  roughnessMap.anisotropy = 8;
+  roughnessMap.needsUpdate = true;
+
+  return { normalMap, roughnessMap };
+}
+
+/**
+ * Seamless flamed-granite Mi-Fu ink-wash texture (ZERO brick mortar lines!):
+ * Deep weathered charcoal-grey top peaks organically fading into smoky mid-grey
+ * and pale silver-grey stone base.
+ */
+function getSuboGraniteInkWashTextures(): LocalStoneTextures | null {
+  if (cachedSuboInkGranite) return cachedSuboInkGranite;
+  if (typeof document === 'undefined') return null;
+
+  const w = 512;
+  const h = 512;
+  const heights = new Float32Array(w * h);
+  const rough = new Float32Array(w * h);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    const img = ctx.createImageData(w, h);
+    const data = img.data;
+    for (let y = 0; y < h; y++) {
+      // Canvas y=0 corresponds to UV v=1 (mountain peak top); y=h-1 corresponds to UV v=0 (base)
+      const vFromTop = y / (h - 1);
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const idx = y * w + x;
+
+        const broad = suboFbm(u, vFromTop, 4, 4, 11.4);
+        const strataWarp = suboFbm(u * 1.2, vFromTop * 0.7, 6, 3, 29.1);
+        const grain = suboFbm(u, vFromTop, 28, 3, 53.7);
+        const mica = suboPeriodicNoise(u, vFromTop, 96, 87.2);
+
+        // Organic Mi-Fu ink-wash vertical gradient: dark charcoal crest -> smoky mid -> misty pale base
+        const inkT = Math.max(0, Math.min(1, vFromTop + (broad - 0.5) * 0.24 + (strataWarp - 0.5) * 0.08));
+        // Subtle natural flamed-granite layered mineral strata (curved diagonal geological veining)
+        const strataPhase = (vFromTop * 5.2 + u * 1.4 + strataWarp * 1.35) * Math.PI * 2;
+        const strata = Math.sin(strataPhase) * 0.5 + 0.5;
+        const bandDarken = Math.pow(strata, 2.2) * 14;
+
+        // Top peak (inkT=0): ~58-68 charcoal-ink; Mid (inkT=0.5): ~112-128 smoky grey; Base (inkT=1): ~158-174 pale silver-grey
+        const baseLum = 58 + Math.pow(inkT, 0.86) * 112;
+        const speckle = (grain - 0.5) * 24 + (mica - 0.5) * 18 - bandDarken;
+        const warmDrift = (broad - 0.48) * 10;
+
+        const r = Math.max(36, Math.min(198, Math.round(baseLum + speckle + warmDrift * 0.55)));
+        const g = Math.max(38, Math.min(200, Math.round(baseLum + speckle + warmDrift * 0.35 + 1.5)));
+        const b = Math.max(40, Math.min(204, Math.round(baseLum + speckle - warmDrift * 0.25 + 4)));
+
+        const p = idx * 4;
+        data[p] = r;
+        data[p + 1] = g;
+        data[p + 2] = b;
+        data[p + 3] = 255;
+
+        heights[idx] = broad * 0.44 + strata * 0.2 + grain * 0.24 + mica * 0.12;
+        rough[idx] = Math.max(0.68, Math.min(0.94, 0.78 + (1 - grain) * 0.1 + (1 - inkT) * 0.04));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+
+  const { normalMap, roughnessMap } = buildLocalNormalAndRoughness(
+    heights,
+    rough,
+    w,
+    h,
+    1.65,
+    1,
+    1,
+    true,
+  );
+
+  cachedSuboInkGranite = { map, normalMap, roughnessMap };
+  return cachedSuboInkGranite;
+}
+
+/**
+ * Seamless fine crushed dark black-pebble gravel bed texture (#26292b)
+ * matching Suzhou Museum's iconic pebble shoal beneath 片石假山.
+ */
+function getSuboBlackPebbleTextures(): LocalStoneTextures | null {
+  if (cachedSuboBlackPebble) return cachedSuboBlackPebble;
+  if (typeof document === 'undefined') return null;
+
+  const w = 512;
+  const h = 512;
+  const heights = new Float32Array(w * h);
+  const rough = new Float32Array(w * h);
+  heights.fill(0.18);
+  rough.fill(0.9);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    // Deep charcoal crushed-gravel bed ground
+    ctx.fillStyle = '#232628';
+    ctx.fillRect(0, 0, w, h);
+
+    // Deterministic seeded PRNG for ~3,200 fine overlapping black/slate pebbles
+    let s = 20260419 >>> 0;
+    const rand = () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    const pebblePalette = [
+      '#1b1e20',
+      '#222629',
+      '#282c2f',
+      '#303539',
+      '#383d42',
+      '#43484d',
+      '#51565b',
+    ];
+
+    for (let i = 0; i < 3200; i++) {
+      const cx = rand() * w;
+      const cy = rand() * h;
+      const rx = 2.0 + rand() * 3.8;
+      const ry = 1.6 + rand() * 3.1;
+      const rot = rand() * Math.PI;
+      const colRoll = rand();
+      const colIdx =
+        colRoll < 0.14
+          ? 0
+          : colRoll < 0.34
+            ? 1
+            : colRoll < 0.56
+              ? 2
+              : colRoll < 0.76
+                ? 3
+                : colRoll < 0.89
+                  ? 4
+                  : colRoll < 0.96
+                    ? 5
+                    : 6;
+      const fill = pebblePalette[colIdx];
+      const pebbleH = 0.45 + rand() * 0.52;
+      const pebbleR = 0.62 + rand() * 0.24;
+
+      // Wrap across tile edges for seamless tiling
+      const offsetsX = [0];
+      const offsetsY = [0];
+      if (cx < rx + 2) offsetsX.push(w);
+      else if (cx > w - rx - 2) offsetsX.push(-w);
+      if (cy < ry + 2) offsetsY.push(h);
+      else if (cy > h - ry - 2) offsetsY.push(-h);
+
+      for (const ox of offsetsX) {
+        for (const oy of offsetsY) {
+          const px = cx + ox;
+          const py = cy + oy;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(10, 12, 14, 0.42)';
+          ctx.lineWidth = 0.75;
+          ctx.stroke();
+          // Subtle top-left crystalline pebble glint
+          ctx.beginPath();
+          ctx.ellipse(-rx * 0.24, -ry * 0.24, rx * 0.34, ry * 0.28, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(210, 218, 224, 0.09)';
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Stamp dome height into heightmap for crisp pebble normal lighting
+      const rad = Math.ceil(Math.max(rx, ry));
+      const ix0 = Math.floor(cx) - rad;
+      const ix1 = Math.floor(cx) + rad;
+      const iy0 = Math.floor(cy) - rad;
+      const iy1 = Math.floor(cy) + rad;
+      const cosR = Math.cos(-rot);
+      const sinR = Math.sin(-rot);
+      for (let py = iy0; py <= iy1; py++) {
+        const wy = ((py % h) + h) % h;
+        const dy = py - cy;
+        for (let px = ix0; px <= ix1; px++) {
+          const wx = ((px % w) + w) % w;
+          const dx = px - cx;
+          const lx = (dx * cosR - dy * sinR) / rx;
+          const ly = (dx * sinR + dy * cosR) / ry;
+          const d2 = lx * lx + ly * ly;
+          if (d2 < 1.0) {
+            const dome = Math.sqrt(1 - d2) * pebbleH;
+            const idx = wy * w + wx;
+            if (dome > heights[idx]) {
+              heights[idx] = dome;
+              rough[idx] = pebbleR;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3.5, 2.0);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  map.needsUpdate = true;
+
+  const { normalMap, roughnessMap } = buildLocalNormalAndRoughness(
+    heights,
+    rough,
+    w,
+    h,
+    2.6,
+    3.5,
+    2.0,
+    false,
+  );
+
+  cachedSuboBlackPebble = { map, normalMap, roughnessMap };
+  return cachedSuboBlackPebble;
+}
+
+function createSuboWhiteWallMaterial(): THREE.MeshStandardMaterial {
+  const tex = getPlasterTextureSet();
+  const mat = new THREE.MeshStandardMaterial({
+    normalMap: tex.normalMap,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+    color: 0xf7f5ef,
+    roughness: 0.87,
+    metalness: 0.0,
+  });
+  return markWettable(mat, 0.05);
+}
+
+function createSuboSmoothGraniteMaterial(tint = 0xd2d6d9): THREE.MeshStandardMaterial {
+  const ink = getSuboGraniteInkWashTextures();
+  const mat = new THREE.MeshStandardMaterial({
+    ...(ink
+      ? {
+          normalMap: ink.normalMap,
+          normalScale: new THREE.Vector2(0.24, 0.24),
+          roughnessMap: ink.roughnessMap,
+        }
+      : {}),
+    color: tint,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  return markWettable(mat, 0.16);
 }
 
 function createStoneMaterial(tint = 0xd6dadc): THREE.MeshStandardMaterial {
@@ -127,13 +513,17 @@ function createStoneMaterial(tint = 0xd6dadc): THREE.MeshStandardMaterial {
 }
 
 function createSuboTrimMaterial(): THREE.MeshStandardMaterial {
-  const tex = getQingStoneTextureSet();
+  const ink = getSuboGraniteInkWashTextures();
   const mat = new THREE.MeshStandardMaterial({
-    normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    color: 0x353b42,
-    roughness: 0.46,
-    metalness: 0.24,
+    ...(ink
+      ? {
+          normalMap: ink.normalMap,
+          normalScale: new THREE.Vector2(0.16, 0.16),
+        }
+      : {}),
+    color: 0x31373d,
+    roughness: 0.44,
+    metalness: 0.22,
   });
   return markWettable(mat, 0.14);
 }
@@ -853,10 +1243,15 @@ function addPlaqueBoard(
   width = 1.45,
   height = 0.52,
   rotY = 0,
+  opts?: { scaleFactor?: number; tiltX?: number },
 ) {
   if (!text || !text.trim()) return;
   const { key, texture } = acquirePlaqueTexture(text);
   parts.plaqueKeys.push(key);
+
+  const scaleFactor = opts?.scaleFactor ?? 0.78;
+  const w = width * scaleFactor;
+  const h = height * scaleFactor;
 
   const boardMat = markWettable(
     new THREE.MeshStandardMaterial({
@@ -874,10 +1269,10 @@ function addPlaqueBoard(
     0.12,
   );
   const materials = [backMat, backMat, backMat, backMat, boardMat, backMat];
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.06), materials);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.048), materials);
   mesh.position.set(x, y, z);
   mesh.rotation.y = rotY;
-  mesh.rotation.x = 0.16;
+  mesh.rotation.x = opts?.tiltX ?? 0.15;
   mesh.userData.isSignboard = true;
   parts.timber.add(mesh);
 }
@@ -1169,22 +1564,169 @@ function buildSuboGeometricBuilding(
   wallH: number,
 ): THREE.Group {
   const parts = createStructuralContainer();
-  const plasterMat = createPlasterMaterial();
+  const plasterMat = createSuboWhiteWallMaterial();
   const trimMat = createSuboTrimMaterial();
-  const stoneMat = createStoneMaterial(0xc6cbce);
+  const stoneMat = createSuboSmoothGraniteMaterial(0xd2d6d8);
+  const darkCurbMat = createSuboSmoothGraniteMaterial(0x4b5156);
   const snowMat = createSnowMaterial();
 
-  const plinthH = 0.34;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, plinthH, d + 0.65), stoneMat);
-  base.position.y = plinthH / 2;
-  parts.foundation.add(base);
+  const roofSlopeMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      color: 0x343a40,
+      roughness: 0.6,
+      metalness: 0.2,
+      side: THREE.DoubleSide,
+    }),
+    0.18,
+  );
+  const skylightGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xebf1f3,
+    roughness: 0.22,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    emissive: new THREE.Color(0xffe1b0),
+    emissiveIntensity: 0.0,
+  });
+  skylightGlassMat.userData.baseOpacity = 0.42;
+  skylightGlassMat.userData.alwaysTransparent = true;
+  skylightGlassMat.userData.windowGlow = true;
 
-  // Geometric step slab
-  const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.4, w * 0.5), plinthH * 0.5, 0.45), stoneMat);
-  step.position.set(0, plinthH * 0.25, d / 2 + 0.52);
+  // Sleek I.M. Pei Octagonal Water Pavilion (几何八角水亭 — open, airy, ZERO classical plaque!)
+  if (isPavilion && el.kind === 'pavilion_hex') {
+    const sides = 8;
+    const radius = 1.92;
+    const plinthH = 0.26;
+    const roofBaseY = plinthH + wallH;
+    const roofH = 1.18;
+
+    // Minimalist octagonal pale granite deck + crisp dark granite edge border
+    const deck = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius + 0.36, radius + 0.42, plinthH, sides),
+      stoneMat,
+    );
+    deck.position.y = plinthH / 2;
+    deck.rotation.y = Math.PI / sides;
+    const edgeRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius + 0.45, radius + 0.47, 0.08, sides),
+      darkCurbMat,
+    );
+    edgeRim.position.y = plinthH - 0.03;
+    edgeRim.rotation.y = Math.PI / sides;
+    parts.foundation.add(deck, edgeRim);
+
+    // 8 slim square charcoal steel/granite columns around perimeter (completely open!)
+    const colPts: [number, number][] = [];
+    for (let i = 0; i < sides; i++) {
+      const ang = (i / sides) * Math.PI * 2 + Math.PI / sides;
+      const cx = Math.cos(ang) * (radius - 0.06);
+      const cz = Math.sin(ang) * (radius - 0.06);
+      colPts.push([cx, cz]);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.11, wallH, 0.11), trimMat);
+      col.position.set(cx, plinthH + wallH / 2, cz);
+      col.rotation.y = -ang;
+      parts.timber.add(col);
+    }
+
+    // Crisp octagonal dark steel eave tie-beams + slim inner geometric low granite bench
+    for (let i = 0; i < sides; i++) {
+      const [x1, z1] = colPts[i];
+      const [x2, z2] = colPts[(i + 1) % sides];
+      const segLen = Math.hypot(x2 - x1, z2 - z1) + 0.08;
+      const segAng = Math.atan2(x2 - x1, z2 - z1);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, segLen), trimMat);
+      beam.position.set((x1 + x2) / 2, roofBaseY - 0.06, (z1 + z2) / 2);
+      beam.rotation.y = segAng;
+      parts.timber.add(beam);
+    }
+
+    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.36, sides), stoneMat);
+    bench.position.y = plinthH + 0.18;
+    bench.rotation.y = Math.PI / sides;
+    parts.timber.add(bench);
+
+    // Crisp white plaster ceiling soffit + dark steel-framed octagonal skylight pyramid roof
+    const soffit = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.56, radius + 0.28, 0.1, sides),
+      plasterMat,
+    );
+    soffit.position.y = roofBaseY + 0.04;
+    soffit.rotation.y = Math.PI / sides;
+    parts.roof.add(soffit);
+
+    const fascia = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius + 0.54, radius + 0.58, 0.11, sides),
+      trimMat,
+    );
+    fascia.position.y = roofBaseY + 0.05;
+    fascia.rotation.y = Math.PI / sides;
+    parts.roof.add(fascia);
+
+    const roofR = radius + 0.52;
+    const roofCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, roofR, roofH, sides, 1, true),
+      roofSlopeMat,
+    );
+    roofCone.position.y = roofBaseY + 0.08 + roofH / 2;
+    roofCone.rotation.y = Math.PI / sides;
+    parts.roof.add(roofCone);
+
+    // Radial crisp steel hip ribs converging to octagonal glass skylight lantern
+    for (let i = 0; i < sides; i++) {
+      const ang = (i / sides) * Math.PI * 2 + Math.PI / sides;
+      const start = new THREE.Vector3(Math.cos(ang) * 0.46, roofBaseY + roofH + 0.08, Math.sin(ang) * 0.46);
+      const end = new THREE.Vector3(Math.cos(ang) * roofR, roofBaseY + 0.09, Math.sin(ang) * roofR);
+      const ribLen = start.distanceTo(end);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, ribLen), trimMat);
+      rib.position.copy(start).add(end).multiplyScalar(0.5);
+      rib.lookAt(end);
+      parts.roof.add(rib);
+    }
+
+    const skylightFrame = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.48, 0.52, 0.14, sides),
+      trimMat,
+    );
+    skylightFrame.position.y = roofBaseY + roofH + 0.12;
+    skylightFrame.rotation.y = Math.PI / sides;
+    const skylightPane = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.44, 0.24, sides),
+      skylightGlassMat,
+    );
+    skylightPane.position.y = roofBaseY + roofH + 0.26;
+    skylightPane.rotation.y = Math.PI / sides;
+    parts.roof.add(skylightFrame, skylightPane);
+
+    const snowCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, roofR * 0.96, roofH, sides, 1, true),
+      snowMat,
+    );
+    snowCone.position.y = roofBaseY + 0.12 + roofH / 2;
+    snowCone.rotation.y = Math.PI / sides;
+    snowCone.userData.winterSnow = true;
+    snowCone.visible = false;
+    parts.roof.add(snowCone);
+
+    // NO classical gold-bordered wood plaque on I.M. Pei modern pavilion!
+    enableShadows(parts.root);
+    return parts.root;
+  }
+
+  const plinthH = 0.28;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.62, plinthH, d + 0.62), stoneMat);
+  base.position.y = plinthH / 2;
+  const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.68, 0.06, d + 0.68), darkCurbMat);
+  baseTrim.position.y = plinthH - 0.02;
+  parts.foundation.add(base, baseTrim);
+
+  // Clean minimalist step slab
+  const step = new THREE.Mesh(new THREE.BoxGeometry(Math.min(2.2, w * 0.48), plinthH * 0.48, 0.42), stoneMat);
+  step.position.set(0, plinthH * 0.24, d / 2 + 0.5);
   parts.foundation.add(step);
 
-  // Crisp charcoal-granite / steel corner columns & horizontal lintels
+  // Slim square dark charcoal steel/granite corner columns & lintels
   const colPts: [number, number][] = [
     [-w / 2, -d / 2],
     [w / 2, -d / 2],
@@ -1192,35 +1734,30 @@ function buildSuboGeometricBuilding(
     [w / 2, d / 2],
   ];
   for (const [cx, cz] of colPts) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.18, wallH, 0.18), trimMat);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.14, wallH, 0.14), trimMat);
     col.position.set(cx, plinthH + wallH / 2, cz);
     parts.timber.add(col);
   }
 
-  // Crisp perimeter dark-granite cornice frame
-  const fBeam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.14, 0.16), trimMat);
-  fBeam.position.set(0, plinthH + wallH - 0.07, d / 2);
+  // Crisp perimeter dark-steel cornice frame
+  const fBeam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.12, 0.14), trimMat);
+  fBeam.position.set(0, plinthH + wallH - 0.06, d / 2);
   const bBeam = fBeam.clone();
   bBeam.position.z = -d / 2;
-  const lBeam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, d + 0.26), trimMat);
-  lBeam.position.set(-w / 2, plinthH + wallH - 0.07, 0);
+  const lBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, d + 0.22), trimMat);
+  lBeam.position.set(-w / 2, plinthH + wallH - 0.06, 0);
   const rBeam = lBeam.clone();
   rBeam.position.x = w / 2;
   parts.timber.add(fBeam, bBeam, lBeam, rBeam);
 
-  // Clean white plaster walls with geometric framed apertures
+  // Clean pristine white plaster walls with geometric framed apertures
   if (isPavilion) {
-    // Open geometric lakeside pavilion with sleek stone bench & geometric framing wall behind
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, 0.22), plasterMat);
-    backWall.position.set(0, plinthH + wallH / 2, -d / 2);
-    parts.lattice.add(backWall);
-
-    // Geometric granite bench inside
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.42, 0.52), stoneMat);
-    bench.position.set(0, plinthH + 0.21, -d * 0.12);
+    // Open minimalist stone bench (no heavy wall slab blocking views)
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, 0.38, 0.46), stoneMat);
+    bench.position.set(0, plinthH + 0.19, 0);
     parts.timber.add(bench);
   } else {
-    // Crisp white side walls + see-through minimalist dark-bronze mullion glass screens
+    // Crisp white plaster side walls + see-through minimalist dark-steel mullion glass screens
     for (const dir of [-1, 1]) {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, wallH, d - 0.12), plasterMat);
       sideWall.position.set(dir * (w / 2 - 0.04), plinthH + wallH / 2, 0);
@@ -1229,45 +1766,49 @@ function buildSuboGeometricBuilding(
 
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0xe9eef0,
-      roughness: 0.22,
+      roughness: 0.2,
       metalness: 0.12,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.22,
       depthWrite: false,
       side: THREE.DoubleSide,
       emissive: new THREE.Color(0xffcf88),
       emissiveIntensity: 0.0,
     });
-    glassMat.userData.baseOpacity = 0.24;
+    glassMat.userData.baseOpacity = 0.22;
     glassMat.userData.alwaysTransparent = true;
     glassMat.userData.windowGlow = true;
 
     for (const sz of [-d / 2 + 0.04, d / 2 - 0.04]) {
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.36, wallH - 0.22), glassMat);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.32, wallH - 0.2), glassMat);
       glass.position.set(0, plinthH + wallH / 2, sz);
       parts.lattice.add(glass);
 
-      // Minimalist geometric vertical mullions + octagonal/diamond accent
       const mulCount = 5;
       for (let m = 0; m < mulCount; m++) {
-        const mx = -w / 2 + 0.3 + (m / (mulCount - 1)) * (w - 0.6);
-        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.05, wallH - 0.18, 0.06), trimMat);
+        const mx = -w / 2 + 0.28 + (m / (mulCount - 1)) * (w - 0.56);
+        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.045, wallH - 0.16, 0.055), trimMat);
         mul.position.set(mx, plinthH + wallH / 2, sz);
         parts.lattice.add(mul);
       }
+      // Subtle modern horizontal steel transom bar
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(w - 0.26, 0.045, 0.055), trimMat);
+      transom.position.set(0, plinthH + wallH * 0.74, sz);
+      parts.lattice.add(transom);
     }
   }
 
-  // Minimalist geometric pitched pyramid/hip roof (clean slate facets + dark metal ridge ribs)
+  // Minimalist geometric pitched slate roof + white soffit + steel skylight ridge
   const roofBaseY = plinthH + wallH;
-  const roofH = isPavilion ? 1.28 : 1.38;
-  const rw = w + 0.9;
-  const rd = d + 0.9;
+  const roofH = isPavilion ? 1.15 : 1.32;
+  const rw = w + 0.85;
+  const rd = d + 0.85;
 
-  // Geometric stepped roof planes (flat clean facets with granite fascia)
-  const fascia = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.12, rd), trimMat);
-  fascia.position.y = roofBaseY + 0.06;
-  parts.roof.add(fascia);
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.11, rd), trimMat);
+  fascia.position.y = roofBaseY + 0.055;
+  const soffit = new THREE.Mesh(new THREE.BoxGeometry(rw - 0.16, 0.05, rd - 0.16), plasterMat);
+  soffit.position.y = roofBaseY - 0.01;
+  parts.roof.add(fascia, soffit);
 
   const buildGeometricRoofGeo = (yOff: number, s = 1.0): THREE.BufferGeometry => {
     const hw = (rw * s) / 2;
@@ -1303,34 +1844,22 @@ function buildSuboGeometricBuilding(
     return geo;
   };
 
-  const roofSlopeMat = markWettable(
-    new THREE.MeshStandardMaterial({
-      color: 0x3b4248,
-      roughness: 0.65,
-      metalness: 0.18,
-      side: THREE.DoubleSide,
-    }),
-    0.2,
-  );
   parts.roof.add(new THREE.Mesh(buildGeometricRoofGeo(0), roofSlopeMat));
 
-  // Signature Pei dark-steel geometric skylight diamond/ridge cap
-  const cap = new THREE.Mesh(
-    new THREE.BoxGeometry(isPavilion ? 0.55 : rw * 0.42, 0.12, 0.55),
-    trimMat,
-  );
+  // Signature Pei dark-steel geometric skylight ridge lantern
+  const capW = isPavilion ? 0.56 : rw * 0.42;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(capW, 0.1, 0.54), trimMat);
   cap.position.y = roofBaseY + roofH + 0.04;
-  parts.roof.add(cap);
+  const skylight = new THREE.Mesh(new THREE.BoxGeometry(capW * 0.86, 0.16, 0.42), skylightGlassMat);
+  skylight.position.y = roofBaseY + roofH + 0.14;
+  parts.roof.add(cap, skylight);
 
   const snow = new THREE.Mesh(buildGeometricRoofGeo(0.04, 0.96), snowMat);
   snow.userData.winterSnow = true;
   snow.visible = false;
   parts.roof.add(snow);
 
-  if (el.plaqueText) {
-    addPlaqueBoard(parts, el.plaqueText, 0, roofBaseY - 0.25, d / 2 + 0.12, 1.35, 0.42, 0);
-  }
-
+  // NO classical gold-bordered wood plaque on I.M. Pei modern architecture!
   enableShadows(parts.root);
   return parts.root;
 }
@@ -1550,25 +2079,49 @@ function buildRectangularHall(
     base.position.y = plinthH / 2;
     parts.foundation.add(base);
 
+    // Crisp carved stone terrace coping lip (台明压顶线脚) & low edge curbs
+    const copeMat = createStoneMaterial(0xe0e3e4);
+    const coping = new THREE.Mesh(
+      new THREE.BoxGeometry(effW + terracePad + 0.14, 0.075, effD + terracePad + 0.14),
+      copeMat,
+    );
+    coping.position.y = plinthH - 0.025;
+    parts.foundation.add(coping);
+
+    const stepW = Math.min(2.6, effW * 0.45);
+    const frontEdgeZ = effD / 2 + terracePad * 0.46;
+    const wingLen = Math.max(0.45, (effW + terracePad - stepW) * 0.46);
+    for (const sx of [-1, 1]) {
+      const curbH = isGrand ? 0.44 : 0.18;
+      const wingCenterX = sx * (stepW / 2 + wingLen / 2 + 0.08);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(wingLen, curbH, 0.11), copeMat);
+      curb.position.set(wingCenterX, plinthH + curbH / 2, frontEdgeZ);
+      parts.foundation.add(curb);
+
+      // Corner carved stone post (角望柱) & stair cheek block (抱鼓垂带)
+      const cornerPost = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, curbH + 0.12, 0.14),
+        copeMat,
+      );
+      cornerPost.position.set(sx * (effW / 2 + terracePad * 0.46), plinthH + (curbH + 0.12) / 2, frontEdgeZ);
+      const cheekPost = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, curbH + 0.1, 0.14),
+        copeMat,
+      );
+      cheekPost.position.set(sx * (stepW / 2 + 0.08), plinthH + (curbH + 0.1) / 2, frontEdgeZ);
+      parts.foundation.add(cornerPost, cheekPost);
+    }
+
     // Front stone steps (踏跺)
     const stepCount = isGrand ? 4 : 3;
     for (let s = 0; s < stepCount; s++) {
       const sh = plinthH * ((stepCount - s) / stepCount);
       const step = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.min(2.6, effW * 0.45), sh, 0.28),
+        new THREE.BoxGeometry(stepW, sh, 0.28),
         stoneMat,
       );
       step.position.set(0, sh / 2, effD / 2 + terracePad * 0.5 + s * 0.24 + 0.12);
       parts.foundation.add(step);
-    }
-
-    // Grand courtyard terrace balustrades (月台石栏杆)
-    if (isGrand) {
-      for (const sx of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(effW * 0.28, 0.44, 0.12), stoneMat);
-        rail.position.set(sx * (effW * 0.36), plinthH + 0.22, effD / 2 + terracePad * 0.45);
-        parts.foundation.add(rail);
-      }
     }
   }
 
@@ -2001,6 +2554,38 @@ function buildPolygonalPavilion(el: GardenElement, sides: 4 | 6): THREE.Group {
   plinth.rotation.y = Math.PI / sides;
   parts.foundation.add(plinth);
 
+  // Carved pale Qing-stone coping rim & low terrace balustrade curb (台明压顶石栏)
+  const copeMat = createStoneMaterial(0xe0e3e4);
+  const plinthCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.42, radius + 0.44, 0.07, sides),
+    copeMat,
+  );
+  plinthCap.position.y = plinthH - 0.02;
+  plinthCap.rotation.y = Math.PI / sides;
+  parts.foundation.add(plinthCap);
+
+  const rimR = radius + 0.36;
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2 + Math.PI / sides;
+    const a1 = ((i + 1) / sides) * Math.PI * 2 + Math.PI / sides;
+    const x0 = Math.cos(a0) * rimR;
+    const z0 = Math.sin(a0) * rimR;
+    const x1 = Math.cos(a1) * rimR;
+    const z1 = Math.sin(a1) * rimR;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, 0.11), copeMat);
+    post.position.set(x0, plinthH + 0.12, z0);
+    parts.foundation.add(post);
+
+    const midZ = (z0 + z1) * 0.5;
+    if (midZ < radius * 0.72) {
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, segLen), copeMat);
+      curb.position.set((x0 + x1) * 0.5, plinthH + 0.075, midZ);
+      curb.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      parts.foundation.add(curb);
+    }
+  }
+
   const step = new THREE.Mesh(new THREE.BoxGeometry(1.15, plinthH * 0.5, 0.46), stoneMat);
   step.position.set(0, plinthH * 0.25, radius + 0.45);
   parts.foundation.add(step);
@@ -2413,14 +2998,411 @@ function buildStoneBoat(el: GardenElement): THREE.Group {
   return parts.root;
 }
 
+/**
+ * Gracefully arched covered water corridor-bridge (e.g. 拙政园 小飞虹):
+ * - Slim Qing-stone piers descending into the pond
+ * - Gently parabolically arched timber bridge deck & curved vermilion fascia
+ * - Ornate delicate carved vermilion fretwork balustrades following the arch
+ * - Slender timber columns + dark carved hanging filigree frieze (挂落) under curved eaves
+ * - Doubly-curved arched dark-tile Juanpeng roof with exposed rafters & drip-eave bead
+ * - Tasteful smaller recessed plaque tucked beneath the central inner eave beam (0.68× scale)
+ */
+function buildArchedWaterCorridor(el: GardenElement): THREE.Group {
+  const parts = createStructuralContainer();
+  const catalog = ELEMENT_CATALOG_BY_KIND[el.kind];
+  const labelBlob = `${el.name ?? ''} ${el.label ?? ''} ${el.plaqueText ?? ''}`;
+  const isFeihong = /飞虹|廊桥|桥/.test(labelBlob);
+
+  const timberFinish = el.timberFinish ?? catalog.defaultTimberFinish ?? 'vermilion';
+  const railTimberMat = createTimberMaterial(isFeihong ? 'vermilion' : timberFinish);
+  // Real 小飞虹 features dark chestnut-lacquered columns & upper carved 挂落 paired with glowing vermilion balustrades!
+  const structTimberMat = createTimberMaterial(isFeihong ? 'chestnut' : timberFinish);
+  const stoneMat = createStoneMaterial(0xc6cbcd);
+  const tileMat = createRoofTileMaterial();
+  const ridgeMat = createRidgeMaterial();
+  const snowMat = createSnowMaterial();
+
+  const span = isFeihong ? 7.6 : 6.4;
+  const halfSpan = span / 2;
+  const width = isFeihong ? 2.05 : 1.92;
+  const halfW = width / 2;
+  const deckBaseY = 0.52;
+  const archRise = isFeihong ? 0.52 : 0.36;
+  const colH = 2.24;
+
+  const archY = (x: number): number => {
+    const nx = Math.min(1, Math.abs(x) / halfSpan);
+    return deckBaseY + (1 - nx * nx) * archRise;
+  };
+
+  // Helper to build a curved extruded ribbon beam in the XY plane extruded along Z
+  const buildArchedStripGeo = (
+    x0: number,
+    x1: number,
+    yOffBot: number,
+    yOffTop: number,
+    depthZ: number,
+    segs = 20,
+  ): THREE.BufferGeometry => {
+    const sh = new THREE.Shape();
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const x = x0 + (x1 - x0) * t;
+      const y = archY(x) + yOffBot;
+      if (i === 0) sh.moveTo(x, y);
+      else sh.lineTo(x, y);
+    }
+    for (let i = segs; i >= 0; i--) {
+      const t = i / segs;
+      const x = x0 + (x1 - x0) * t;
+      sh.lineTo(x, archY(x) + yOffTop);
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: depthZ, bevelEnabled: false });
+    geo.translate(0, 0, -depthZ / 2);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // Helper to build a curved vertical alpha-tested fretwork quad strip along a bay [x0..x1]
+  const buildArchedFretStripGeo = (
+    x0: number,
+    x1: number,
+    yOffBot: number,
+    yOffTop: number,
+    zPos: number,
+    uRepeat: number,
+    segs = 8,
+  ): THREE.BufferGeometry => {
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const x = x0 + (x1 - x0) * t;
+      const ay = archY(x);
+      positions.push(x, ay + yOffBot, zPos);
+      uvs.push(t * uRepeat, 0);
+      positions.push(x, ay + yOffTop, zPos);
+      uvs.push(t * uRepeat, 1);
+    }
+    for (let i = 0; i < segs; i++) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // --- 1. SLIM STONE PIERS & CAP LINTELS DESCENDING INTO POND (Aligned beneath 4 column pairs = 3 bays!) ---
+  const colXs = [-halfSpan * 0.92, -halfSpan * 0.34, halfSpan * 0.34, halfSpan * 0.92];
+  for (const px of colXs) {
+    const topY = archY(px) - 0.13;
+    const pierH = topY + 0.92;
+    const isInner = Math.abs(px) < halfSpan * 0.6;
+    const pierW = isInner ? 0.21 : 0.26;
+    for (const pz of [-halfW * 0.78, halfW * 0.78]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(pierW, pierH, pierW), stoneMat);
+      pier.position.set(px, topY - pierH / 2, pz);
+      parts.foundation.add(pier);
+    }
+    // Transverse stone lintel cap supporting arched bridge stringers
+    const lintel = new THREE.Mesh(
+      new THREE.BoxGeometry(pierW + 0.06, 0.12, width + 0.08),
+      stoneMat,
+    );
+    lintel.position.set(px, topY - 0.06, 0);
+    parts.foundation.add(lintel);
+  }
+
+  // --- 2. ARCHED TIMBER DECK & CURVED VERMILION SIDE FASCIA BEAMS ---
+  const deckGeo = buildArchedStripGeo(-halfSpan, halfSpan, -0.14, 0.0, width + 0.04, 24);
+  parts.foundation.add(new THREE.Mesh(deckGeo, structTimberMat));
+
+  const fasciaGeo = buildArchedStripGeo(-halfSpan - 0.04, halfSpan + 0.04, -0.18, 0.04, 0.075, 24);
+  const trimBeadGeo = buildArchedStripGeo(-halfSpan - 0.04, halfSpan + 0.04, -0.21, -0.16, 0.095, 24);
+  for (const side of [-1, 1]) {
+    const fascia = new THREE.Mesh(fasciaGeo, railTimberMat);
+    fascia.position.z = side * (halfW + 0.02);
+    const trimBead = new THREE.Mesh(trimBeadGeo, structTimberMat);
+    trimBead.position.z = side * (halfW + 0.025);
+    parts.timber.add(fascia, trimBead);
+  }
+
+  // --- 3. SLENDER COLUMNS (3 Open Bays, Center Bay Open for Plaque!), ARCHED EAVE BEAMS & CRESCENT BEAMS ---
+  for (const cx of colXs) {
+    const baseY = archY(cx);
+    for (const cz of [-halfW, halfW]) {
+      addColumnWithPlinth(
+        parts.foundation,
+        parts.timber,
+        cx,
+        cz,
+        baseY,
+        colH,
+        0.066,
+        structTimberMat,
+        stoneMat,
+      );
+    }
+    addCrescentBeam(
+      parts.timber,
+      cx,
+      baseY + colH - 0.11,
+      0,
+      width,
+      Math.PI / 2,
+      structTimberMat,
+      0.1,
+      0.09,
+    );
+  }
+
+  // Curved arched longitudinal eave beams (弧形檐枋)
+  const eaveBeamGeo = buildArchedStripGeo(-halfSpan, halfSpan, colH - 0.13, colH - 0.01, 0.11, 24);
+  const subEaveGeo = buildArchedStripGeo(-halfSpan, halfSpan, colH - 0.46, colH - 0.42, 0.045, 24);
+  for (const side of [-1, 1]) {
+    const eaveBeam = new THREE.Mesh(eaveBeamGeo, structTimberMat);
+    eaveBeam.position.z = side * halfW;
+    const subEave = new THREE.Mesh(subEaveGeo, structTimberMat);
+    subEave.position.z = side * halfW;
+    parts.timber.add(eaveBeam, subEave);
+  }
+
+  // --- 4. CARVED OPENWORK HANGING-LATTICE FRIEZE (挂落) & VERMILION FRETWORK BALUSTRADES ---
+  const filigreeTex = getLatticeTexture(el.latticePattern ?? 'swastika', true);
+  const hangingLatticeMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: filigreeTex,
+      transparent: true,
+      alphaTest: 0.3,
+      side: THREE.DoubleSide,
+      color: isFeihong ? 0x3b2116 : TIMBER_HEX[timberFinish],
+      roughness: 0.62,
+    }),
+    0.1,
+  );
+
+  const railFretTex = getLatticeTexture('swastika', true);
+  const railFretMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: railFretTex,
+      transparent: true,
+      alphaTest: 0.3,
+      side: THREE.DoubleSide,
+      color: isFeihong ? 0xa3261d : TIMBER_HEX[timberFinish],
+      roughness: 0.48,
+    }),
+    0.12,
+  );
+
+  // Curved continuous delicate vermilion handrails & lower curb rails (寻杖 / 横枋 / 地栿)
+  const railSpanHalf = halfSpan * 0.92;
+  const topHandrailGeo = buildArchedStripGeo(-railSpanHalf, railSpanHalf, 0.81, 0.865, 0.068, 24);
+  const upperRailGeo = buildArchedStripGeo(-railSpanHalf, railSpanHalf, 0.69, 0.725, 0.044, 24);
+  const botCurbGeo = buildArchedStripGeo(-railSpanHalf, railSpanHalf, 0.07, 0.125, 0.052, 24);
+  const innerBenchGeo = buildArchedStripGeo(-railSpanHalf + 0.04, railSpanHalf - 0.04, 0.4, 0.445, 0.24, 24);
+
+  for (const side of [-1, 1]) {
+    const zRail = side * (halfW - 0.01);
+    const topHand = new THREE.Mesh(topHandrailGeo, railTimberMat);
+    topHand.position.z = zRail;
+    const upRail = new THREE.Mesh(upperRailGeo, railTimberMat);
+    upRail.position.z = zRail;
+    const botCurb = new THREE.Mesh(botCurbGeo, railTimberMat);
+    botCurb.position.z = zRail;
+    // Sleek inward bench plank tucked inside the vermilion fretwork balustrade
+    const bench = new THREE.Mesh(innerBenchGeo, railTimberMat);
+    bench.position.z = side * (halfW - 0.16);
+    parts.timber.add(topHand, upRail, botCurb, bench);
+  }
+
+  for (let i = 0; i < colXs.length - 1; i++) {
+    const x0 = colXs[i] + 0.06;
+    const x1 = colXs[i + 1] - 0.06;
+    const bayLen = x1 - x0;
+
+    for (const side of [-1, 1]) {
+      const zSide = side * halfW;
+
+      // Delicate arched carved wooden 挂落 filigree under eave beam
+      const guaGeo = buildArchedFretStripGeo(x0, x1, colH - 0.44, colH - 0.12, zSide, Math.max(1.5, bayLen * 0.9), 6);
+      parts.lattice.add(new THREE.Mesh(guaGeo, hangingLatticeMat));
+
+      // Corner bracket spandrels (雀替) tucked under arched eave beam
+      addQueTiBracket(parts.timber, colXs[i], archY(colXs[i]) + colH - 0.11, zSide, 0, structTimberMat, 0.62);
+      addQueTiBracket(parts.timber, colXs[i + 1], archY(colXs[i + 1]) + colH - 0.11, zSide, Math.PI, structTimberMat, 0.62);
+
+      // Ornate carved vermilion fretwork balustrade panel along arched bay
+      const railGeo = buildArchedFretStripGeo(x0, x1, 0.12, 0.7, zSide - side * 0.01, Math.max(1.8, bayLen * 1.15), 8);
+      parts.lattice.add(new THREE.Mesh(railGeo, railFretMat));
+
+      // Slender vertical vermilion baluster stiles subdividing each bay into crisp delicate panels
+      const subDivs = 3;
+      for (let s = 1; s < subDivs; s++) {
+        const sx = x0 + (s / subDivs) * bayLen;
+        const ay = archY(sx);
+        const stile = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.74, 0.034), railTimberMat);
+        stile.position.set(sx, ay + 0.45, zSide - side * 0.01);
+        parts.timber.add(stile);
+      }
+      // Subtle 3D mid horizontal bar in upper window band between handrail & upper sub-rail
+      const postCount = 5;
+      for (let p = 1; p < postCount; p++) {
+        const px = x0 + (p / postCount) * bayLen;
+        const ay = archY(px);
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.11, 0.024), railTimberMat);
+        tooth.position.set(px, ay + 0.76, zSide - side * 0.01);
+        parts.timber.add(tooth);
+      }
+    }
+  }
+
+  // Hanging palace lanterns gently suspended inside flanking side bays (leaving center plaque bay 100% open!)
+  const sideBayX = halfSpan * 0.63;
+  addHangingLantern(parts.timber, -sideBayX, archY(-sideBayX) + colH - 0.12, 0, 0.76);
+  addHangingLantern(parts.timber, sideBayX, archY(sideBayX) + colH - 0.12, 0, 0.76);
+
+  // --- 5. DOUBLY-CURVED ARCHED DARK-TILE ROOF (卷棚飞虹黛瓦顶) ---
+  const roofW = span + 0.78;
+  const roofD = width + 1.12;
+  const roofH = 0.76;
+
+  const buildArchedRoofGeo = (yOff: number, scaleXZ = 1.0): THREE.BufferGeometry => {
+    const segX = 28;
+    const segZ = 14;
+    const rw = roofW * scaleXZ;
+    const rd = roofD * scaleXZ;
+    const geom = new THREE.PlaneGeometry(rw, rd, segX, segZ);
+    geom.rotateX(-Math.PI / 2);
+
+    const pos = geom.attributes.position;
+    const uv = geom.attributes.uv;
+    const hw = rw / 2;
+    const hd = rd / 2;
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const nx = Math.min(1, Math.abs(x) / Math.max(0.001, hw));
+      const nz = Math.min(1, Math.abs(z) / Math.max(0.001, hd));
+
+      const clampedX = Math.max(-halfSpan, Math.min(halfSpan, x));
+      const baseArchY = archY(clampedX) + colH - 0.05;
+      // Soft rounded Suzhou Juanpeng crest roll across Z
+      const crestRoll = Math.pow(Math.cos(nz * Math.PI * 0.5), 1.32) * roofH;
+      // Subtle upturned eave drip edge & gentle corner wing lift
+      const eaveCurl = Math.pow(nz, 3.6) * 0.11 * roofH;
+      const cornerLift = Math.pow(nx, 3.0) * Math.pow(nz, 2.2) * 0.2 * roofH;
+
+      pos.setY(i, baseArchY + crestRoll + eaveCurl + cornerLift + yOff);
+      uv.setXY(i, (x / rw + 0.5) * 4.5, (z / rd + 0.5) * 2.2);
+    }
+    geom.computeVertexNormals();
+    return geom;
+  };
+
+  parts.roof.add(new THREE.Mesh(buildArchedRoofGeo(0), tileMat));
+  parts.roof.add(new THREE.Mesh(buildArchedRoofGeo(-0.068, 0.985), structTimberMat));
+
+  const snowCap = new THREE.Mesh(buildArchedRoofGeo(0.042, 0.96), snowMat);
+  snowCap.userData.winterSnow = true;
+  snowCap.visible = false;
+  parts.roof.add(snowCap);
+
+  // Curved eave drip-tile fascia beads (瓦当滴水檐口) & rhythmic exposed arched rafters (椽子)
+  const eaveZ = roofD / 2 - 0.04;
+  for (const side of [-1, 1]) {
+    const eavePts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const ex = -roofW / 2 + t * roofW;
+      const clampedX = Math.max(-halfSpan, Math.min(halfSpan, ex));
+      const nx = Math.min(1, Math.abs(ex) / (roofW / 2));
+      const ey = archY(clampedX) + colH - 0.02 + 0.11 * roofH + Math.pow(nx, 3.0) * 0.2 * roofH;
+      eavePts.push(new THREE.Vector3(ex, ey, side * eaveZ));
+    }
+    const dripTube = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eavePts), 22, 0.046, 6, false),
+      ridgeMat,
+    );
+    parts.roof.add(dripTube);
+  }
+
+  // Exposed cylindrical eave rafters following the parabolic bridge arch
+  const rafterGeo = new THREE.CylinderGeometry(0.02, 0.022, 0.68, 6);
+  rafterGeo.rotateX(Math.PI / 2);
+  const rafterCount = Math.max(12, Math.floor(span / 0.36));
+  for (let i = 0; i <= rafterCount; i++) {
+    const rx = -halfSpan + 0.15 + (i / rafterCount) * (span - 0.3);
+    const ay = archY(rx) + colH - 0.03;
+    for (const sz of [-1, 1]) {
+      const r = new THREE.Mesh(rafterGeo, structTimberMat);
+      r.position.set(rx, ay, sz * (roofD / 2 - 0.28));
+      r.rotation.x = sz * 0.24;
+      parts.roof.add(r);
+    }
+  }
+
+  // Curved end gable edge ridges (垂脊) framing both ends of the arched bridge roof
+  for (const sx of [-1, 1]) {
+    const gx = sx * (roofW / 2 - 0.03);
+    const clampedX = sx * halfSpan;
+    const gPts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const nz = -1 + (i / 10) * 2;
+      const az = Math.abs(nz);
+      const gy =
+        archY(clampedX) +
+        colH -
+        0.02 +
+        Math.pow(Math.cos(az * Math.PI * 0.5), 1.32) * roofH +
+        Math.pow(az, 3.6) * 0.11 * roofH +
+        Math.pow(az, 2.2) * 0.2 * roofH;
+      gPts.push(new THREE.Vector3(gx, gy + 0.03, nz * (roofD / 2)));
+    }
+    parts.roof.add(
+      new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gPts), 12, 0.042, 6, false), ridgeMat),
+    );
+  }
+
+  // --- 6. REFINED SMALLER PLAQUE MOUNTED TASTEFULLY UNDER CENTRAL INNER EAVE BEAM (0.68× scale, NO billboard!) ---
+  if (el.plaqueText) {
+    addPlaqueBoard(
+      parts,
+      el.plaqueText,
+      0,
+      archY(0) + colH - 0.34,
+      halfW - 0.14,
+      1.25,
+      0.4,
+      0,
+      { scaleFactor: 0.68, tiltX: 0.22 },
+    );
+  }
+
+  enableShadows(parts.root);
+  return parts.root;
+}
+
 /** Corridors: straight, corner, and water corridor (小飞虹水廊), plus Suzhou Museum geometric variant */
 function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'water'): THREE.Group {
+  if (variant === 'water' && el.visualVariant !== 'subo_geometric') {
+    return buildArchedWaterCorridor(el);
+  }
   const parts = createStructuralContainer();
   const catalog = ELEMENT_CATALOG_BY_KIND[el.kind];
   const isSubo = el.visualVariant === 'subo_geometric';
   const timberFinish = el.timberFinish ?? catalog.defaultTimberFinish ?? 'chestnut';
   const timberMat = isSubo ? createSuboTrimMaterial() : createTimberMaterial(timberFinish);
-  const stoneMat = createStoneMaterial();
+  const stoneMat = isSubo ? createSuboSmoothGraniteMaterial(0xc8cdd0) : createStoneMaterial();
   const snowMat = createSnowMaterial();
   const suboSlopeMat = isSubo ? createSuboTrimMaterial() : null;
   const plasterMat = isSubo ? null : createPlasterMaterial();
@@ -2560,8 +3542,10 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
     buildStraightRun(3.6, 0, 1.05, Math.PI / 2);
   } else {
     buildStraightRun(span, 0, 0, 0);
-    if (variant === 'water' && el.plaqueText) {
-      addPlaqueBoard(parts, el.plaqueText, 0, plinthH + colH - 0.2, width / 2 + 0.14, 1.25, 0.4, 0);
+    if (variant === 'water' && el.plaqueText && !isSubo) {
+      addPlaqueBoard(parts, el.plaqueText, 0, plinthH + colH - 0.2, width / 2 + 0.14, 1.25, 0.4, 0, {
+        scaleFactor: 0.68,
+      });
     }
   }
 
@@ -2572,8 +3556,115 @@ function buildCorridor(el: GardenElement, variant: 'straight' | 'corner' | 'wate
 /** Bridges & Stepping Stones */
 function buildBridge(el: GardenElement, variant: 'zigzag' | 'arch' | 'stepping'): THREE.Group {
   const parts = createStructuralContainer();
-  const stoneMat = createStoneMaterial(0xc8cecf);
-  void el;
+  const isSubo =
+    el.visualVariant === 'subo_geometric' ||
+    Boolean(el.name && (el.name.includes('几何') || el.name.includes('苏博')));
+  const isFlatBalustradeBridge =
+    variant === 'arch' &&
+    Boolean(el.name && (el.name.includes('飞雪') || el.name.includes('平石') || el.name.includes('石板')));
+  const stoneMat = isSubo
+    ? createSuboSmoothGraniteMaterial(0xcbd0d3)
+    : createStoneMaterial(0xc8cecf);
+
+  if (variant === 'zigzag' && isSubo) {
+    // Minimalist I.M. Pei geometric water-court walkway with slim low double-bar timber/granite guardrail
+    const deckMat = createSuboSmoothGraniteMaterial(0xcbd0d2);
+    const railMat = createTimberMaterial('chestnut');
+    const pierMat = createSuboSmoothGraniteMaterial(0x52585d);
+    const pts: [number, number][] = [
+      [-3.5, -0.32],
+      [-0.8, 0.32],
+      [1.8, -0.32],
+      [3.5, 0.25],
+    ];
+    const deckY = 0.22;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, z1] = pts[i];
+      const [x2, z2] = pts[i + 1];
+      const len = Math.hypot(x2 - x1, z2 - z1) + 0.28;
+      const ang = Math.atan2(x2 - x1, z2 - z1);
+
+      const seg = new THREE.Group();
+      seg.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+      seg.rotation.y = ang;
+
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.11, len), deckMat);
+      slab.position.y = deckY;
+      seg.add(slab);
+
+      // Sleek minimalist low horizontal double-bar railing on both sides (matching Suzhou Museum foreground bridge!)
+      for (const sx of [-0.54, 0.54]) {
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.05, len), railMat);
+        topRail.position.set(sx, deckY + 0.52, 0);
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.036, len), railMat);
+        midRail.position.set(sx, deckY + 0.29, 0);
+        seg.add(topRail, midRail);
+
+        const pCount = Math.max(2, Math.round(len / 1.1));
+        for (let p = 0; p <= pCount; p++) {
+          const pz = -len / 2 + 0.12 + (p / pCount) * (len - 0.24);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.54, 0.055), railMat);
+          post.position.set(sx, deckY + 0.27, pz);
+          seg.add(post);
+        }
+      }
+      parts.foundation.add(seg);
+
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 0.22), pierMat);
+      pier.position.set(x1, deckY - 0.46, z1);
+      parts.foundation.add(pier);
+    }
+    const lastPier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 0.22), pierMat);
+    lastPier.position.set(pts[3][0], deckY - 0.46, pts[3][1]);
+    parts.foundation.add(lastPier);
+
+    enableShadows(parts.root);
+    return parts.root;
+  }
+
+  if (isFlatBalustradeBridge) {
+    // Low flat Qing-stone slab bridge with carved pale-stone balustrade (环秀山庄 飞雪石桥)
+    const span = 6.6;
+    const width = 1.65;
+    const deckY = 0.28;
+    const paleStoneMat = createStoneMaterial(0xd7dbdc);
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(span, 0.16, width), paleStoneMat);
+    deck.position.set(0, deckY, 0);
+    parts.foundation.add(deck);
+
+    // Subtle transverse stone slab joints & underside piers descending into 飞雪潭
+    for (const px of [-span * 0.42, -span * 0.14, span * 0.14, span * 0.42]) {
+      for (const pz of [-width * 0.36, width * 0.36]) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.96, 0.24), stoneMat);
+        pier.position.set(px, deckY - 0.54, pz);
+        parts.foundation.add(pier);
+      }
+    }
+
+    // Authentic simple flat Qing-stone horizontal balustrade along both sides
+    const postCount = 6;
+    for (const side of [-1, 1]) {
+      const rz = side * (width / 2 - 0.09);
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(span - 0.12, 0.1, 0.12), paleStoneMat);
+      topBeam.position.set(0, deckY + 0.62, rz);
+      const midBeam = new THREE.Mesh(new THREE.BoxGeometry(span - 0.16, 0.075, 0.09), paleStoneMat);
+      midBeam.position.set(0, deckY + 0.32, rz);
+      parts.timber.add(topBeam, midBeam);
+
+      for (let i = 0; i <= postCount; i++) {
+        const px = -span / 2 + 0.12 + (i / postCount) * (span - 0.24);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.14), paleStoneMat);
+        post.position.set(px, deckY + 0.36, rz);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.055, 0.17), paleStoneMat);
+        cap.position.set(px, deckY + 0.72, rz);
+        parts.timber.add(post, cap);
+      }
+    }
+
+    enableShadows(parts.root);
+    return parts.root;
+  }
 
   if (variant === 'zigzag') {
     const pts: [number, number][] = [
@@ -2684,15 +3775,19 @@ function buildWallOrGate(
   variant: 'wall' | 'moon' | 'begonia' | 'lattice',
 ): THREE.Group {
   const parts = createStructuralContainer();
-  const plasterMat = createPlasterMaterial();
-  const stoneMat = createStoneMaterial(0x7c8488);
-  const snowMat = createSnowMaterial();
-
   const isCloud = el.visualVariant === 'cloud_wall';
   const isSubo = el.visualVariant === 'subo_geometric';
+  const plasterMat = isSubo ? createSuboWhiteWallMaterial() : createPlasterMaterial();
+  const stoneMat = isSubo ? createSuboSmoothGraniteMaterial(0x5d6368) : createStoneMaterial(0x7c8488);
+  const snowMat = createSnowMaterial();
+
+  const isSuboCanvasWall =
+    isSubo &&
+    variant === 'wall' &&
+    Boolean(el.name && (el.name.includes('北粉墙') || el.name.includes('画壁') || el.name.includes('片石')));
 
   const w = 4.6;
-  const h = variant === 'wall' ? 2.55 : 2.95;
+  const h = isSuboCanvasWall ? 3.55 : variant === 'wall' ? (isSubo ? 2.8 : 2.55) : 2.95;
   const thick = 0.32;
 
   const cloudHeightAt = (x: number) =>
@@ -2700,8 +3795,9 @@ function buildWallOrGate(
 
   // Stone base plinth (青石勒脚) or threshold (门槛)
   if (variant === 'wall' || variant === 'lattice') {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.32, thick + 0.06), stoneMat);
-    base.position.y = 0.16;
+    const plinthH = isSubo ? 0.16 : 0.32;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, plinthH, thick + 0.05), stoneMat);
+    base.position.y = plinthH / 2;
     parts.foundation.add(base);
   } else {
     const thresh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, thick + 0.08), stoneMat);
@@ -2729,13 +3825,14 @@ function buildWallOrGate(
   };
 
   if (variant === 'wall') {
+    const wallBaseY = isSubo ? 0.16 : 0.32;
     if (isCloud) {
-      const geo = new THREE.ExtrudeGeometry(makeWallShape(0.32), { depth: thick, bevelEnabled: false });
+      const geo = new THREE.ExtrudeGeometry(makeWallShape(wallBaseY), { depth: thick, bevelEnabled: false });
       geo.translate(0, 0, -thick / 2);
       parts.lattice.add(new THREE.Mesh(geo, plasterMat));
     } else {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.32, thick), plasterMat);
-      body.position.y = 0.32 + (h - 0.32) / 2;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - wallBaseY, thick), plasterMat);
+      body.position.y = wallBaseY + (h - wallBaseY) / 2;
       parts.lattice.add(body);
     }
   } else if (variant === 'moon') {
@@ -2771,7 +3868,7 @@ function buildWallOrGate(
     wallGeo.translate(0, 0, -thick / 2);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
-    if (el.plaqueText) {
+    if (el.plaqueText && !isSubo) {
       addPlaqueBoard(parts, el.plaqueText, 0, h - 0.32, thick / 2 + 0.04, 1.15, 0.34, 0);
     }
   } else if (variant === 'begonia') {
@@ -2851,12 +3948,14 @@ function buildWallOrGate(
   // Coping Roof Cap: Suzhou Museum dark granite geometric coping, Undulating Cloud Coping, or Standard Clay Tile Coping
   if (isSubo) {
     const trimMat = createSuboTrimMaterial();
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.14, thick + 0.16), trimMat);
-    coping.position.set(0, h + 0.07, 0);
-    parts.roof.add(coping);
+    const copingLower = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.08, thick + 0.08), trimMat);
+    copingLower.position.set(0, h + 0.04, 0);
+    const copingUpper = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.11, thick + 0.2), trimMat);
+    copingUpper.position.set(0, h + 0.13, 0);
+    parts.roof.add(copingLower, copingUpper);
 
-    const snowStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.05, thick + 0.12), snowMat);
-    snowStrip.position.set(0, h + 0.16, 0);
+    const snowStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.05, thick + 0.16), snowMat);
+    snowStrip.position.set(0, h + 0.21, 0);
     snowStrip.userData.winterSnow = true;
     snowStrip.visible = false;
     parts.roof.add(snowStrip);
@@ -2928,78 +4027,316 @@ function buildWallOrGate(
 // Sculpted Taihu Karst (瘦皱漏透), Yellow-Stone Cliffs (斧劈皴) & Pei Sliced Stone
 // ============================================================================
 
-/** I.M. Pei Suzhou Museum Layered Sliced-Granite Rockery (片石假山) */
+/**
+ * I.M. Pei Suzhou Museum Layered Sliced-Granite Rockery (片石假山):
+ * Authentic broad, low, sweeping undulating Mi-Fu ink-wash flamed-granite mountain slices
+ * (ZERO brick mortar lines!) seated on a wide crushed black-pebble gravel shoal (#26292b).
+ */
 function buildSuboSlicedStone(el: GardenElement): THREE.Group {
   const parts = createStructuralContainer();
-  const slateMat = markWettable(
-    new THREE.MeshStandardMaterial({
-      map: getQingStoneTextureSet().map,
-      normalMap: getQingStoneTextureSet().normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      color: 0x878d91,
-      roughness: 0.78,
-      metalness: 0.06,
-    }),
-    0.2,
-  );
-  const darkSlateMat = markWettable(
-    new THREE.MeshStandardMaterial({
-      normalMap: getQingStoneTextureSet().normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      color: 0x5c6266,
-      roughness: 0.74,
-      metalness: 0.08,
-    }),
-    0.22,
-  );
-  const gravelMat = createStoneMaterial(0xd8d5cd);
+  const inkTex = getSuboGraniteInkWashTextures();
+  const pebbleTex = getSuboBlackPebbleTextures();
   const snowMat = createSnowMaterial();
 
-  // Crisp gravel plinth
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 2.5), gravelMat);
-  plinth.position.y = 0.08;
-  parts.foundation.add(plinth);
+  const makeInkGraniteMat = (tint: number, rough: number, wetDarken = 0.18) =>
+    markWettable(
+      new THREE.MeshStandardMaterial({
+        ...(inkTex
+          ? {
+              map: inkTex.map,
+              normalMap: inkTex.normalMap,
+              normalScale: new THREE.Vector2(0.45, 0.45),
+              roughnessMap: inkTex.roughnessMap,
+            }
+          : {}),
+        color: tint,
+        roughness: rough,
+        metalness: 0.04,
+      }),
+      wetDarken,
+    );
 
-  const seed = el.x * 1.7 + el.z * 2.3;
-  // Staggered receding vertical granite mountain silhouettes (米芾山水意象)
-  const slices: Array<{ x: number; z: number; w: number; h: number; d: number; peakBias: number; dark?: boolean }> = [
-    { x: -1.15, z: -0.45, w: 1.65, h: 2.35, d: 0.16, peakBias: -0.25, dark: true },
-    { x: 0.15, z: -0.25, w: 2.05, h: 3.35, d: 0.18, peakBias: 0.15 },
-    { x: 1.25, z: -0.35, w: 1.45, h: 2.05, d: 0.15, peakBias: 0.3, dark: true },
-    { x: -0.65, z: 0.12, w: 1.75, h: 2.75, d: 0.17, peakBias: -0.15 },
-    { x: 0.72, z: 0.28, w: 1.55, h: 1.85, d: 0.16, peakBias: 0.25, dark: true },
-    { x: -0.1, z: 0.52, w: 1.25, h: 1.35, d: 0.15, peakBias: 0.0 },
+  // 3 nuanced Mi-Fu ink-wash flamed-granite tones (cool dark crest, balanced silver-ink, subtle warm weathered slate)
+  const backInkMat = makeInkGraniteMat(0xdbe0e4, 0.82, 0.2);
+  const midInkMat = makeInkGraniteMat(0xedf0f2, 0.84, 0.18);
+  const frontSlateMat = makeInkGraniteMat(0xe5e0d5, 0.86, 0.18);
+
+  const blackPebbleMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      ...(pebbleTex
+        ? {
+            map: pebbleTex.map,
+            normalMap: pebbleTex.normalMap,
+            normalScale: new THREE.Vector2(0.75, 0.75),
+            roughnessMap: pebbleTex.roughnessMap,
+          }
+        : {}),
+      color: pebbleTex ? 0xffffff : 0x26292b,
+      roughness: 0.88,
+      metalness: 0.04,
+    }),
+    0.24,
+  );
+  const curbMat = createSuboSmoothGraniteMaterial(0x3b4045);
+
+  // Wide dark crushed black-pebble gravel bed extending cleanly along shore (no brick blocks!)
+  const bedW = 5.4;
+  const bedD = 2.85;
+  const bedH = 0.14;
+  const pebbleBed = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH, bedD), blackPebbleMat);
+  pebbleBed.position.set(0, bedH / 2, 0);
+  parts.foundation.add(pebbleBed);
+
+  // Crisp low dark-granite water-edge curb bounding the black pebble shoal
+  const frontCurb = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH + 0.03, 0.12), curbMat);
+  frontCurb.position.set(0, (bedH + 0.03) / 2, bedD / 2 + 0.04);
+  parts.foundation.add(frontCurb);
+
+  const seed = el.x * 1.73 + el.z * 2.41;
+  const flipX = Math.sin(seed * 3.1) > 0 ? 1 : -1;
+
+  interface MountainSliceDef {
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+    tone: 'back' | 'mid' | 'front';
+    // Organic undulating ridge points: [u in -0.5..0.5, v in 0..1]
+    ridge: Array<[number, number]>;
+  }
+
+  // 11 staggered overlapping low, broad, sweeping Mi-Fu horizontal mountain ridges (0.55m - 2.32m)
+  const slices: MountainSliceDef[] = [
+    // Back distant mountain range (broadest, tallest, soft misty peaks)
+    {
+      x: -1.45,
+      z: -0.92,
+      w: 2.65,
+      h: 2.15,
+      d: 0.16,
+      tone: 'back',
+      ridge: [
+        [-0.5, 0.0], [-0.44, 0.24], [-0.3, 0.56], [-0.14, 0.88],
+        [-0.04, 1.0], [0.08, 0.92], [0.22, 0.62], [0.36, 0.44], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 0.15,
+      z: -0.78,
+      w: 2.95,
+      h: 2.32,
+      d: 0.18,
+      tone: 'back',
+      ridge: [
+        [-0.5, 0.0], [-0.42, 0.28], [-0.26, 0.62], [-0.08, 0.78],
+        [0.08, 1.0], [0.2, 0.94], [0.34, 0.6], [0.45, 0.26], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 1.65,
+      z: -0.88,
+      w: 2.45,
+      h: 1.92,
+      d: 0.16,
+      tone: 'back',
+      ridge: [
+        [-0.5, 0.0], [-0.38, 0.34], [-0.2, 0.72], [-0.02, 0.98],
+        [0.12, 0.88], [0.28, 0.54], [0.42, 0.28], [0.5, 0.0],
+      ],
+    },
+    // Mid-plane sweeping undulating ridges
+    {
+      x: -1.95,
+      z: -0.34,
+      w: 2.25,
+      h: 1.56,
+      d: 0.15,
+      tone: 'mid',
+      ridge: [
+        [-0.5, 0.0], [-0.36, 0.42], [-0.18, 0.96], [-0.02, 0.86],
+        [0.16, 0.52], [0.34, 0.36], [0.5, 0.0],
+      ],
+    },
+    {
+      x: -0.58,
+      z: -0.22,
+      w: 2.55,
+      h: 1.78,
+      d: 0.16,
+      tone: 'mid',
+      ridge: [
+        [-0.5, 0.0], [-0.38, 0.3], [-0.2, 0.68], [-0.04, 1.0],
+        [0.1, 0.86], [0.25, 0.58], [0.4, 0.28], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 0.92,
+      z: -0.26,
+      w: 2.4,
+      h: 1.68,
+      d: 0.15,
+      tone: 'mid',
+      ridge: [
+        [-0.5, 0.0], [-0.36, 0.28], [-0.16, 0.66], [0.06, 0.98],
+        [0.18, 0.92], [0.34, 0.56], [0.46, 0.22], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 2.02,
+      z: -0.18,
+      w: 1.85,
+      h: 1.38,
+      d: 0.15,
+      tone: 'mid',
+      ridge: [
+        [-0.5, 0.0], [-0.34, 0.38], [-0.12, 0.86], [0.06, 1.0],
+        [0.24, 0.66], [0.42, 0.3], [0.5, 0.0],
+      ],
+    },
+    // Foreground low sweeping foothill outcrops seated directly in the black pebbles
+    {
+      x: -1.55,
+      z: 0.34,
+      w: 2.15,
+      h: 1.08,
+      d: 0.17,
+      tone: 'front',
+      ridge: [
+        [-0.5, 0.0], [-0.34, 0.44], [-0.12, 0.94], [0.04, 0.98],
+        [0.22, 0.62], [0.4, 0.26], [0.5, 0.0],
+      ],
+    },
+    {
+      x: -0.08,
+      z: 0.42,
+      w: 2.25,
+      h: 1.18,
+      d: 0.18,
+      tone: 'front',
+      ridge: [
+        [-0.5, 0.0], [-0.38, 0.32], [-0.16, 0.72], [0.04, 1.0],
+        [0.2, 0.82], [0.36, 0.42], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 1.32,
+      z: 0.36,
+      w: 1.95,
+      h: 0.96,
+      d: 0.17,
+      tone: 'front',
+      ridge: [
+        [-0.5, 0.0], [-0.36, 0.4], [-0.14, 0.96], [0.08, 0.84],
+        [0.28, 0.48], [0.44, 0.22], [0.5, 0.0],
+      ],
+    },
+    {
+      x: 0.45,
+      z: 0.82,
+      w: 1.75,
+      h: 0.62,
+      d: 0.16,
+      tone: 'front',
+      ridge: [
+        [-0.5, 0.0], [-0.32, 0.48], [-0.08, 0.96], [0.14, 0.88],
+        [0.34, 0.46], [0.5, 0.0],
+      ],
+    },
   ];
 
-  slices.forEach((sl, idx) => {
+  const createMountainSliceGeo = (
+    w: number,
+    h: number,
+    d: number,
+    ridge: Array<[number, number]>,
+    varSeed: number,
+  ): THREE.BufferGeometry => {
+    const pts: THREE.Vector2[] = ridge.map(([u, v], idx) => {
+      const jitterU = idx === 0 || idx === ridge.length - 1 ? 0 : Math.sin(varSeed + idx * 2.3) * 0.025;
+      const jitterV = idx === 0 || idx === ridge.length - 1 ? 0 : Math.cos(varSeed * 1.4 + idx * 1.9) * 0.05;
+      return new THREE.Vector2(
+        (u + jitterU) * w,
+        Math.max(0, Math.min(1.06, v + jitterV)) * h,
+      );
+    });
+
     const sh = new THREE.Shape();
-    sh.moveTo(-sl.w / 2, 0);
-    sh.lineTo(sl.w / 2, 0);
-    sh.lineTo(sl.w * 0.42, sl.h * 0.56);
-    sh.lineTo(sl.w * sl.peakBias + 0.18, sl.h);
-    sh.lineTo(sl.w * sl.peakBias - 0.22, sl.h * 0.88);
-    sh.lineTo(-sl.w * 0.44, sl.h * 0.48);
+    sh.moveTo(pts[0].x, pts[0].y);
+    // Smooth organic quadratic-curve spline across ridge summits & saddles
+    for (let i = 1; i < pts.length - 1; i++) {
+      const midX = (pts[i].x + pts[i + 1].x) * 0.5;
+      const midY = (pts[i].y + pts[i + 1].y) * 0.5;
+      sh.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+    }
+    const last = pts[pts.length - 1];
+    sh.lineTo(last.x, last.y);
     sh.closePath();
 
     const geo = new THREE.ExtrudeGeometry(sh, {
-      depth: sl.d,
+      depth: d,
       bevelEnabled: true,
-      bevelSize: 0.02,
-      bevelThickness: 0.02,
-      bevelSegments: 1,
+      bevelSize: 0.024,
+      bevelThickness: 0.022,
+      bevelSegments: 2,
+      curveSegments: 8,
     });
-    geo.translate(0, 0, -sl.d / 2);
-    const slab = new THREE.Mesh(geo, sl.dark ? darkSlateMat : slateMat);
-    slab.position.set(sl.x, 0.14, sl.z);
-    slab.rotation.y = Math.sin(seed + idx) * 0.04;
+    geo.translate(0, 0, -d / 2);
+
+    // Normalize UVs cleanly: u in [0, 1] across width, v in [0, 1] from base (0) to mountain crest (1)
+    const posAttr = geo.attributes.position;
+    const uvAttr = geo.attributes.uv;
+    if (posAttr && uvAttr) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let maxY = 0.01;
+      for (let i = 0; i < posAttr.count; i++) {
+        const px = posAttr.getX(i);
+        const py = posAttr.getY(i);
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py > maxY) maxY = py;
+      }
+      const spanX = Math.max(0.01, maxX - minX);
+      const uOffset = (Math.sin(varSeed * 1.7) * 0.5 + 0.5) * 0.5;
+      for (let i = 0; i < posAttr.count; i++) {
+        const px = posAttr.getX(i);
+        const py = posAttr.getY(i);
+        const pz = posAttr.getZ(i);
+        const u = ((px - minX) / spanX) * 0.85 + uOffset + pz * 0.15;
+        const v = Math.max(0, Math.min(1, py / maxY));
+        uvAttr.setXY(i, u, v);
+      }
+      uvAttr.needsUpdate = true;
+    }
+
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  slices.forEach((sl, idx) => {
+    const varSeed = seed + idx * 3.17;
+    const hScale = 0.92 + (Math.sin(varSeed * 1.3) * 0.5 + 0.5) * 0.16;
+    const effH = Math.max(0.55, Math.min(2.35, sl.h * hScale));
+    const geo = createMountainSliceGeo(sl.w, effH, sl.d, sl.ridge, varSeed);
+    const mat =
+      sl.tone === 'back' ? backInkMat : sl.tone === 'mid' ? midInkMat : frontSlateMat;
+
+    const slab = new THREE.Mesh(geo, mat);
+    slab.position.set(sl.x * flipX, bedH - 0.02, sl.z);
+    slab.rotation.y = Math.sin(varSeed) * 0.045;
     parts.timber.add(slab);
 
-    if (idx === 1 || idx === 3) {
-      const snow = new THREE.Mesh(new THREE.BoxGeometry(sl.w * 0.36, 0.05, sl.d + 0.04), snowMat);
-      snow.position.set(sl.x + sl.w * sl.peakBias, 0.14 + sl.h + 0.01, sl.z);
-      snow.userData.winterSnow = true;
-      snow.visible = false;
-      parts.roof.add(snow);
+    // Subtle conforming winter snow dust on upper crests (strictly weather === 'snow')
+    if (sl.tone === 'back' || idx === 4 || idx === 5) {
+      const snowCap = new THREE.Mesh(
+        new THREE.BoxGeometry(sl.w * 0.34, 0.045, sl.d + 0.04),
+        snowMat,
+      );
+      snowCap.position.set(sl.x * flipX, bedH + effH * 0.94, sl.z);
+      snowCap.userData.winterSnow = true;
+      snowCap.visible = false;
+      parts.roof.add(snowCap);
     }
   });
 
