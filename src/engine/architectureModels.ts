@@ -7,6 +7,7 @@ import type {
   RoofStyle,
   Season,
   TimberFinish,
+  TimeOfDay,
   Weather,
 } from '../types/blueprint';
 import { ELEMENT_CATALOG_BY_KIND } from './elementCatalog';
@@ -14,11 +15,13 @@ import {
   acquireCoupletTexture,
   acquirePlaqueTexture,
   getBarkTextureSet,
+  getHallScrollTexture,
   getLatticeTexture,
   getPlasterTextureSet,
   getQingStoneTextureSet,
   getTileTextureSet,
   getTimberTextureSet,
+  getWisteriaLeafSprayTexture,
   releaseCoupletTexture,
   releasePlaqueTexture,
   type BarkVariant,
@@ -46,12 +49,16 @@ const TIMBER_HEX: Record<TimberFinish, number> = {
 
 function markWettable<T extends THREE.MeshStandardMaterial>(
   mat: T,
-  wetDarken = 0.16,
+  wetDarken = 0.12,
+  wetRoughness?: number,
 ): T {
   mat.userData.wettable = true;
   mat.userData.baseRoughness = mat.roughness;
   mat.userData.baseColorHex = mat.color.getHex();
   mat.userData.wetDarken = wetDarken;
+  if (typeof wetRoughness === 'number') {
+    mat.userData.wetRoughness = wetRoughness;
+  }
   return mat;
 }
 
@@ -66,7 +73,7 @@ function createTimberMaterial(finish: TimberFinish = 'chestnut'): THREE.MeshStan
     roughness: finish === 'vermilion' ? 0.48 : finish === 'chestnut' ? 0.54 : 0.62,
     metalness: 0.04,
   });
-  return markWettable(mat, 0.14);
+  return markWettable(mat, 0.12, 0.28);
 }
 
 function createRoofTileMaterial(): THREE.MeshStandardMaterial {
@@ -74,27 +81,27 @@ function createRoofTileMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(1.05, 1.05),
+    normalScale: new THREE.Vector2(1.12, 1.12),
     roughnessMap: tex.roughnessMap,
-    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.45 } : {}),
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.48 } : {}),
     color: 0xe6edf2,
     roughness: 0.78,
     metalness: 0.08,
     side: THREE.DoubleSide,
   });
-  return markWettable(mat, 0.2);
+  return markWettable(mat, 0.13, 0.3);
 }
 
 function createRidgeMaterial(): THREE.MeshStandardMaterial {
   const tex = getQingStoneTextureSet();
   const mat = new THREE.MeshStandardMaterial({
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.35, 0.35),
+    normalScale: new THREE.Vector2(0.42, 0.42),
     color: 0x2a333b,
     roughness: 0.68,
     metalness: 0.07,
   });
-  return markWettable(mat, 0.18);
+  return markWettable(mat, 0.12, 0.3);
 }
 
 function createPlasterMaterial(): THREE.MeshStandardMaterial {
@@ -102,14 +109,14 @@ function createPlasterMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.38, 0.38),
+    normalScale: new THREE.Vector2(0.44, 0.44),
     roughnessMap: tex.roughnessMap,
-    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.22 } : {}),
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.28 } : {}),
     color: 0xf6f3ec,
     roughness: 0.86,
     metalness: 0.0,
   });
-  return markWettable(mat, 0.06);
+  return markWettable(mat, 0.08, 0.56);
 }
 
 // ============================================================================
@@ -495,7 +502,7 @@ function createSuboSmoothGraniteMaterial(tint = 0xd2d6d9): THREE.MeshStandardMat
     roughness: 0.78,
     metalness: 0.04,
   });
-  return markWettable(mat, 0.16);
+  return markWettable(mat, 0.12, 0.24);
 }
 
 function createStoneMaterial(tint = 0xd6dadc): THREE.MeshStandardMaterial {
@@ -503,13 +510,14 @@ function createStoneMaterial(tint = 0xd6dadc): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     map: tex.map,
     normalMap: tex.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.92, 0.92),
     roughnessMap: tex.roughnessMap,
+    ...(tex.aoMap ? { aoMap: tex.aoMap, aoMapIntensity: 0.46 } : {}),
     color: tint,
     roughness: 0.84,
     metalness: 0.03,
   });
-  return markWettable(mat, 0.18);
+  return markWettable(mat, 0.12, 0.25);
 }
 
 function createSuboTrimMaterial(): THREE.MeshStandardMaterial {
@@ -525,14 +533,16 @@ function createSuboTrimMaterial(): THREE.MeshStandardMaterial {
     roughness: 0.44,
     metalness: 0.22,
   });
-  return markWettable(mat, 0.14);
+  return markWettable(mat, 0.12, 0.26);
 }
 
 function createSnowMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color: 0xf4f8fc,
-    roughness: 0.92,
-    metalness: 0.0,
+    emissive: new THREE.Color(0x162230),
+    emissiveIntensity: 0.08,
+    roughness: 0.82,
+    metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -547,6 +557,38 @@ function createLanternGlowMaterial(): THREE.MeshStandardMaterial {
     roughness: 0.45,
   });
   mat.userData.nightGlow = true;
+  return mat;
+}
+
+export function getInteriorGlowTargetIntensity(timeOfDay: TimeOfDay): number {
+  if (timeOfDay === 'night') return 1.35;
+  if (timeOfDay === 'sunset') return 0.65;
+  if (timeOfDay === 'morning') return 0.22;
+  return 0.14;
+}
+
+function createInteriorLanternGlowMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffd79a,
+    emissive: new THREE.Color(0xffbe66),
+    emissiveIntensity: 0.14,
+    roughness: 0.36,
+    metalness: 0.02,
+  });
+  mat.userData.interiorGlow = true;
+  return mat;
+}
+
+function createHallScrollMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    map: getHallScrollTexture(),
+    color: 0xf7f1e3,
+    emissive: new THREE.Color(0xffbe66),
+    emissiveIntensity: 0.14 * 0.24,
+    roughness: 0.78,
+    metalness: 0.0,
+  });
+  mat.userData.interiorScroll = true;
   return mat;
 }
 
@@ -606,10 +648,34 @@ function createStructuralContainer(): StructuralGroups {
 function enableShadows(obj: THREE.Object3D, cast = true, receive = true) {
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
-      child.castShadow = child.userData?.isSignboard ? false : cast;
+      child.castShadow = child.userData?.isSignboard || child.userData?.noShadowCast ? false : cast;
       child.receiveShadow = receive;
     }
   });
+}
+
+/**
+ * Normalizes ExtrudeGeometry plaster wall UVs so vertical v runs cleanly [0..1] from plinth seam
+ * to roof-eave coping, aligning Suzhou 梅雨 rainwater drip-streaks (top 18%) & capillary dampness
+ * (bottom 15%) accurately on moon gates, begonia gates, cloud walls & pierced window walls.
+ */
+function normalizeWallPlanarUVs(geo: THREE.BufferGeometry, tileWidth = 4.2): THREE.BufferGeometry {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const pos = geo.getAttribute('position');
+  const uv = geo.getAttribute('uv');
+  if (!bb || !pos || !uv) return geo;
+  const minX = bb.min.x;
+  const minY = bb.min.y;
+  const spanY = Math.max(0.05, bb.max.y - minY);
+  const invW = 1 / Math.max(1.5, tileWidth);
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    uv.setXY(i, (px - minX) * invW, Math.max(0, Math.min(1, (py - minY) / spanY)));
+  }
+  uv.needsUpdate = true;
+  return geo;
 }
 
 /**
@@ -961,8 +1027,30 @@ function buildCurvedRectRoof(
   soffit.position.y = baseY + 0.03;
   roofGroup.add(soffit);
 
-  // Winter snow cap overlay (strictly controlled by weather === 'snow')
-  const snowCap = new THREE.Mesh(buildRoofGeometry(0.045, 0.96), snowMat);
+  // Sculpted pillowed eave snow cap overlay (strictly controlled by weather === 'snow')
+  const buildSculptedSnowGeo = (): THREE.BufferGeometry => {
+    const geom = buildRoofGeometry(0.02, 0.985);
+    const pos = geom.attributes.position;
+    const hw = halfW * 0.985;
+    const hd = halfD * 0.985;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const nx = Math.min(1, Math.abs(x) / Math.max(0.001, hw));
+      const nz = Math.min(1, Math.abs(z) / Math.max(0.001, hd));
+      const slopeT = isYingshan ? nz : Math.max(nx, nz);
+      // Organic pillowed drift nestled in lower concave roof valleys, tapering along ridge & flying corners
+      const valleyPillow = Math.sin(Math.min(1, slopeT) * Math.PI) * 0.058;
+      const eaveApron = Math.pow(slopeT, 2.2) * (1 - Math.pow(nx * nz, 2.2) * 0.65) * 0.036;
+      const driftWave = (Math.sin(x * 1.9 + z * 1.4) * 0.5 + 0.5) * 0.018 * (1 - slopeT * 0.45);
+      // Softly hug outer eave drip edge so zero air-gap floats above dark clay tiles
+      const edgeTuck = slopeT > 0.92 ? -((slopeT - 0.92) / 0.08) * 0.032 : 0;
+      pos.setY(i, pos.getY(i) + valleyPillow + eaveApron + driftWave + edgeTuck);
+    }
+    geom.computeVertexNormals();
+    return geom;
+  };
+  const snowCap = new THREE.Mesh(buildSculptedSnowGeo(), snowMat);
   snowCap.userData.winterSnow = true;
   snowCap.visible = false;
   roofGroup.add(snowCap);
@@ -1291,8 +1379,24 @@ function buildPolygonalZuanjianRoof(
   roofGroup.add(new THREE.Mesh(buildPolygonRoofGeo(0), tileMat));
   roofGroup.add(new THREE.Mesh(buildPolygonRoofGeo(-0.07, 0.985), timberMat));
 
-  // Winter snow cover (strictly weather === 'snow')
-  const snow = new THREE.Mesh(buildPolygonRoofGeo(0.04, 0.96), snowMat);
+  // Sculpted pillowed eave snow cover (strictly weather === 'snow')
+  const buildSculptedPolySnowGeo = (): THREE.BufferGeometry => {
+    const geom = buildPolygonRoofGeo(0.02, 0.985);
+    const pos = geom.attributes.position;
+    const maxR = Math.max(0.001, radius * 0.985);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const t = Math.min(1, Math.hypot(x, z) / maxR);
+      const pillow = Math.sin(t * Math.PI) * 0.052 + Math.pow(t, 2.1) * 0.024;
+      const drift = (Math.sin(x * 2.1 - z * 1.7) * 0.5 + 0.5) * 0.016;
+      const edgeTuck = t > 0.9 ? -((t - 0.9) / 0.1) * 0.028 : 0;
+      pos.setY(i, pos.getY(i) + pillow + drift + edgeTuck);
+    }
+    geom.computeVertexNormals();
+    return geom;
+  };
+  const snow = new THREE.Mesh(buildSculptedPolySnowGeo(), snowMat);
   snow.userData.winterSnow = true;
   snow.visible = false;
   roofGroup.add(snow);
@@ -2097,7 +2201,7 @@ function addPlasterWallWithCarvedWindow(
     hole.closePath();
     shape.holes.push(hole);
 
-    const wallGeo = createSolidExtrudeGeometry(shape, wallThick, true);
+    const wallGeo = normalizeWallPlanarUVs(createSolidExtrudeGeometry(shape, wallThick, true), wallLen);
     lWrap.add(new THREE.Mesh(wallGeo, plasterMat));
 
     // Stepped dark-timber outer frame jambs & lintel (支摘窗框) + recessed inner lining
@@ -2290,6 +2394,192 @@ function addInteriorCeilingFraming(
     const camelBlock = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.26), timberMat);
     camelBlock.position.set(cx, beamY + 0.09, 0);
     timberGroup.add(kingPost, camelBlock);
+  }
+}
+
+/**
+ * Low-poly crisp box primitive omitting hidden floor/joint faces for lean hall furnishings.
+ */
+function makeTrimmedBoxGeometry(
+  w: number,
+  h: number,
+  d: number,
+  skipBottom = true,
+  skipTop = false,
+): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const idx = geo.index;
+  const nrm = geo.getAttribute('normal');
+  if (!idx || !nrm) return geo;
+
+  const kept: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i);
+    const b = idx.getX(i + 1);
+    const c = idx.getX(i + 2);
+    const ny = nrm.getY(a);
+    if (skipBottom && ny < -0.5) continue;
+    if (skipTop && ny > 0.5) continue;
+    kept.push(a, b, c);
+  }
+  geo.setIndex(kept);
+  return geo;
+}
+
+interface HallInteriorOptions {
+  floorY: number;
+  ceilingY: number;
+  hallW: number;
+  hallD: number;
+  timberMat: THREE.Material;
+  accentMat?: THREE.Material;
+  screenZ?: number;
+  lanternZ?: number;
+  scale?: number;
+  upperFloor?: {
+    ceilingY: number;
+    lanternZ?: number;
+    scale?: number;
+  };
+}
+
+/**
+ * Lean classical Suzhou hall interior furnishings clearly visible through the open central 明间
+ * doorway & translucent lattice doors:
+ * - Rosewood altar table (条案) + pair of flanking 太师椅 armchairs (< 80 tris total: 74 tris!)
+ * - 3-panel wooden partition screen (屏风) + shared painted Jiangnan ink-landscape hanging scroll (中堂山水挂画)
+ * - Central overhead warm amber palace lantern (宫灯) coupled to atmosphere time-of-day glow
+ * All interior timber meshes merge directly into `parts.timber`; scrolls & lanterns batch globally (<= +2 draw calls!).
+ */
+function addClassicalHallInterior(parts: StructuralGroups, opts: HallInteriorOptions): void {
+  const sc = opts.scale ?? 0.92;
+  const floorY = opts.floorY;
+  const screenZ = opts.screenZ ?? -opts.hallD * 0.28;
+  const lanternZ = opts.lanternZ ?? opts.hallD * 0.08;
+  const woodMat = opts.timberMat;
+  const lanternFrameMat = opts.accentMat ?? woodMat;
+
+  // --- 1. REAR WOODEN 3-PANEL PARTITION SCREEN (屏风) + HANGING SCROLL (中堂山水挂画) ---
+  const screenW = Math.min(opts.hallW * 0.42, 1.72 * sc);
+  const screenH = Math.min(opts.ceilingY - floorY - 0.34, 2.08 * sc);
+  const centerPanel = new THREE.Mesh(
+    makeTrimmedBoxGeometry(screenW, screenH, 0.072 * sc, true, false),
+    woodMat,
+  );
+  centerPanel.position.set(0, floorY + screenH / 2, screenZ);
+  const topCrest = new THREE.Mesh(
+    makeTrimmedBoxGeometry(screenW + 0.14 * sc, 0.075 * sc, 0.115 * sc, false, false),
+    woodMat,
+  );
+  topCrest.position.set(0, floorY + screenH + 0.025 * sc, screenZ);
+  const screenFoot = new THREE.Mesh(
+    makeTrimmedBoxGeometry(screenW + 0.18 * sc, 0.085 * sc, 0.22 * sc, true, false),
+    woodMat,
+  );
+  screenFoot.position.set(0, floorY + 0.042 * sc, screenZ);
+  parts.timber.add(centerPanel, topCrest, screenFoot);
+
+  // Angled flanking folding screen wings
+  const wingW = 0.42 * sc;
+  const wingH = screenH * 0.92;
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(
+      makeTrimmedBoxGeometry(wingW, wingH, 0.055 * sc, true, false),
+      woodMat,
+    );
+    wing.position.set(sx * (screenW / 2 + wingW * 0.44), floorY + wingH / 2, screenZ + 0.08 * sc);
+    wing.rotation.y = -sx * 0.3;
+    parts.timber.add(wing);
+  }
+
+  // Painted Jiangnan ink-landscape hanging scroll (shared cached CanvasTexture -> 1 batched draw call!)
+  const scrollW = Math.min(screenW * 0.56, 0.92 * sc);
+  const scrollH = Math.min(screenH * 0.78, 1.54 * sc);
+  const scrollMat = createHallScrollMaterial();
+  const scrollMesh = new THREE.Mesh(new THREE.PlaneGeometry(scrollW, scrollH), scrollMat);
+  scrollMesh.position.set(0, floorY + screenH * 0.54, screenZ + 0.044 * sc);
+  scrollMesh.userData.noShadowCast = true;
+  parts.timber.add(scrollMesh);
+
+  // --- 2. CENTRAL ALTAR TABLE (条案, 34 tris) + PAIR OF FLANKING 太师椅 ARMCHAIRS (40 tris) = 74 tris (< 80!) ---
+  const tableW = Math.min(opts.hallW * 0.36, 1.5 * sc);
+  const tableH = 0.78 * sc;
+  const tableD = 0.36 * sc;
+  const tableZ = screenZ + 0.34 * sc;
+
+  const tableTop = new THREE.Mesh(
+    makeTrimmedBoxGeometry(tableW, 0.072 * sc, tableD, true, false), // 10 tris
+    woodMat,
+  );
+  tableTop.position.set(0, floorY + tableH - 0.036 * sc, tableZ);
+
+  const legH = tableH - 0.072 * sc;
+  const legGeo = makeTrimmedBoxGeometry(0.075 * sc, legH, tableD * 0.82, true, true); // 8 tris each
+  const leftLeg = new THREE.Mesh(legGeo, woodMat);
+  leftLeg.position.set(-tableW * 0.41, floorY + legH / 2, tableZ);
+  const rightLeg = new THREE.Mesh(legGeo, woodMat);
+  rightLeg.position.set(tableW * 0.41, floorY + legH / 2, tableZ);
+
+  const stretcher = new THREE.Mesh(
+    makeTrimmedBoxGeometry(tableW * 0.78, 0.068 * sc, 0.048 * sc, true, true), // 8 tris
+    woodMat,
+  );
+  stretcher.position.set(0, floorY + tableH - 0.14 * sc, tableZ);
+  parts.timber.add(tableTop, leftLeg, rightLeg, stretcher);
+
+  const chairW = 0.48 * sc;
+  const seatH = 0.43 * sc;
+  const chairD = 0.44 * sc;
+  const backH = 0.54 * sc;
+  const seatGeo = makeTrimmedBoxGeometry(chairW, seatH, chairD, true, false); // 10 tris
+  const backGeo = makeTrimmedBoxGeometry(chairW * 0.96, backH, 0.072 * sc, true, false); // 10 tris
+  const chairSpanX = Math.min(opts.hallW * 0.24, 0.74 * sc);
+  const chairZ = screenZ + 0.64 * sc;
+
+  for (const sx of [-1, 1]) {
+    const chair = new THREE.Group();
+    chair.position.set(sx * chairSpanX, floorY, chairZ);
+    chair.rotation.y = -sx * 0.22;
+
+    const seat = new THREE.Mesh(seatGeo, woodMat);
+    seat.position.y = seatH / 2;
+    const back = new THREE.Mesh(backGeo, woodMat);
+    back.position.set(0, seatH + backH / 2, -chairD * 0.41);
+    chair.add(seat, back);
+    parts.timber.add(chair);
+  }
+
+  // --- 3. CENTRAL OVERHEAD WARM PALACE LANTERN (宫灯, 1 batched glow draw call!) ---
+  const interiorGlowMat = createInteriorLanternGlowMaterial();
+  const mountInteriorLantern = (ly: number, lz: number, lScale: number) => {
+    const g = new THREE.Group();
+    g.position.set(0, ly, lz);
+    g.scale.setScalar(lScale);
+
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5), lanternFrameMat);
+    cord.position.y = -0.12;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.18, 0.07, 6), lanternFrameMat);
+    cap.position.y = -0.26;
+    const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.3, 6), interiorGlowMat);
+    lanternCore.position.y = -0.44;
+    lanternCore.userData.noShadowCast = true;
+    const bottomRing = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.075, 0.055, 6), lanternFrameMat);
+    bottomRing.position.y = -0.61;
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 5), lanternFrameMat);
+    finial.rotation.x = Math.PI;
+    finial.position.y = -0.7;
+
+    g.add(cord, cap, lanternCore, bottomRing, finial);
+    parts.timber.add(g);
+  };
+
+  mountInteriorLantern(opts.ceilingY - 0.04, lanternZ, Math.max(0.84, sc));
+  if (opts.upperFloor) {
+    mountInteriorLantern(
+      opts.upperFloor.ceilingY - 0.04,
+      opts.upperFloor.lanternZ ?? 0,
+      opts.upperFloor.scale ?? 0.78,
+    );
   }
 }
 
@@ -3170,7 +3460,18 @@ function buildBlueGlassMandarinHall(el: GardenElement): THREE.Group {
   valleyGutter.position.set(0, plinthH + wallH + 0.04, 0);
   parts.roof.add(valleyGutter);
 
-  // --- 6. PLAQUE, COUPLETS & PALACE LANTERNS ---
+  // --- 6. CLASSICAL HALL INTERIOR FURNISHINGS, PLAQUE, COUPLETS & PALACE LANTERNS ---
+  addClassicalHallInterior(parts, {
+    floorY: plinthH,
+    ceilingY: beamY,
+    hallW: mainW,
+    hallD: mainD,
+    timberMat,
+    accentMat: warmCeilingMat,
+    screenZ: -mainD * 0.28,
+    lanternZ: mainD * 0.17,
+    scale: 0.9,
+  });
   addPlaqueBoard(parts, el.plaqueText || el.label || '卅六鸳鸯馆', 0, beamY - 0.24, mainD / 2 + 0.16, 1.85, 0.52, 0);
   if (el.coupletUpper && el.coupletLower) {
     addCoupletBoards(parts, el.coupletUpper, el.coupletLower, -innerBayHalfX, innerBayHalfX, plinthH + wallH * 0.52, mainD / 2 + 0.13, 0, 1.5);
@@ -3697,7 +3998,19 @@ function buildCarvedAtriumHall(el: GardenElement): THREE.Group {
     addPlasterWallWithCarvedWindow(parts, f2D - 0.14, h2 - 0.18, 0.16, sx * (f2W / 2 - 0.04), f2Y + h2 * 0.52, 0, sx > 0 ? Math.PI / 2 : -Math.PI / 2, f2D * 0.58, h2 * 0.56, 'begonia', plasterMat, crimsonMat, stoneMat, 'vermilion', false);
   }
 
-  // --- 4. GRAND UPPER FLYING XIESHAN ROOF, FESTIVE RED LANTERNS & PLAQUE ---
+  // --- 4. GRAND UPPER FLYING XIESHAN ROOF, HALL INTERIOR, FESTIVE RED LANTERNS & PLAQUE ---
+  addClassicalHallInterior(parts, {
+    floorY: plinthH,
+    ceilingY: beam1Y,
+    hallW: w,
+    hallD: d,
+    timberMat: crimsonMat,
+    accentMat: goldMat,
+    screenZ: -d * 0.28,
+    lanternZ: d * 0.08,
+    scale: 0.9,
+    upperFloor: { ceilingY: f2BeamY, lanternZ: 0, scale: 0.8 },
+  });
   buildCurvedRectRoof(parts.roof, f2W + 1.78, f2D + 1.78, 1.82, f2Y + h2 - 0.05, 'xieshan', plasterMat, crimsonMat, tileMat, ridgeMat, snowMat);
 
   for (const sx of [-1, 1]) {
@@ -4343,7 +4656,18 @@ function buildNanmuGrandHall(el: GardenElement): THREE.Group {
 
   buildCurvedRectRoof(parts.roof, f2W + 1.76, f2D + 1.76, 1.94, f2Y + f2H - 0.05, 'xieshan', plasterMat, nanmuMat, tileMat, ridgeMat, snowMat);
 
-  // --- 5. PLAQUE, COUPLETS & PALACE LANTERNS ---
+  // --- 5. CLASSICAL HALL INTERIOR FURNISHINGS, PLAQUE, COUPLETS & PALACE LANTERNS ---
+  addClassicalHallInterior(parts, {
+    floorY: plinthH,
+    ceilingY: beamY,
+    hallW: w,
+    hallD: d,
+    timberMat: deepNanmuMat,
+    accentMat: nanmuMat,
+    screenZ: -1.36,
+    lanternZ: 0.76,
+    scale: 0.96,
+  });
   addPlaqueBoard(parts, el.plaqueText || el.label || '五峰仙馆', 0, beamY - 0.24, d / 2 + 0.18, 2.0, 0.54, 0);
   if (el.coupletUpper && el.coupletLower) {
     addCoupletBoards(parts, el.coupletUpper, el.coupletLower, -innerBayHalfX, innerBayHalfX, plinthH + wallH * 0.52, d / 2 + 0.14, 0, 1.56);
@@ -4635,12 +4959,10 @@ function buildWisteriaArbor(el: GardenElement): THREE.Group {
   );
   parts.timber.add(trunk1, trunk2, crossVineA, crossVineB);
 
-  // --- 4. LUSH CASCADING LAVENDER/PURPLE WISTERIA RACEMES & SPRING GREEN FOLIAGE ---
-  const wisteriaDeepMat = markWettable(new THREE.MeshStandardMaterial({ color: 0x8b5fd1, roughness: 0.7 }), 0.12);
-  const wisteriaMidMat = markWettable(new THREE.MeshStandardMaterial({ color: 0xb48ce8, roughness: 0.68 }), 0.12);
-  const wisteriaPaleMat = markWettable(new THREE.MeshStandardMaterial({ color: 0xd5bcf5, roughness: 0.66 }), 0.1);
-  const leafDarkMat = markWettable(new THREE.MeshStandardMaterial({ color: 0x56873f, roughness: 0.74 }), 0.14);
-  const leafBrightMat = markWettable(new THREE.MeshStandardMaterial({ color: 0x76a852, roughness: 0.72 }), 0.14);
+  // --- 4. LUSH CASCADING LAVENDER/PURPLE WISTERIA RACEMES & LAYERED BOTANICAL FOLIAGE SPRAYS ---
+  const wisteriaDeepMat = markWettable(new THREE.MeshStandardMaterial({ color: 0x8b5fd1, roughness: 0.7 }), 0.12, 0.36);
+  const wisteriaMidMat = markWettable(new THREE.MeshStandardMaterial({ color: 0xb48ce8, roughness: 0.68 }), 0.12, 0.36);
+  const wisteriaPaleMat = markWettable(new THREE.MeshStandardMaterial({ color: 0xd5bcf5, roughness: 0.66 }), 0.1, 0.36);
 
   const blossomGroup = new THREE.Group();
   blossomGroup.userData.foliageRole = 'wisteria_blossom';
@@ -4697,25 +5019,168 @@ function buildWisteriaArbor(el: GardenElement): THREE.Group {
   }
   parts.roof.add(blossomGroup);
 
-  // Spring green wisteria foliage sprays draping over the overhead trellis
-  const leafGroup = new THREE.Group();
-  leafGroup.userData.foliageRole = 'wisteria_leaf';
-  const leafGeo = new THREE.IcosahedronGeometry(0.36, 0);
-  const leafCount = 28;
-  for (let i = 0; i < leafCount; i++) {
+  // Soft multi-angled overlapping botanical wisteria foliage spray clusters (realisticFlora alpha-card style)
+  // merged into 1 single draw call with dome-transferred normals & baked linear canopy AO!
+  const wisteriaSprayMat = markWettable(
+    new THREE.MeshStandardMaterial({
+      map: getWisteriaLeafSprayTexture(),
+      alphaTest: 0.36,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+      color: 0xf4faec,
+      roughness: 0.68,
+      metalness: 0.0,
+    }),
+    0.14,
+    0.34,
+  );
+  const sprayCardGeos: THREE.BufferGeometry[] = [];
+  const cardEuler = new THREE.Euler();
+  const cardMat4 = new THREE.Matrix4();
+  const cardQuat = new THREE.Quaternion();
+  const cardPos = new THREE.Vector3();
+  const cardScale = new THREE.Vector3();
+  const domeCenter = new THREE.Vector3(0, beamY - 0.35, 0);
+  const vTmp = new THREE.Vector3();
+  const nTmp = new THREE.Vector3();
+  const nDome = new THREE.Vector3();
+  const shadeCol = new THREE.Color();
+  const innerShade = new THREE.Color(0x5b8244).convertSRGBToLinear();
+  const sunlitTip = new THREE.Color(0xcce29e).convertSRGBToLinear();
+
+  const pushWisteriaSprayCard = (
+    cx: number,
+    cy: number,
+    cz: number,
+    cardW: number,
+    cardH: number,
+    rx: number,
+    ry: number,
+    rz: number,
+    camber: number,
+    aoBoost: number,
+  ) => {
+    const g = new THREE.PlaneGeometry(cardW, cardH, 2, 2);
+    const pAttr = g.getAttribute('position');
+    for (let k = 0; k < pAttr.count; k++) {
+      const lx = pAttr.getX(k) / Math.max(0.01, cardW * 0.5);
+      const ly = pAttr.getY(k) / Math.max(0.01, cardH * 0.5);
+      // Graceful botanical leaf-spray arch camber (never razor-flat!)
+      const archZ = camber * (1 - (lx * lx * 0.6 + ly * ly * 0.8));
+      pAttr.setZ(k, archZ);
+    }
+    g.computeVertexNormals();
+
+    cardEuler.set(rx, ry, rz, 'YXZ');
+    cardQuat.setFromEuler(cardEuler);
+    cardPos.set(cx, cy, cz);
+    cardScale.set(1, 1, 1);
+    cardMat4.compose(cardPos, cardQuat, cardScale);
+    g.applyMatrix4(cardMat4);
+
+    // Dome-transferred volumetric canopy normals (74% radial/upward dome + 26% card normal) + linear AO
+    const nAttr = g.getAttribute('normal');
+    const colors = new Float32Array(pAttr.count * 3);
+    for (let k = 0; k < pAttr.count; k++) {
+      vTmp.fromBufferAttribute(pAttr, k);
+      nTmp.fromBufferAttribute(nAttr, k);
+      nDome.subVectors(vTmp, domeCenter);
+      nDome.y = Math.max(0.35, nDome.y * 1.45);
+      nDome.normalize();
+      nTmp.multiplyScalar(0.26).addScaledVector(nDome, 0.74).normalize();
+      nAttr.setXYZ(k, nTmp.x, nTmp.y, nTmp.z);
+
+      const hFactor = Math.max(0, Math.min(1, (vTmp.y - (beamY + 0.08)) / 0.52));
+      const rimFactor = Math.min(
+        1,
+        Math.max(Math.abs(vTmp.x) / (len * 0.54), Math.abs(vTmp.z) / (wid * 0.54)),
+      );
+      const litT = Math.max(0.12, Math.min(1, 0.25 + hFactor * 0.52 + rimFactor * 0.22 + aoBoost));
+      shadeCol.copy(innerShade).lerp(sunlitTip, litT);
+      colors[k * 3] = shadeCol.r;
+      colors[k * 3 + 1] = shadeCol.g;
+      colors[k * 3 + 2] = shadeCol.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    sprayCardGeos.push(g);
+  };
+
+  // 58 multi-angled overhead crown spray clusters draping across the pergola lattice
+  const crownSprayCount = 58;
+  for (let i = 0; i < crownSprayCount; i++) {
     const h1 = Math.sin(i * 193.7 + 11.1) * 43758.5453;
     const h2 = Math.sin(i * 353.3 + 61.9) * 43758.5453;
+    const h3 = Math.sin(i * 521.9 + 29.7) * 43758.5453;
     const u = h1 - Math.floor(h1);
     const v = h2 - Math.floor(h2);
-    const lx = (u - 0.5) * (len + 0.42);
-    const lz = (v - 0.5) * (wid + 0.52);
-    const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? leafDarkMat : leafBrightMat);
-    leaf.scale.set(1.25 + (i % 3) * 0.18, 0.42 + (i % 2) * 0.12, 1.1 + ((i + 1) % 3) * 0.16);
-    leaf.position.set(lx, beamY + 0.32 + (i % 3) * 0.05, lz);
-    leaf.rotation.set((u - 0.5) * 0.2, v * Math.PI, (v - 0.5) * 0.2);
-    leafGroup.add(leaf);
+    const r = h3 - Math.floor(h3);
+
+    const lx = (u - 0.5) * (len + 0.48);
+    const lz = (v - 0.5) * (wid + 0.56);
+    const edgeDist = Math.max(Math.abs(lx) / (len * 0.52), Math.abs(lz) / (wid * 0.52));
+    const domeLift = Math.max(0, 1 - edgeDist * edgeDist * 0.65) * 0.22;
+    const ly = beamY + 0.26 + domeLift + (r - 0.35) * 0.16;
+    const cardW = 0.78 + r * 0.42;
+    const cardH = 0.72 + ((i * 7) % 5) * 0.08;
+    // Softly angled layered leaf sprays (not flat horizontal sheets!)
+    const tiltX = -Math.PI * 0.5 + (u - 0.5) * 0.62 + (lz / (wid * 0.6)) * 0.28;
+    const tiltZ = (v - 0.5) * 0.56 - (lx / (len * 0.6)) * 0.22;
+    pushWisteriaSprayCard(lx, ly, lz, cardW, cardH, tiltX, r * Math.PI * 2, tiltZ, 0.12, (r - 0.5) * 0.16);
   }
-  parts.roof.add(leafGroup);
+
+  // 24 cascading outer-eave leafy fringe sprays blending organically into hanging lavender racemes
+  const fringeCount = 24;
+  for (let i = 0; i < fringeCount; i++) {
+    const t = i / fringeCount;
+    const perim = (len + wid) * 2;
+    let dAlong = t * perim;
+    let fx = 0;
+    let fz = 0;
+    let outYaw = 0;
+    if (dAlong < len) {
+      fx = -len * 0.5 + dAlong;
+      fz = wid * 0.5 + 0.18;
+      outYaw = 0;
+    } else if (dAlong < len + wid) {
+      dAlong -= len;
+      fx = len * 0.5 + 0.18;
+      fz = wid * 0.5 - dAlong;
+      outYaw = Math.PI * 0.5;
+    } else if (dAlong < len * 2 + wid) {
+      dAlong -= len + wid;
+      fx = len * 0.5 - dAlong;
+      fz = -wid * 0.5 - 0.18;
+      outYaw = Math.PI;
+    } else {
+      dAlong -= len * 2 + wid;
+      fx = -len * 0.5 - 0.18;
+      fz = -wid * 0.5 + dAlong;
+      outYaw = -Math.PI * 0.5;
+    }
+    const h = Math.sin(i * 317.3 + 13.7) * 43758.5453;
+    const j = h - Math.floor(h);
+    pushWisteriaSprayCard(
+      fx + (j - 0.5) * 0.18,
+      beamY + 0.2 + (j - 0.5) * 0.12,
+      fz + (j - 0.5) * 0.18,
+      0.74 + j * 0.28,
+      0.66 + j * 0.24,
+      -0.68 - j * 0.34,
+      outYaw + (j - 0.5) * 0.45,
+      (j - 0.5) * 0.24,
+      0.1,
+      0.1,
+    );
+  }
+
+  const mergedLeavesGeo = mergeGeometries(sprayCardGeos, false);
+  for (const g of sprayCardGeos) g.dispose();
+  if (mergedLeavesGeo) {
+    const leafMesh = new THREE.Mesh(mergedLeavesGeo, wisteriaSprayMat);
+    leafMesh.userData.foliageRole = 'wisteria_leaf';
+    leafMesh.userData.noShadowCast = true;
+    parts.roof.add(leafMesh);
+  }
 
   // Winter snow strip on pergola cross-beams
   const snowStrip = new THREE.Mesh(new THREE.BoxGeometry(len + 0.35, 0.05, wid + 0.35), snowMat);
@@ -5582,6 +6047,19 @@ function buildRectangularHall(
       addInteriorCeilingFraming(parts.timber, f2W, f2D, f2BeamY, roofH, f2ColsX, timberMat);
     }
 
+    // Classical 1F hall furnishings + 2F warm overhead palace lantern for double-story towers
+    addClassicalHallInterior(parts, {
+      floorY: plinthH,
+      ceilingY: beamY,
+      hallW: effW,
+      hallD: effD,
+      timberMat,
+      screenZ: opts.isMandarin ? -effD * 0.3 : -effD * 0.28,
+      lanternZ: opts.isMandarin ? effD * 0.17 : effD * 0.08,
+      scale: isGrand ? 0.96 : opts.isStudy ? 0.8 : 0.86,
+      upperFloor: !isGrand ? { ceilingY: f2BeamY, lanternZ: 0, scale: 0.78 } : undefined,
+    });
+
     addLatticePanel(
       parts.lattice,
       f2W - 0.16,
@@ -5645,8 +6123,18 @@ function buildRectangularHall(
       snowMat,
     );
   } else {
-    // Subtle interior timber ceiling purlins & king-posts visible through open/lattice halls
+    // Subtle interior timber ceiling purlins & king-posts + classical Suzhou hall furnishings
     addInteriorCeilingFraming(parts.timber, effW, effD, beamY, roofH, colsX, timberMat);
+    addClassicalHallInterior(parts, {
+      floorY: plinthH,
+      ceilingY: beamY,
+      hallW: effW,
+      hallD: effD,
+      timberMat,
+      screenZ: opts.isMandarin ? -effD * 0.3 : -effD * 0.28,
+      lanternZ: opts.isMandarin ? effD * 0.17 : opts.openFront ? effD * 0.09 : effD * 0.08,
+      scale: opts.isStudy ? 0.8 : opts.openFront ? 0.82 : opts.isMandarin ? 0.96 : 0.92,
+    });
 
     buildCurvedRectRoof(
       parts.roof,
@@ -8152,7 +8640,7 @@ function buildWallOrGate(
   if (variant === 'wall') {
     const wallBaseY = plinthH;
     if (isCloud) {
-      const geo = createSolidExtrudeGeometry(makeWallShape(wallBaseY), thick, true);
+      const geo = normalizeWallPlanarUVs(createSolidExtrudeGeometry(makeWallShape(wallBaseY), thick, true), w);
       parts.lattice.add(new THREE.Mesh(geo, plasterMat));
     } else {
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - wallBaseY, thick), plasterMat);
@@ -8193,7 +8681,7 @@ function buildWallOrGate(
       );
     }
 
-    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
+    const wallGeo = normalizeWallPlanarUVs(createSolidExtrudeGeometry(wallShape, thick, true), w);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
     // Only build lintel surround & plaque when text is non-empty, seated clearly ABOVE arch apex + brick ring!
@@ -8222,7 +8710,7 @@ function buildWallOrGate(
     hole.closePath();
     wallShape.holes.push(hole);
 
-    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
+    const wallGeo = normalizeWallPlanarUVs(createSolidExtrudeGeometry(wallShape, thick, true), w);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
     // Full 3D stepped grey-brick begonia surround arch ring (砖雕海棠门套券线) on both faces
@@ -8285,7 +8773,7 @@ function buildWallOrGate(
     hole.closePath();
     wallShape.holes.push(hole);
 
-    const wallGeo = createSolidExtrudeGeometry(wallShape, thick, true);
+    const wallGeo = normalizeWallPlanarUVs(createSolidExtrudeGeometry(wallShape, thick, true), w);
     parts.lattice.add(new THREE.Mesh(wallGeo, plasterMat));
 
     // Multi-tier stepped dark-brick outer frame surround + recessed inner reveal + projecting brick sill
@@ -9381,10 +9869,36 @@ export function setArchitectureRainWetness(group: THREE.Object3D, wetness: numbe
       }
       const baseR = m.userData.baseRoughness as number;
       const baseHex = m.userData.baseColorHex as number;
-      const darken = (m.userData.wetDarken as number | undefined) ?? 0.16;
+      const darken = (m.userData.wetDarken as number | undefined) ?? 0.12;
+      const targetR =
+        typeof m.userData.wetRoughness === 'number'
+          ? (m.userData.wetRoughness as number)
+          : Math.max(0.22, baseR * 0.44);
 
-      m.roughness = Math.max(0.16, baseR * (1 - 0.56 * w));
-      m.color.setHex(baseHex).multiplyScalar(1 - darken * w);
+      if (w <= 0.0001) {
+        m.roughness = baseR;
+        m.color.setHex(baseHex);
+      } else {
+        m.roughness = baseR + (targetR - baseR) * w;
+        m.color.setHex(baseHex).multiplyScalar(1 - darken * w);
+      }
+    }
+  });
+}
+
+export function setArchitectureInteriorGlow(group: THREE.Object3D, intensity: number): void {
+  const clamped = Math.max(0, intensity);
+  group.traverse((obj) => {
+    if (!(obj as THREE.Mesh).isMesh) return;
+    const mesh = obj as THREE.Mesh;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+      if (m.userData.interiorGlow) {
+        m.emissiveIntensity = clamped;
+      } else if (m.userData.interiorScroll) {
+        m.emissiveIntensity = clamped * 0.24;
+      }
     }
   });
 }
@@ -9435,6 +9949,7 @@ export function animateFloraWind(group: THREE.Object3D, elapsed: number, weather
 export function applyAtmosphereToElementGroup(
   group: THREE.Object3D,
   atmosphere: AtmosphereState,
+  opts?: { skipWetness?: boolean; skipInteriorGlow?: boolean },
 ): void {
   const { season, timeOfDay, weather } = atmosphere;
   const palette = SEASON_COLORS[season];
@@ -9492,7 +10007,17 @@ export function applyAtmosphereToElementGroup(
         else if (role === 'lotus_pad') m.color.setHex(palette.lotusPad);
         else if (role === 'plum_blossom') m.color.setHex(palette.plumBlossom);
         else if (role === 'osmanthus_leaf') m.color.setHex(palette.osmanthusLeaf);
-        else if (role === 'plum_leaf' || role === 'magnolia_leaf') {
+        else if (role === 'wisteria_leaf') {
+          m.color.setHex(
+            season === 'spring'
+              ? 0xf4faec
+              : season === 'summer'
+                ? 0xd6eab8
+                : season === 'autumn'
+                  ? 0xe4d48c
+                  : 0xc2b89c,
+          );
+        } else if (role === 'plum_leaf' || role === 'magnolia_leaf') {
           m.color.setHex(palette.deciduousLeaf);
         }
         if (role && m.userData.wettable) {
@@ -9509,8 +10034,13 @@ export function applyAtmosphereToElementGroup(
     }
   });
 
-  const wetness = weather === 'rain' ? 1.0 : weather === 'mist' ? 0.35 : 0.0;
-  setArchitectureRainWetness(group, wetness);
+  if (!opts?.skipInteriorGlow) {
+    setArchitectureInteriorGlow(group, getInteriorGlowTargetIntensity(timeOfDay));
+  }
+  if (!opts?.skipWetness) {
+    const wetness = weather === 'rain' ? 1.0 : 0.0;
+    setArchitectureRainWetness(group, wetness);
+  }
 }
 
 /**

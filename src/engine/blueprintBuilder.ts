@@ -683,7 +683,16 @@ export class BlueprintBuilder {
   addPerimeterWalls(opts: AddPerimeterWallsOptions = {}) {
     const half = this.halfSpan - 1.1;
     const step = 4.55;
-    const count = Math.max(3, Math.round((half * 2) / step));
+    const gateSide = opts.moonGateOn ?? 'south';
+    const hasMoonGate =
+      (gateSide === 'south' && !opts.skipSouth) ||
+      (gateSide === 'north' && !opts.skipNorth) ||
+      (gateSide === 'west' && !opts.skipWest) ||
+      (gateSide === 'east' && !opts.skipEast);
+    let count = Math.max(3, Math.round((half * 2) / step));
+    if (hasMoonGate && count % 2 === 0) {
+      count += 1;
+    }
     const actualStep = (half * 2) / count;
     const midIdx = Math.floor(count / 2);
 

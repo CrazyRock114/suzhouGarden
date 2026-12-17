@@ -27,6 +27,8 @@ import {
   applyAtmosphereToElementGroup,
   buildGardenElementMesh,
   disposeElementGroup,
+  getInteriorGlowTargetIntensity,
+  setArchitectureInteriorGlow,
   setArchitectureRainWetness,
 } from './architectureModels';
 import {
@@ -775,7 +777,11 @@ export class GardenSceneEngine {
   // State
   private blueprint: GardenBlueprint | null = null;
   private atmosphere: AtmosphereState = { season: 'spring', timeOfDay: 'noon', weather: 'clear' };
-  private baseFogDensity = 0.008;
+  private currentWetness = 0;
+  private targetWetness = 0;
+  private currentInteriorGlow = 0.14;
+  private targetInteriorGlow = 0.14;
+  private baseFogDensity = 0.003;
   private appliedCamStackExp = 0;
   private deconstruct: DeconstructState = { ...DEFAULT_DECONSTRUCT_STATE };
   private cameraMode: CameraMode = 'orbit';
@@ -877,7 +883,7 @@ export class GardenSceneEngine {
     // 2. Scene, Fog & Gradient Sky Dome
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xe4ecf2);
-    this.scene.fog = new THREE.FogExp2(0xe4ecf2, 0.0015);
+    this.scene.fog = new THREE.FogExp2(0xe4ecf2, 0.003);
 
     this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
     this.pmremGenerator.compileEquirectangularShader();
@@ -1108,6 +1114,11 @@ export class GardenSceneEngine {
     const prevId = this.blueprint?.id;
     const prevGridSize = this.blueprint?.gridSize;
     this.blueprint = next;
+    // Snap wetness & warm interior glow cleanly when loading a new garden
+    this.targetWetness = this.atmosphere.weather === 'rain' ? 1.0 : 0.0;
+    this.currentWetness = this.targetWetness;
+    this.targetInteriorGlow = getInteriorGlowTargetIntensity(this.atmosphere.timeOfDay);
+    this.currentInteriorGlow = this.targetInteriorGlow;
 
     // Release any existing cross-element static batches before mutating/unmounting elements
     this.clearLayerBatches(this.contextLost);
@@ -1201,13 +1212,16 @@ export class GardenSceneEngine {
     const needsTerrainRebuild = prev.season !== next.season || prevSnow !== nextSnow;
 
     this.atmosphere = { ...next };
+    this.targetWetness = next.weather === 'rain' ? 1.0 : 0.0;
+    this.targetInteriorGlow = getInteriorGlowTargetIntensity(next.timeOfDay);
 
     this.applyAtmosphereVisuals();
 
-    const wetness = next.weather === 'rain' ? 1.0 : next.weather === 'mist' ? 0.35 : 0.0;
     for (const entry of this.elementEntries.values()) {
-      applyAtmosphereToElementGroup(entry.group, this.atmosphere);
-      setArchitectureRainWetness(entry.group, wetness);
+      applyAtmosphereToElementGroup(entry.group, this.atmosphere, {
+        skipWetness: true,
+        skipInteriorGlow: true,
+      });
     }
     if (this.batchingActive) {
       // Keep batched source meshes hidden after applyAtmosphereToElementGroup updated their state
@@ -1216,22 +1230,68 @@ export class GardenSceneEngine {
         rec.mesh.visible = false;
       }
       for (const layer of LAYER_ORDER) {
-        applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere);
-        setArchitectureRainWetness(this.layerBatchGroups[layer], wetness);
+        applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere, {
+          skipWetness: true,
+          skipInteriorGlow: true,
+        });
       }
     }
 
     // Gate terrain rebuild strictly on season or snow changes (never on timeOfDay, rain, or mist)
     if (needsTerrainRebuild && this.blueprint) {
       this.rebuildTerrain(this.blueprint);
-    } else if (this.terrainMesh) {
-      const tMat = this.terrainMesh.material as THREE.MeshStandardMaterial;
-      tMat.roughness = next.weather === 'rain' ? 0.44 : 0.9;
     }
+
+    // Snap immediately when paused or in static preview mode; otherwise smoothly lerp in tick()
+    if (this.paused || this.previewMode) {
+      this.currentWetness = this.targetWetness;
+      this.currentInteriorGlow = this.targetInteriorGlow;
+    }
+    this.applyDynamicSurfaceWetness(this.currentWetness);
+    this.applyDynamicInteriorGlow(this.currentInteriorGlow);
 
     this.markShadowsDirty();
     this.hasBakedInitialShadow = false;
     this.reflectorDirty = true;
+  }
+
+  private applyDynamicSurfaceWetness(wetness: number) {
+    const w = Math.max(0, Math.min(1, wetness));
+    for (const entry of this.elementEntries.values()) {
+      setArchitectureRainWetness(entry.group, w);
+    }
+    if (this.batchingActive) {
+      for (const layer of LAYER_ORDER) {
+        setArchitectureRainWetness(this.layerBatchGroups[layer], w);
+      }
+    }
+    setArchitectureRainWetness(this.shorelineGroup, w);
+
+    if (this.terrainMesh) {
+      const tMat = this.terrainMesh.material as THREE.MeshStandardMaterial;
+      if (w <= 0.0001) {
+        tMat.roughness = 0.9;
+        tMat.color.setHex(0xffffff);
+      } else {
+        // Paving/stone roughnessMap (~0.64-0.68) * 0.36 -> ~0.23-0.25 glistening wet sheen + 0.88x wet tone
+        tMat.roughness = 0.9 + (0.36 - 0.9) * w;
+        tMat.color.setHex(0xffffff).multiplyScalar(1 - 0.12 * w);
+      }
+    }
+    if (this.outerGroundMat) {
+      this.outerGroundMat.roughness = w <= 0.0001 ? 0.96 : 0.96 + (0.62 - 0.96) * w;
+    }
+  }
+
+  private applyDynamicInteriorGlow(intensity: number) {
+    for (const entry of this.elementEntries.values()) {
+      setArchitectureInteriorGlow(entry.group, intensity);
+    }
+    if (this.batchingActive) {
+      for (const layer of LAYER_ORDER) {
+        setArchitectureInteriorGlow(this.layerBatchGroups[layer], intensity);
+      }
+    }
   }
 
   setDeconstruct(next?: DeconstructState) {
@@ -1282,6 +1342,8 @@ export class GardenSceneEngine {
     const vpChanged = activeViewpoint?.id !== this.activeViewpoint?.id;
     this.cameraMode = mode;
     this.activeViewpoint = activeViewpoint ?? null;
+    this.controls.maxPolarAngle =
+      mode === 'viewpoint' || mode === 'framing' ? Math.PI * 0.65 : Math.PI * 0.488;
 
     if (modeChanged && this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.density = this.getEffectiveFogDensity();
@@ -1503,10 +1565,12 @@ export class GardenSceneEngine {
 
   private mountElement(el: GardenElement, sig: string) {
     const group = buildGardenElementMesh(el);
-    applyAtmosphereToElementGroup(group, this.atmosphere);
-    const wetness =
-      this.atmosphere.weather === 'rain' ? 1.0 : this.atmosphere.weather === 'mist' ? 0.35 : 0.0;
-    setArchitectureRainWetness(group, wetness);
+    applyAtmosphereToElementGroup(group, this.atmosphere, {
+      skipWetness: true,
+      skipInteriorGlow: true,
+    });
+    setArchitectureRainWetness(group, this.currentWetness);
+    setArchitectureInteriorGlow(group, this.currentInteriorGlow);
     this.setupMaterialForCsm(group);
     this.layerGroups[el.layer].add(group);
     this.elementEntries.set(el.id, {
@@ -1582,7 +1646,9 @@ export class GardenSceneEngine {
       m.normalScale ? `${m.normalScale.x.toFixed(2)},${m.normalScale.y.toFixed(2)}` : '',
       m.userData.nightGlow ? 'NG' : '',
       m.userData.windowGlow ? 'WG' : '',
-      m.userData.wettable ? `W${m.userData.wetRoughness ?? ''}` : '',
+      m.userData.interiorGlow ? 'IG' : '',
+      m.userData.interiorScroll ? 'IS' : '',
+      m.userData.wettable ? `W${m.userData.wetRoughness ?? ''}_${m.userData.wetDarken ?? ''}` : '',
       m.userData.alwaysTransparent ? 'AT' : '',
     ].join('|');
   }
@@ -1847,11 +1913,13 @@ export class GardenSceneEngine {
       this.layerBatchGroups[bucket.layer].add(batchMesh);
     }
 
-    const wetness =
-      this.atmosphere.weather === 'rain' ? 1.0 : this.atmosphere.weather === 'mist' ? 0.35 : 0.0;
     for (const layer of LAYER_ORDER) {
-      applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere);
-      setArchitectureRainWetness(this.layerBatchGroups[layer], wetness);
+      applyAtmosphereToElementGroup(this.layerBatchGroups[layer], this.atmosphere, {
+        skipWetness: true,
+        skipInteriorGlow: true,
+      });
+      setArchitectureRainWetness(this.layerBatchGroups[layer], this.currentWetness);
+      setArchitectureInteriorGlow(this.layerBatchGroups[layer], this.currentInteriorGlow);
     }
 
     this.batchingActive = true;
@@ -2592,17 +2660,21 @@ export class GardenSceneEngine {
             }
 
             // Subtle mossy weathering along paving joints
-            ctx.fillStyle = 'rgba(68, 86, 56, 0.16)';
+            ctx.fillStyle = 'rgba(66, 86, 54, 0.2)';
             ctx.fillRect(px + step * 0.04, py + step * 0.04, step * 0.92, step * 0.06);
 
-            bCtx.fillStyle = '#bababa';
+            bCtx.fillStyle = '#c0c0c0';
             bCtx.fillRect(px, py, step, step);
-            bCtx.strokeStyle = '#505050';
-            bCtx.lineWidth = Math.max(1.5, step * 0.055);
+            bCtx.strokeStyle = '#383838';
+            bCtx.lineWidth = Math.max(1.6, step * 0.058);
             bCtx.strokeRect(px + step * 0.05, py + step * 0.05, step * 0.9, step * 0.9);
 
-            rCtx.fillStyle = '#9c9c9c';
+            // Worn satin pebble/paving centers (~0.66) vs matte clay tile mortar joints (~0.91)
+            rCtx.fillStyle = '#a8a8a8';
             rCtx.fillRect(px, py, step, step);
+            rCtx.strokeStyle = '#e8e8e8';
+            rCtx.lineWidth = Math.max(1.6, step * 0.06);
+            rCtx.strokeRect(px + step * 0.05, py + step * 0.05, step * 0.9, step * 0.9);
 
             if (hasSnow) {
               const sA = 0.36 + hash2(c * 7, r * 9) * 0.22;
@@ -2644,19 +2716,29 @@ export class GardenSceneEngine {
                 Math.max(1, (sh - 0.12) * step),
               );
 
-              ctx.strokeStyle = 'rgba(46, 58, 46, 0.62)';
-              ctx.lineWidth = Math.max(1.1, step * 0.042);
+              ctx.strokeStyle = 'rgba(44, 58, 44, 0.68)';
+              ctx.lineWidth = Math.max(1.2, step * 0.046);
               ctx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
 
-              bCtx.fillStyle = '#b6b6b6';
+              // Subtle natural crevice moss/lichen fleck tucked into stone corners
+              if (hash2(c * 23 + idx, r * 19) > 0.56) {
+                ctx.fillStyle = 'rgba(68, 92, 54, 0.28)';
+                ctx.fillRect(px + sx * step, py + sy * step, Math.max(1, sw * step * 0.26), Math.max(1, step * 0.05));
+              }
+
+              bCtx.fillStyle = '#c2c2c2';
               bCtx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
-              bCtx.strokeStyle = '#444444';
-              bCtx.lineWidth = Math.max(1.2, step * 0.045);
+              bCtx.strokeStyle = '#303030';
+              bCtx.lineWidth = Math.max(1.4, step * 0.052);
               bCtx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
 
-              const rTone = 128 + ((c * 7 + r * 5 + idx * 13) % 28);
+              // Worn foot-traffic flagstone centers (smoother satin ~0.64-0.69) vs matte mortar seams (~0.92)
+              const rTone = 160 + ((c * 7 + r * 5 + idx * 13) % 20);
               rCtx.fillStyle = `rgb(${rTone}, ${rTone}, ${rTone})`;
               rCtx.fillRect(px + sx * step, py + sy * step, sw * step, sh * step);
+              rCtx.strokeStyle = '#eaeaea';
+              rCtx.lineWidth = Math.max(1.4, step * 0.052);
+              rCtx.strokeRect(px + sx * step, py + sy * step, sw * step, sh * step);
             });
 
             if (hasSnow) {
@@ -2687,9 +2769,10 @@ export class GardenSceneEngine {
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
       bumpMap: bumpTex,
-      bumpScale: 0.045,
+      bumpScale: 0.052,
       roughnessMap: roughTex,
-      roughness: this.atmosphere.weather === 'rain' ? 0.44 : 0.9,
+      roughness: this.currentWetness <= 0.0001 ? 0.9 : 0.9 + (0.36 - 0.9) * this.currentWetness,
+      color: new THREE.Color(0xffffff).multiplyScalar(1 - 0.12 * this.currentWetness),
       metalness: 0.02,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -3038,19 +3121,26 @@ export class GardenSceneEngine {
 
     const dummy = new THREE.Object3D();
 
-    // Dressed Qing-stone courtyard curbs
+    // Dressed Qing-stone courtyard curbs (wettable for smooth dynamic rain sheen!)
     if (blocks.length > 0) {
       const qingTex = getQingStoneTextureSet();
       const slabGeo = new THREE.BoxGeometry(1, 1, 1);
+      const baseSlabHex = hasSnow ? 0xc8d0d6 : 0xb2b8ba;
       const slabMat = new THREE.MeshStandardMaterial({
         map: qingTex.map,
         normalMap: qingTex.normalMap,
-        normalScale: new THREE.Vector2(0.75, 0.75),
+        normalScale: new THREE.Vector2(0.9, 0.9),
         roughnessMap: qingTex.roughnessMap,
-        color: hasSnow ? 0xc8d0d6 : 0xb2b8ba,
-        roughness: isRain ? 0.34 : 0.82,
+        ...(qingTex.aoMap ? { aoMap: qingTex.aoMap, aoMapIntensity: 0.45 } : {}),
+        color: baseSlabHex,
+        roughness: 0.82,
         metalness: 0.03,
       });
+      slabMat.userData.wettable = true;
+      slabMat.userData.baseRoughness = 0.82;
+      slabMat.userData.wetRoughness = 0.24;
+      slabMat.userData.baseColorHex = baseSlabHex;
+      slabMat.userData.wetDarken = 0.12;
       const inst = new THREE.InstancedMesh(slabGeo, slabMat, blocks.length);
       inst.castShadow = false;
       inst.receiveShadow = true;
@@ -3069,16 +3159,23 @@ export class GardenSceneEngine {
     const totalBoulders = boulderBuckets.reduce((acc, arr) => acc + arr.length, 0);
     if (totalBoulders > 0) {
       const taihuTex = getTaihuStoneTextureSet();
+      const baseRockHex = hasSnow ? 0xdde5ec : 0xe4e6e2;
       const rockMat = new THREE.MeshStandardMaterial({
         map: taihuTex.map,
         normalMap: taihuTex.normalMap,
         normalScale: new THREE.Vector2(1.05, 1.05),
         roughnessMap: taihuTex.roughnessMap,
+        ...(taihuTex.aoMap ? { aoMap: taihuTex.aoMap, aoMapIntensity: 0.42 } : {}),
         vertexColors: true,
-        color: hasSnow ? 0xdde5ec : 0xe4e6e2,
-        roughness: isRain ? 0.36 : 0.86,
+        color: baseRockHex,
+        roughness: 0.86,
         metalness: 0.02,
       });
+      rockMat.userData.wettable = true;
+      rockMat.userData.baseRoughness = 0.86;
+      rockMat.userData.wetRoughness = 0.26;
+      rockMat.userData.baseColorHex = baseRockHex;
+      rockMat.userData.wetDarken = 0.12;
 
       boulderBuckets.forEach((bucket, variantIdx) => {
         if (bucket.length === 0) return;
@@ -3097,6 +3194,8 @@ export class GardenSceneEngine {
         this.shorelineGroup.add(inst);
       });
     }
+
+    setArchitectureRainWetness(this.shorelineGroup, this.currentWetness);
 
     // Instanced Botanical Shoreline Reeds, Rock-Crevice Ferns & Mossy Groundcover Shrubs
     const pack = this.ensureGroundcoverPack();
@@ -3319,41 +3418,41 @@ export class GardenSceneEngine {
     const { timeOfDay, season, weather } = this.atmosphere;
     const hasSnow = weather === 'snow';
 
-    // Soft atmospheric Jiangnan celadon-mist ridges & natural garden-green outer ground apron
+    // Layered Jiangnan shanshui ink-wash ridges (near celadon-slate -> mid silver-jade -> far horizon mist)
     let groundHex = 0x6f8062;
-    let ringHexes = [0x9eb5be, 0xb8cad4, 0xd1dfe7];
+    let ringHexes = [0x92aab5, 0xb2c6d0, 0xcfdde6];
 
     if (season === 'autumn') {
       groundHex = 0x827e62;
-      ringHexes = [0xa4b0ad, 0xbcc5c4, 0xd4dcdd];
+      ringHexes = [0x9ca9a8, 0xb8c3c2, 0xd2dbdc];
     } else if (season === 'winter') {
       groundHex = 0x72786a;
-      ringHexes = [0xa4b6c0, 0xbdc9d2, 0xd4dee6];
+      ringHexes = [0x9bb0bc, 0xb7c6d0, 0xd2dde5];
     }
 
     if (hasSnow) {
       groundHex = 0xdbe3ea;
-      ringHexes = [0xc2d0da, 0xd4dfe8, 0xe4ecf2];
+      ringHexes = [0xbcccd8, 0xd1dde6, 0xe2eaf1];
     } else if (weather === 'mist') {
       groundHex = 0x9aa89e;
-      ringHexes = [0xafbebe, 0xc3d0d2, 0xd6dfe2];
+      ringHexes = [0xaabbbc, 0xc2d0d2, 0xd8e2e5];
     } else if (weather === 'rain') {
-      groundHex = 0x616f64;
-      ringHexes = [0x75868d, 0x8c9ca2, 0xa2b0b6];
+      groundHex = 0x5c6a60;
+      ringHexes = [0x6e8088, 0x8899a0, 0xa2b1b8];
     }
 
     if (timeOfDay === 'sunset') {
       groundHex = hasSnow ? 0xcfc1c2 : 0x7a6b5c;
       ringHexes = hasSnow
-        ? [0xc4b8c2, 0xd4c6cd, 0xe2d4d6]
-        : [0x9b888d, 0xb49ea0, 0xceb5ad];
+        ? [0xc0b4c0, 0xd2c4cc, 0xe2d3d4]
+        : [0x94828a, 0xb29ca0, 0xd2b7ab];
     } else if (timeOfDay === 'night') {
       groundHex = 0x141d24;
-      ringHexes = [0x1b2939, 0x223346, 0x2a3e54];
+      ringHexes = [0x172434, 0x1d2d40, 0x24364c];
     } else if (timeOfDay === 'morning') {
       ringHexes = hasSnow
-        ? [0xc6d4de, 0xd6e2ea, 0xe4edf2]
-        : [0xa0b7be, 0xbad0d5, 0xd3e3e6];
+        ? [0xc2d1dc, 0xd4e0e9, 0xe3ecf2]
+        : [0x97b1ba, 0xb6cdd4, 0xd3e3e8];
     }
 
     this.outerGroundMat?.color.setHex(groundHex);
@@ -5085,12 +5184,12 @@ export class GardenSceneEngine {
     const isRain = weather === 'rain';
     const isMist = weather === 'mist';
 
-    // Photographic sunlit Jiangnan noon daylight: bright azure zenith -> sunlit pearl horizon,
-    // high sun-to-shadow dynamic range, and crystal-clear daytime air (heavy fog reserved for mist/rain/snow).
+    // Photographic sunlit Jiangnan daylight with refined FogExp2 aerial perspective:
+    // foreground pavilions/bridges remain razor-sharp while distant horizon ridges soften into ink-wash depth.
     let zenithHex = 0x699fd4;
     let horizonHex = 0xe4ecf2;
     let groundHex = 0x708064;
-    let fogDensity = 0.0015;
+    let fogDensity = 0.003;
     let sunHex = 0xfff3de;
     let sunGlowHex = 0xfff4d8;
     let sunGlowStrength = 0.65;
@@ -5104,13 +5203,13 @@ export class GardenSceneEngine {
     let nightLightInt = 0;
     let exposure = 0.9;
     let envIntensity = 0.56;
-    let mistFactor = 0.12;
+    let mistFactor = 0.16;
 
     if (timeOfDay === 'morning') {
       zenithHex = 0x74a6d4;
       horizonHex = 0xe5eff2;
       groundHex = 0x6d7d64;
-      fogDensity = 0.0022;
+      fogDensity = 0.0038;
       sunHex = 0xffe5ba;
       sunGlowHex = 0xffe8c2;
       sunGlowStrength = 0.82;
@@ -5123,12 +5222,12 @@ export class GardenSceneEngine {
       fillInt = 0.28;
       exposure = 0.93;
       envIntensity = 0.6;
-      mistFactor = 0.2;
+      mistFactor = 0.24;
     } else if (timeOfDay === 'sunset') {
       zenithHex = 0x4b6288;
       horizonHex = 0xe3af8d;
       groundHex = 0x4d3f39;
-      fogDensity = 0.0028;
+      fogDensity = 0.0042;
       sunHex = 0xff9a58;
       sunGlowHex = 0xffa668;
       sunGlowStrength = 1.12;
@@ -5142,12 +5241,12 @@ export class GardenSceneEngine {
       nightLightInt = 3.6;
       exposure = 0.95;
       envIntensity = 0.56;
-      mistFactor = 0.22;
+      mistFactor = 0.26;
     } else if (timeOfDay === 'night') {
       zenithHex = 0x0a111f;
       horizonHex = 0x162338;
       groundHex = 0x0c1118;
-      fogDensity = 0.0048;
+      fogDensity = 0.0052;
       sunHex = 0x8ab0de;
       sunGlowHex = 0x9cc0ec;
       sunGlowStrength = 0.42;
@@ -5161,42 +5260,52 @@ export class GardenSceneEngine {
       nightLightInt = 12.5;
       exposure = 1.12;
       envIntensity = 0.34;
-      mistFactor = 0.22;
+      mistFactor = 0.24;
     }
 
     if (isRain) {
       zenithHex = timeOfDay === 'night' ? 0x0a101b : 0x73848f;
       horizonHex = timeOfDay === 'night' ? 0x111c2b : 0xa3b2bc;
-      fogDensity += 0.0068;
+      fogDensity += 0.0062;
       sunIntensity *= 0.48;
       sunGlowStrength *= 0.18;
       envIntensity *= 0.68;
-      mistFactor = 0.54;
+      mistFactor = 0.56;
       if (timeOfDay !== 'night') exposure = 0.96;
     } else if (isMist) {
       zenithHex = timeOfDay === 'night' ? 0x121d2b : timeOfDay === 'sunset' ? 0x9aa3ab : 0xb3c6ce;
       horizonHex = timeOfDay === 'night' ? 0x1e2c3b : timeOfDay === 'sunset' ? 0xd2c0b6 : 0xdbe6e8;
-      fogDensity += 0.0155;
+      fogDensity += 0.0145;
       sunIntensity *= 0.56;
       sunGlowStrength *= 0.42;
       envIntensity *= 0.78;
-      mistFactor = 0.8;
+      mistFactor = 0.82;
       if (timeOfDay !== 'night') exposure = 0.95;
     } else if (hasSnow && timeOfDay !== 'night') {
       zenithHex = timeOfDay === 'sunset' ? 0x898a9e : 0xa2b9cc;
       horizonHex = timeOfDay === 'sunset' ? 0xd9c2b8 : 0xe2eaf0;
       groundHex = 0xc5ced6;
-      fogDensity += 0.0042;
+      fogDensity += 0.0054;
       sunIntensity *= 0.78;
       sunGlowStrength *= 0.6;
       envIntensity *= 0.88;
-      mistFactor = 0.34;
+      mistFactor = 0.38;
       exposure = 0.92;
     }
 
     this.baseFogDensity = fogDensity;
-    this.scene.background = new THREE.Color(horizonHex);
-    this.scene.fog = new THREE.FogExp2(horizonHex, this.getEffectiveFogDensity());
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.setHex(horizonHex);
+    } else {
+      this.scene.background = new THREE.Color(horizonHex);
+    }
+    const targetFogDensity = this.getEffectiveFogDensity();
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(horizonHex);
+      this.scene.fog.density = targetFogDensity;
+    } else {
+      this.scene.fog = new THREE.FogExp2(horizonHex, targetFogDensity);
+    }
 
     this.skyUniforms.uZenithColor.value.setHex(zenithHex);
     this.skyUniforms.uHorizonColor.value.setHex(horizonHex);
@@ -6741,6 +6850,8 @@ export class GardenSceneEngine {
     }
 
     this.controls.enabled = true;
+    this.controls.maxPolarAngle =
+      mode === 'viewpoint' || mode === 'framing' ? Math.PI * 0.65 : Math.PI * 0.488;
 
     if (mode === 'plan') {
       const dist = half * 4.2;
@@ -7924,13 +8035,30 @@ export class GardenSceneEngine {
     this.lastFrameTime = now;
     this.elapsedTotal += dt;
 
-    // 1. Water, sky & rain eaves shader animations + smooth fog density transition
+    // 1. Water, sky & rain eaves shader animations + smooth fog, rain-wetness & hall interior glow coupling
     this.waterUniforms.uTime.value = this.elapsedTotal;
     this.skyUniforms.uTime.value = this.elapsedTotal;
     this.eavesDripUniforms.uTime.value = this.elapsedTotal;
     if (this.scene.fog instanceof THREE.FogExp2) {
       const targetFog = this.getEffectiveFogDensity();
       this.scene.fog.density += (targetFog - this.scene.fog.density) * Math.min(1, dt * 8);
+    }
+    const atmosLerp = 1 - Math.exp(-12 * dt);
+    if (Math.abs(this.targetWetness - this.currentWetness) > 0.0005) {
+      this.currentWetness += (this.targetWetness - this.currentWetness) * atmosLerp;
+      if (Math.abs(this.targetWetness - this.currentWetness) <= 0.003) {
+        this.currentWetness = this.targetWetness;
+        this.reflectorDirty = true;
+      }
+      this.applyDynamicSurfaceWetness(this.currentWetness);
+    }
+    if (Math.abs(this.targetInteriorGlow - this.currentInteriorGlow) > 0.0005) {
+      this.currentInteriorGlow += (this.targetInteriorGlow - this.currentInteriorGlow) * atmosLerp;
+      if (Math.abs(this.targetInteriorGlow - this.currentInteriorGlow) <= 0.003) {
+        this.currentInteriorGlow = this.targetInteriorGlow;
+        this.reflectorDirty = true;
+      }
+      this.applyDynamicInteriorGlow(this.currentInteriorGlow);
     }
 
     // 2. Smooth Cubic Camera Fly-Through (with D2 lookAt fix in first_person!)
@@ -7959,11 +8087,22 @@ export class GardenSceneEngine {
       }
     }
 
-    // 3. First-person strolling or OrbitControls update
+    // 3. First-person strolling or OrbitControls update (with ground floor clamp in upward-pitch viewpoint/framing modes)
     if (this.cameraMode === 'first_person') {
       this.updateFirstPerson(dt);
     } else {
       this.controls.update();
+      if (this.cameraMode === 'viewpoint' || this.cameraMode === 'framing') {
+        const groundY = Math.max(
+          0,
+          this.getTerrainHeightAt(this.camera.position.x, this.camera.position.z),
+        );
+        const minCamY = groundY + 0.45;
+        if (this.camera.position.y < minCamY) {
+          this.camera.position.y = minCamY;
+          this.camera.lookAt(this.controls.target);
+        }
+      }
     }
 
     // 4. Animate 6-layer & single-building architectural dissection

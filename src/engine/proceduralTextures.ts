@@ -26,11 +26,11 @@ function createCanvas(w: number, h: number): HTMLCanvasElement {
 
 function finalizeTexture(
   canvas: HTMLCanvasElement,
-  opts?: { repeatX?: number; repeatY?: number; srgb?: boolean; clamp?: boolean },
+  opts?: { repeatX?: number; repeatY?: number; srgb?: boolean; clamp?: boolean; clampT?: boolean },
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = opts?.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-  tex.wrapT = opts?.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  tex.wrapT = opts?.clamp || opts?.clampT ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   if (opts?.repeatX || opts?.repeatY) {
     tex.repeat.set(opts.repeatX ?? 1, opts.repeatY ?? 1);
   }
@@ -45,7 +45,7 @@ function getOrMakeStaticTexture(
   w: number,
   h: number,
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
-  opts?: { repeatX?: number; repeatY?: number; srgb?: boolean; clamp?: boolean },
+  opts?: { repeatX?: number; repeatY?: number; srgb?: boolean; clamp?: boolean; clampT?: boolean },
 ): THREE.CanvasTexture {
   const existing = staticTextureCache.get(key);
   if (existing) return existing;
@@ -121,6 +121,7 @@ function buildNormalAndRoughnessMaps(
   repeatX: number,
   repeatY: number,
   ao?: Float32Array,
+  clampT = false,
 ): {
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
@@ -153,7 +154,7 @@ function buildNormalAndRoughnessMaps(
 
     const sampleH = (x: number, y: number) => {
       const wx = ((x % w) + w) % w;
-      const wy = ((y % h) + h) % h;
+      const wy = clampT ? Math.max(0, Math.min(h - 1, y)) : ((y % h) + h) % h;
       return heights[wy * w + wx];
     };
 
@@ -207,14 +208,14 @@ function buildNormalAndRoughnessMaps(
     }
   }
 
-  const normalMap = finalizeTexture(nCanvas, { repeatX, repeatY, srgb: false });
-  const roughnessMap = finalizeTexture(rCanvas, { repeatX, repeatY, srgb: false });
+  const normalMap = finalizeTexture(nCanvas, { repeatX, repeatY, srgb: false, clampT });
+  const roughnessMap = finalizeTexture(rCanvas, { repeatX, repeatY, srgb: false, clampT });
   staticTextureCache.set(normalKey, normalMap);
   staticTextureCache.set(roughKey, roughnessMap);
 
   let aoMap: THREE.CanvasTexture | undefined;
   if (aCanvas) {
-    aoMap = finalizeTexture(aCanvas, { repeatX, repeatY, srgb: false });
+    aoMap = finalizeTexture(aCanvas, { repeatX, repeatY, srgb: false, clampT });
     aoMap.channel = 0;
     staticTextureCache.set(aoKey, aoMap);
   }
@@ -222,11 +223,11 @@ function buildNormalAndRoughnessMaps(
 }
 
 // ============================================================================
-// 1. Suzhou Clay Roof Tiles (黛瓦) — Diffuse + Normal + Roughness + AO (v3)
+// 1. Suzhou Clay Roof Tiles (黛瓦) — Kiln Patina, Soot/Moss & Ceramic Roughness (v4)
 // ============================================================================
 
 export function getTileTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_tile_v3';
+  const key = 'pbr_suzhou_tile_v4';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -253,9 +254,10 @@ export function getTileTextureSet(): PbrTextureSet {
         const v = y / h;
         const rowIdx = Math.floor(v * rows);
         const rowPhase = (v * rows) % 1;
-        // Overlapping 俯瓦/仰瓦 lip step + crisp overlap crease
+        // Overlapping 俯瓦/仰瓦 lip step + crisp overlap crease + rainwater soot lip band
         const rowSlope = rowPhase * 0.78;
-        const seamShadow = rowPhase < 0.11 ? rowPhase / 0.11 : 1.0;
+        const seamShadow = rowPhase < 0.12 ? rowPhase / 0.12 : 1.0;
+        const sootBand = Math.exp(-Math.pow(rowPhase * 9.5, 2)) * 0.22;
 
         for (let x = 0; x < w; x++) {
           const u = x / w;
@@ -263,41 +265,65 @@ export function getTileTextureSet(): PbrTextureSet {
           const colIdx = Math.floor(u * cols);
           const colPhase = (u * cols) % 1;
 
-          // Kiln-fired (窑变) per-tile luminance & subtle warm-ochre firing variance
+          // Reduction-fired kiln (窑变) grey-black tonal variation & faint kiln-ash undertone
           const tileHash = hash2(colIdx, rowIdx, 73.1);
           const tileWarm = hash2(colIdx, rowIdx, 19.7);
-          const kilnLumOffset = (tileHash - 0.5) * 18;
-          const ochreFleck = tileWarm > 0.74 ? (tileWarm - 0.74) * 3.2 : 0;
+          const tileCool = hash2(colIdx, rowIdx, 43.9);
+          const kilnLumOffset = (tileHash - 0.5) * 22;
+          const ashUndertone = tileWarm > 0.76 ? (tileWarm - 0.76) * 1.9 : 0;
+          const slateSheen = tileCool > 0.62 ? (tileCool - 0.62) * 0.24 : 0;
 
-          // Alternating convex ridge (俯瓦) & concave valley (仰瓦) with sharper rib edge
+          // Alternating convex ridge (俯瓦) & concave valley (仰瓦) with sharper ceramic rib
           const cylRaw = 0.5 + 0.5 * Math.cos(colPhase * Math.PI * 2);
-          const cyl = Math.pow(cylRaw, 0.85);
-          const edgeCrease = Math.min(1, Math.abs(colPhase - 0.5) * 7.5);
-          const grit = fbmPeriodic(u, v, 20, 3, 11.4);
-          const mossMask = Math.max(0, fbmPeriodic(u, v, 9, 3, 3.7) - 0.61) * 2.8;
+          const cyl = Math.pow(cylRaw, 0.86);
+          const edgeCrease = Math.min(1, Math.abs(colPhase - 0.5) * 8.0);
+          const grit = fbmPeriodic(u, v, 22, 3, 11.4);
+          const sootNoise = fbmPeriodic(u * 1.4, v * 0.8, 12, 3, 61.3);
+          const mossField = fbmPeriodic(u, v, 10, 3, 3.7);
+          const mossMask = Math.max(0, mossField - 0.59) * 2.7;
 
           const hVal = cyl * 0.66 + rowSlope * 0.24 + grit * 0.1;
           heights[idx] = hVal;
 
-          const seamAO = (0.45 + 0.55 * seamShadow) * (0.76 + 0.24 * edgeCrease);
-          ao[idx] = Math.max(0.28, Math.min(1, seamAO * (0.72 + 0.28 * cyl)));
-          rough[idx] = Math.min(
-            0.97,
-            0.58 + (1 - cyl) * 0.26 + (1 - seamShadow) * 0.14 + grit * 0.08,
+          const valleyMask = 1 - cyl;
+          const lapCrevice = 1 - seamShadow;
+          const seamAO = (0.42 + 0.58 * seamShadow) * (0.74 + 0.26 * edgeCrease);
+          ao[idx] = Math.max(0.24, Math.min(1, seamAO * (0.7 + 0.3 * cyl)));
+
+          // Clean ceramic roughness contrast: semi-burnished kiln clay crests vs matte valleys/lap seams/moss
+          const crestSmooth = Math.pow(cyl, 1.5);
+          const mossAmount =
+            mossMask > 0.01 && (valleyMask > 0.32 || lapCrevice > 0.25)
+              ? Math.min(0.46, mossMask * Math.max(valleyMask * 0.9, lapCrevice))
+              : 0;
+          rough[idx] = Math.max(
+            0.44,
+            Math.min(
+              0.96,
+              0.50 +
+                (1 - crestSmooth) * 0.26 +
+                lapCrevice * 0.16 +
+                sootBand * 0.08 +
+                mossAmount * 0.26 +
+                (grit - 0.5) * 0.09 -
+                slateSheen * 0.14,
+            ),
           );
 
-          // Charcoal-blue-grey kiln clay base with subtle kiln-ochre & moss patina
+          // Kiln-fired charcoal/slate-black Jiangnan clay with faint ridge soot & muted valley moss
+          const sootDarken = 1 - sootBand * (0.65 + 0.7 * sootNoise);
           const baseLum =
-            (34 + cyl * 38 + kilnLumOffset + (grit - 0.5) * 16) * (0.58 + 0.42 * seamShadow);
-          let rCol = baseLum * (0.89 + ochreFleck * 0.28);
-          let gCol = baseLum * (0.97 + ochreFleck * 0.12);
-          let bCol = baseLum * (1.1 - ochreFleck * 0.16);
+            (32 + cyl * 40 + kilnLumOffset + (grit - 0.5) * 14) *
+            (0.56 + 0.44 * seamShadow) *
+            sootDarken;
+          let rCol = baseLum * (0.89 + ashUndertone * 0.22 - slateSheen * 0.06);
+          let gCol = baseLum * (0.96 + ashUndertone * 0.1);
+          let bCol = baseLum * (1.09 - ashUndertone * 0.14 + slateSheen * 0.16);
 
-          if (mossMask > 0.01 && (1 - cyl > 0.3 || seamShadow < 0.7)) {
-            const m = Math.min(0.48, mossMask * Math.max(1 - cyl, 1 - seamShadow));
-            rCol = rCol * (1 - m) + 60 * m;
-            gCol = gCol * (1 - m) + 86 * m;
-            bCol = bCol * (1 - m) + 52 * m;
+          if (mossAmount > 0.01) {
+            rCol = rCol * (1 - mossAmount) + 56 * mossAmount;
+            gCol = gCol * (1 - mossAmount) + 82 * mossAmount;
+            bCol = bCol * (1 - mossAmount) + 48 * mossAmount;
           }
 
           const p = idx * 4;
@@ -318,7 +344,7 @@ export function getTileTextureSet(): PbrTextureSet {
     rough,
     w,
     h,
-    3.8,
+    4.0,
     repeatX,
     repeatY,
     ao,
@@ -329,11 +355,11 @@ export function getTileTextureSet(): PbrTextureSet {
 }
 
 // ============================================================================
-// 2. White Lime Plaster (粉墙) — Diffuse + Normal + Roughness + AO (v3)
+// 2. White Lime Plaster (粉墙) — Suzhou 梅雨 Monsoon Patina + Trowel PBR (v4)
 // ============================================================================
 
 export function getPlasterTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_plaster_v3';
+  const key = 'pbr_suzhou_plaster_v4';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -352,51 +378,117 @@ export function getPlasterTextureSet(): PbrTextureSet {
       const data = img.data;
 
       for (let y = 0; y < h; y++) {
+        // Canvas y=0 -> Three.js UV v=1 (top under roof eaves); y=h-1 -> UV v=0 (bottom plinth seam)
         const v = y / h;
-        // Under-eave top shadow (v near 0) + subtle rising capillary dampness at base (v near 1)
-        const topEave = Math.pow(Math.max(0, 1 - v * 6.5), 2) * 0.08;
-        const baseCapillary = Math.pow(Math.max(0, (v - 0.72) / 0.28), 1.75) * 0.14;
+        const topEaveWash = Math.pow(Math.max(0, 1 - v / 0.18), 1.85);
+        const bottomBand = Math.max(0, (v - 0.85) / 0.15);
 
         for (let x = 0; x < w; x++) {
           const u = x / w;
           const idx = y * w + x;
-          const cloud = fbmPeriodic(u, v, 6, 4, 21.7);
-          const trowel = fbmPeriodic(u * 1.6, v * 0.75, 16, 2, 7.1);
+
+          // Refined lime-stucco plaster trowel micro-variation & gentle mineral clouding
+          const cloud = fbmPeriodic(u, v, 5, 4, 21.7);
+          const trowelBroad = fbmPeriodic(u * 1.45 + v * 0.25, v * 0.85 - u * 0.12, 12, 3, 7.1);
+          const trowelStroke = Math.sin((u * 9 + v * 4 + trowelBroad * 2.4) * Math.PI * 2) * 0.5 + 0.5;
           const micro = periodicNoise(u, v, 64, 5.2);
-          // Vertical rainwater wash streaks
-          const streak = fbmPeriodic(u * 2.1, v * 0.18, 20, 2, 31.4);
-          // Hairline plaster crazing cracks in weathered patches
+
+          // 1) Top 18% of UVs: authentic Suzhou 梅雨 subtle dark rainwater drip-streaks beneath roof eaves
+          const dripColCoarse = fbmPeriodic(u, 0.12, 18, 3, 31.4);
+          const dripColFine = fbmPeriodic(u, 0.37, 42, 2, 59.2);
+          const dripChannel = Math.max(0, dripColCoarse * 0.64 + dripColFine * 0.36 - 0.44) * 1.85;
+          // Organic variable drip reach: mostly within top 18%, with faint tapering fingers to ~24%
+          const dripReach = 0.08 + dripColCoarse * 0.16;
+          const dripVert = Math.pow(Math.max(0, 1 - v / Math.max(0.05, dripReach)), 1.35);
+          const eaveDrip = Math.min(1, dripChannel * dripVert * 0.92 + topEaveWash * (0.28 + 0.24 * dripColCoarse));
+
+          // 2) Bottom 15% of UVs: gentle mossy-ochre capillary ground-dampness along bottom plinth seam
+          const capUndul = fbmPeriodic(u, 0.77, 10, 3, 83.6);
+          const capEdge = 0.83 + (capUndul - 0.5) * 0.055;
+          const capRise = Math.pow(Math.max(0, (v - capEdge) / Math.max(0.06, 1 - capEdge)), 1.55);
+          const capPatch = fbmPeriodic(u, v, 14, 3, 41.9);
+          const capillaryDamp = Math.min(1, (capRise * 0.82 + Math.pow(bottomBand, 1.8) * 0.35) * (0.68 + 0.55 * capPatch));
+          const mossVeil = Math.max(0, capPatch - 0.48) * 1.9 * capRise;
+
+          // Subtle mid-wall hairline lime crazing (very restrained so plaster stays crisp & architectural)
           const crazePatch = fbmPeriodic(u, v, 5, 2, 61.8);
-          const crazeRidge = Math.abs(fbmPeriodic(u, v, 10, 3, 47.3) - 0.5) * 46;
-          const craze = crazePatch > 0.45 ? Math.exp(-crazeRidge * crazeRidge) * 0.65 : 0;
+          const crazeRidge = Math.abs(fbmPeriodic(u, v, 11, 3, 47.3) - 0.5) * 52;
+          const craze = crazePatch > 0.52 ? Math.exp(-crazeRidge * crazeRidge) * 0.45 : 0;
 
-          const edgeWeather = topEave + baseCapillary * (0.75 + 0.5 * cloud);
-          const hVal = cloud * 0.42 + trowel * 0.34 + micro * 0.18 - craze * 0.22;
+          const hVal =
+            cloud * 0.34 +
+            trowelBroad * 0.32 +
+            trowelStroke * 0.12 +
+            micro * 0.16 -
+            craze * 0.18 +
+            mossVeil * 0.08;
           heights[idx] = hVal;
-          rough[idx] = Math.min(0.98, 0.84 + micro * 0.08 + edgeWeather * 0.36 + craze * 0.08);
-          ao[idx] = Math.max(0.58, Math.min(1.0, 1.0 - craze * 0.32 - edgeWeather * 0.95));
 
-          // Mottled Jiangnan lime-plaster off-white + vertical wash + crazing
-          const mottling =
-            (cloud - 0.5) * 16 +
-            (trowel - 0.5) * 9 -
-            edgeWeather * 102 -
-            Math.max(0, streak - 0.62) * 22 -
-            craze * 24;
-          const rCol = 240 + mottling;
-          const gCol = 235 + mottling * 0.97;
-          const bCol = 223 + mottling * 1.05;
+          // Tactile lime-stucco roughness: slightly smoother lime-burnished arcs vs matte damp plinth/drip streaks
+          rough[idx] = Math.max(
+            0.76,
+            Math.min(
+              0.98,
+              0.82 +
+                (1 - trowelStroke) * 0.05 +
+                micro * 0.06 +
+                eaveDrip * 0.09 +
+                capillaryDamp * 0.11 +
+                craze * 0.05,
+            ),
+          );
+          ao[idx] = Math.max(
+            0.66,
+            Math.min(1.0, 1.0 - craze * 0.22 - eaveDrip * 0.24 - capillaryDamp * 0.28),
+          );
+
+          // Luminous sunlit Suzhou lime-plaster white (#f3efe6) with restrained architectural patina
+          const limeVar =
+            (cloud - 0.5) * 11 +
+            (trowelBroad - 0.5) * 7 +
+            (trowelStroke - 0.5) * 3.5 +
+            (micro - 0.5) * 4 -
+            craze * 16;
+
+          let rCol = 243 + limeVar;
+          let gCol = 239 + limeVar * 0.98;
+          let bCol = 229 + limeVar * 1.02;
+
+          // Subtle cool charcoal-ink monsoon rainwater drip-streaks beneath eaves (top 18%)
+          if (eaveDrip > 0.005) {
+            const d = Math.min(0.42, eaveDrip * 0.36);
+            rCol = rCol * (1 - d) + 142 * d;
+            gCol = gCol * (1 - d) + 144 * d;
+            bCol = bCol * (1 - d) + 138 * d;
+          }
+
+          // Gentle mossy-ochre capillary ground-dampness along bottom plinth seam (bottom 15%)
+          if (capillaryDamp > 0.005) {
+            const c = Math.min(0.46, capillaryDamp * 0.38);
+            const ochreR = 178;
+            const ochreG = 166;
+            const ochreB = 136;
+            rCol = rCol * (1 - c) + ochreR * c;
+            gCol = gCol * (1 - c) + ochreG * c;
+            bCol = bCol * (1 - c) + ochreB * c;
+          }
+          if (mossVeil > 0.01) {
+            const m = Math.min(0.28, mossVeil * 0.24);
+            rCol = rCol * (1 - m) + 124 * m;
+            gCol = gCol * (1 - m) + 140 * m;
+            bCol = bCol * (1 - m) + 104 * m;
+          }
 
           const p = idx * 4;
-          data[p] = Math.max(140, Math.min(249, Math.round(rCol)));
-          data[p + 1] = Math.max(136, Math.min(245, Math.round(gCol)));
-          data[p + 2] = Math.max(128, Math.min(237, Math.round(bCol)));
+          data[p] = Math.max(128, Math.min(250, Math.round(rCol)));
+          data[p + 1] = Math.max(126, Math.min(247, Math.round(gCol)));
+          data[p + 2] = Math.max(114, Math.min(240, Math.round(bCol)));
           data[p + 3] = 255;
         }
       }
       ctx.putImageData(img, 0, 0);
     },
-    { repeatX: 1, repeatY: 1, srgb: true },
+    { repeatX: 1, repeatY: 1, srgb: true, clampT: true },
   );
 
   const { normalMap, roughnessMap, aoMap } = buildNormalAndRoughnessMaps(
@@ -405,10 +497,11 @@ export function getPlasterTextureSet(): PbrTextureSet {
     rough,
     w,
     h,
-    1.75,
+    1.95,
     1,
     1,
     ao,
+    true,
   );
   const set = { map, normalMap, roughnessMap, aoMap };
   staticSetCache.set(key, set);
@@ -480,11 +573,11 @@ export function getTimberTextureSet(finish: TimberFinish = 'chestnut'): PbrTextu
 }
 
 // ============================================================================
-// 4. Jinshan Qing-Stone Granite (金山青石) — Diffuse + Normal + Roughness
+// 4. Jinshan Qing-Stone Granite (金山青石) — Deep Mortar, Moss & Wear PBR (v3)
 // ============================================================================
 
 export function getQingStoneTextureSet(): PbrTextureSet {
-  const key = 'pbr_suzhou_qingstone_v2';
+  const key = 'pbr_suzhou_qingstone_v3';
   const cached = staticSetCache.get(key);
   if (cached) return cached;
 
@@ -497,6 +590,7 @@ export function getQingStoneTextureSet(): PbrTextureSet {
 
   const heights = new Float32Array(w * h);
   const rough = new Float32Array(w * h);
+  const ao = new Float32Array(w * h);
 
   const map = getOrMakeStaticTexture(
     `${key}_map`,
@@ -519,27 +613,78 @@ export function getQingStoneTextureSet(): PbrTextureSet {
           const cIdx = Math.floor(cu);
           const cLocal = cu % 1;
 
-          // Mortar joint bevel
-          const edgeV = Math.min(rLocal, 1 - rLocal);
-          const edgeU = Math.min(cLocal, 1 - cLocal);
-          const jointBevel = Math.min(1, Math.min(edgeV * 14, edgeU * 10));
+          // Deepened mortar joint groove with hand-chiseled bevel arris & subtle micro edge chipping
+          const chipWarp = (fbmPeriodic(u, v, 24, 2, 17.9) - 0.5) * 0.018;
+          const edgeV = Math.max(0, Math.min(rLocal, 1 - rLocal) + chipWarp);
+          const edgeU = Math.max(0, Math.min(cLocal, 1 - cLocal) + chipWarp);
+          const jointDist = Math.min(edgeV * 13.5, edgeU * 9.5);
+          const mortarGroove = jointDist < 0.24 ? 0 : Math.min(1, (jointDist - 0.24) / 0.76);
+          const jointBevel = Math.pow(mortarGroove, 0.72);
+
+          // Foot-worn smooth satin traffic center inside each stone block vs rougher chiseled borders
+          const dxCenter = (cLocal - 0.5) * 2;
+          const dyCenter = (rLocal - 0.5) * 2;
+          const centerDist = Math.hypot(dxCenter * 0.92, dyCenter * 1.05);
+          const wornCenter = Math.pow(Math.max(0, 1 - centerDist), 1.35) * jointBevel;
 
           const blockHash = hash2(cIdx, rIdx, 41.2);
-          const crystal = periodicNoise(u, v, 48, 12.6);
+          const crystal = periodicNoise(u, v, 52, 12.6);
           const chisel = fbmPeriodic(u * 2, v, 18, 3, 5.8);
+          const mossNoise = fbmPeriodic(u, v, 14, 3, 67.4);
+          const lichenNoise = fbmPeriodic(u, v, 28, 3, 91.2);
 
-          const hVal = jointBevel * (0.68 + chisel * 0.22 + crystal * 0.1);
+          const hVal = 0.06 + jointBevel * (0.68 + chisel * 0.18 + crystal * 0.08 - wornCenter * 0.05);
           heights[idx] = hVal;
-          rough[idx] = Math.min(0.95, 0.72 + (1 - jointBevel) * 0.2 + crystal * 0.12);
 
-          const blockTint = (blockHash - 0.5) * 16;
-          const sparkle = (crystal - 0.5) * 26 + (chisel - 0.5) * 14;
-          const shade = (138 + blockTint + sparkle) * (0.62 + 0.38 * jointBevel);
+          // Deep ambient occlusion in mortar grooves
+          ao[idx] = Math.max(0.36, Math.min(1.0, 0.38 + 0.62 * jointBevel - (1 - chisel) * 0.06));
+
+          // Natural crevice moss in mortar seams + restrained mineral-lichen flecks on block shoulders
+          const creviceMoss =
+            jointBevel < 0.62 && mossNoise > 0.52
+              ? Math.min(0.62, ((0.62 - jointBevel) / 0.62) * (mossNoise - 0.52) * 2.4)
+              : 0;
+          const shoulderLichen =
+            jointBevel > 0.55 && wornCenter < 0.35 && lichenNoise > 0.74
+              ? Math.min(0.34, (lichenNoise - 0.74) * 1.65)
+              : 0;
+
+          // Satin worn traffic centers (~0.52) -> chiseled granite margins (~0.76) -> matte mortar seams (~0.94)
+          rough[idx] = Math.max(
+            0.46,
+            Math.min(
+              0.98,
+              0.74 -
+                wornCenter * 0.22 +
+                (1 - jointBevel) * 0.22 +
+                creviceMoss * 0.14 +
+                (crystal - 0.5) * 0.1,
+            ),
+          );
+
+          const blockTint = (blockHash - 0.5) * 18;
+          const sparkle = (crystal - 0.5) * 22 + (chisel - 0.5) * 14 + wornCenter * 9;
+          const shade = (138 + blockTint + sparkle) * (0.54 + 0.46 * jointBevel);
+
+          let rCol = shade * 0.94;
+          let gCol = shade * 0.99;
+          let bCol = shade * 1.04;
+
+          if (creviceMoss > 0.01) {
+            rCol = rCol * (1 - creviceMoss) + 64 * creviceMoss;
+            gCol = gCol * (1 - creviceMoss) + 86 * creviceMoss;
+            bCol = bCol * (1 - creviceMoss) + 52 * creviceMoss;
+          }
+          if (shoulderLichen > 0.01) {
+            rCol = rCol * (1 - shoulderLichen) + 152 * shoulderLichen;
+            gCol = gCol * (1 - shoulderLichen) + 162 * shoulderLichen;
+            bCol = bCol * (1 - shoulderLichen) + 132 * shoulderLichen;
+          }
 
           const p = idx * 4;
-          data[p] = Math.max(40, Math.min(220, Math.round(shade * 0.94)));
-          data[p + 1] = Math.max(40, Math.min(220, Math.round(shade * 0.99)));
-          data[p + 2] = Math.max(40, Math.min(225, Math.round(shade * 1.03)));
+          data[p] = Math.max(36, Math.min(224, Math.round(rCol)));
+          data[p + 1] = Math.max(38, Math.min(224, Math.round(gCol)));
+          data[p + 2] = Math.max(40, Math.min(228, Math.round(bCol)));
           data[p + 3] = 255;
         }
       }
@@ -548,8 +693,18 @@ export function getQingStoneTextureSet(): PbrTextureSet {
     { repeatX, repeatY, srgb: true },
   );
 
-  const { normalMap, roughnessMap } = buildNormalAndRoughnessMaps(key, heights, rough, w, h, 2.5, repeatX, repeatY);
-  const set = { map, normalMap, roughnessMap };
+  const { normalMap, roughnessMap, aoMap } = buildNormalAndRoughnessMaps(
+    key,
+    heights,
+    rough,
+    w,
+    h,
+    3.6,
+    repeatX,
+    repeatY,
+    ao,
+  );
+  const set = { map, normalMap, roughnessMap, aoMap };
   staticSetCache.set(key, set);
   return set;
 }
@@ -1191,6 +1346,340 @@ export function getLotusPadTexture(): THREE.CanvasTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, 8, 0, Math.PI * 2);
       ctx.fill();
+    },
+    { srgb: true, clamp: true },
+  );
+}
+
+/**
+ * Single-pass O(N) multi-source BFS RGB edge-bleed dilation for alpha-tested botanical cards.
+ * Eliminates dark/white mipmap halos around leaf silhouettes at every camera distance.
+ */
+function dilateAlphaEdgeRGB(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const img = ctx.getImageData(0, 0, w, h);
+  const data = img.data;
+  const total = w * h;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  for (let i = 0; i < total; i++) {
+    if (data[i * 4 + 3] >= 28) {
+      visited[i] = 1;
+      queue[tail++] = i;
+    }
+  }
+  if (tail === 0) return;
+
+  const dx = [1, -1, 0, 0];
+  const dy = [0, 0, 1, -1];
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    const srcOff = idx * 4;
+    const r = data[srcOff];
+    const g = data[srcOff + 1];
+    const b = data[srcOff + 2];
+
+    for (let k = 0; k < 4; k++) {
+      const nx = x + dx[k];
+      const ny = y + dy[k];
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const nIdx = ny * w + nx;
+      if (visited[nIdx]) continue;
+      visited[nIdx] = 1;
+      const dstOff = nIdx * 4;
+      data[dstOff] = r;
+      data[dstOff + 1] = g;
+      data[dstOff + 2] = b;
+      queue[tail++] = nIdx;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Crisp 512×512 alpha-tested botanical wisteria pinnate compound foliage spray (紫藤羽状复叶)
+ * with BFS edge-bleed dilation for realistic volumetric pergola canopies.
+ */
+export function getWisteriaLeafSprayTexture(): THREE.CanvasTexture {
+  return getOrMakeStaticTexture(
+    'botany_wisteria_leaf_spray_512',
+    512,
+    512,
+    (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+
+      const drawLeaflet = (
+        x: number,
+        y: number,
+        angle: number,
+        len: number,
+        wid: number,
+        lightness: number,
+      ) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        const grad = ctx.createLinearGradient(0, 0, len, 0);
+        const r0 = Math.round(72 + lightness * 34);
+        const g0 = Math.round(118 + lightness * 44);
+        const b0 = Math.round(48 + lightness * 24);
+        const r1 = Math.round(112 + lightness * 42);
+        const g1 = Math.round(166 + lightness * 42);
+        const b1 = Math.round(64 + lightness * 28);
+        grad.addColorStop(0, `rgb(${r0},${g0},${b0})`);
+        grad.addColorStop(0.65, `rgb(${r1},${g1},${b1})`);
+        grad.addColorStop(1, `rgb(${Math.min(235, r1 + 22)},${Math.min(242, g1 + 20)},${Math.min(180, b1 + 14)})`);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(len * 0.25, -wid, len * 0.72, -wid * 0.85, len, 0);
+        ctx.bezierCurveTo(len * 0.72, wid * 0.85, len * 0.25, wid, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate pale central leaf midrib
+        ctx.strokeStyle = 'rgba(210, 232, 168, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(2, 0);
+        ctx.lineTo(len * 0.86, 0);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      // 6 arching compound pinnate shoots fanning naturally across the card
+      const shoots: Array<{
+        x0: number;
+        y0: number;
+        cx: number;
+        cy: number;
+        x1: number;
+        y1: number;
+        pairs: number;
+        leafScale: number;
+        lightBase: number;
+      }> = [
+        { x0: 256, y0: 448, cx: 230, cy: 260, x1: 258, y1: 42, pairs: 6, leafScale: 1.06, lightBase: 0.45 },
+        { x0: 256, y0: 432, cx: 146, cy: 318, x1: 42, y1: 162, pairs: 5, leafScale: 0.96, lightBase: 0.35 },
+        { x0: 256, y0: 432, cx: 368, cy: 312, x1: 472, y1: 158, pairs: 5, leafScale: 0.96, lightBase: 0.55 },
+        { x0: 248, y0: 360, cx: 152, cy: 214, x1: 108, y1: 68, pairs: 5, leafScale: 0.88, lightBase: 0.62 },
+        { x0: 264, y0: 360, cx: 364, cy: 208, x1: 408, y1: 72, pairs: 5, leafScale: 0.88, lightBase: 0.68 },
+        { x0: 256, y0: 454, cx: 196, cy: 386, x1: 74, y1: 326, pairs: 4, leafScale: 0.82, lightBase: 0.22 },
+        { x0: 256, y0: 454, cx: 324, cy: 382, x1: 444, y1: 320, pairs: 4, leafScale: 0.82, lightBase: 0.3 },
+      ];
+
+      for (const s of shoots) {
+        // Flexible herbaceous green rachis stem
+        ctx.strokeStyle = '#5a7f3c';
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s.x0, s.y0);
+        ctx.quadraticCurveTo(s.cx, s.cy, s.x1, s.y1);
+        ctx.stroke();
+
+        for (let i = 1; i <= s.pairs; i++) {
+          const t = i / (s.pairs + 0.6);
+          const mt = 1 - t;
+          const px = mt * mt * s.x0 + 2 * mt * t * s.cx + t * t * s.x1;
+          const py = mt * mt * s.y0 + 2 * mt * t * s.cy + t * t * s.y1;
+          const tx = 2 * mt * (s.cx - s.x0) + 2 * t * (s.x1 - s.cx);
+          const ty = 2 * mt * (s.cy - s.y0) + 2 * t * (s.y1 - s.cy);
+          const stemAng = Math.atan2(ty, tx);
+
+          const sizeEnv = Math.sin(t * Math.PI * 0.85 + 0.25);
+          const len = (56 + sizeEnv * 28) * s.leafScale;
+          const wid = (17 + sizeEnv * 8) * s.leafScale;
+          const lTone = Math.min(1, s.lightBase + t * 0.32);
+
+          drawLeaflet(px, py, stemAng - 0.86 + (i % 2) * 0.08, len, wid, lTone);
+          drawLeaflet(px, py, stemAng + 0.86 - (i % 2) * 0.08, len, wid, lTone * 0.94);
+        }
+
+        // Terminal odd leaflet at shoot apex
+        const endAng = Math.atan2(s.y1 - s.cy, s.x1 - s.cx);
+        drawLeaflet(s.x1, s.y1, endAng, 64 * s.leafScale, 19 * s.leafScale, Math.min(1, s.lightBase + 0.42));
+      }
+
+      dilateAlphaEdgeRGB(ctx, w, h);
+    },
+    { srgb: true, clamp: true },
+  );
+}
+
+// ============================================================================
+// 9B. Shared Classical Jiangnan Ink-Landscape Hall Hanging Scroll (中堂山水挂画)
+// ============================================================================
+
+export function getHallScrollTexture(): THREE.CanvasTexture {
+  return getOrMakeStaticTexture(
+    'suzhou_hall_hanging_scroll_v1',
+    256,
+    512,
+    (ctx, w, h) => {
+      // 1. Aged pale brocade silk mounting border (绫边装裱)
+      const silkBg = ctx.createLinearGradient(0, 0, w, h);
+      silkBg.addColorStop(0, '#d8cfb8');
+      silkBg.addColorStop(0.5, '#cfc3a7');
+      silkBg.addColorStop(1, '#c3b597');
+      ctx.fillStyle = silkBg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle silk weave lines
+      ctx.strokeStyle = 'rgba(255, 248, 234, 0.14)';
+      ctx.lineWidth = 1;
+      for (let y = 14; y < h - 14; y += 6) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Top hanging stave & bottom rosewood roller bar (天杆 / 地轴)
+      ctx.fillStyle = '#3d2417';
+      ctx.fillRect(0, 0, w, 12);
+      ctx.fillRect(0, h - 16, w, 16);
+      ctx.fillStyle = '#8b6a3e';
+      ctx.fillRect(0, h - 16, 10, 16);
+      ctx.fillRect(w - 10, h - 16, 10, 16);
+
+      // 2. Inner Xuan-paper ink-landscape painting heart (画心)
+      const px = 26;
+      const py = 54;
+      const pw = w - 52;
+      const ph = h - 114;
+
+      // Fine indigo-gold silk inner fillet frame (锦牙线)
+      ctx.strokeStyle = '#6f6552';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(px - 4, py - 4, pw + 8, ph + 8);
+
+      const paper = ctx.createLinearGradient(0, py, 0, py + ph);
+      paper.addColorStop(0, '#f0e7d3');
+      paper.addColorStop(0.55, '#ebe0c8');
+      paper.addColorStop(1, '#dfd2b5');
+      ctx.fillStyle = paper;
+      ctx.fillRect(px, py, pw, ph);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px, py, pw, ph);
+      ctx.clip();
+
+      // Distant misty Jiangnan mountain range (远山淡墨)
+      const drawInkMountain = (
+        points: Array<[number, number]>,
+        topColor: string,
+        botColor: string,
+        baseY: number,
+      ) => {
+        const g = ctx.createLinearGradient(0, baseY - 110, 0, baseY);
+        g.addColorStop(0, topColor);
+        g.addColorStop(0.75, botColor);
+        g.addColorStop(1, 'rgba(235, 224, 200, 0.04)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(px - 8, baseY);
+        for (let i = 0; i < points.length; i++) {
+          const [mx, my] = points[i];
+          if (i === 0) ctx.lineTo(px + mx * pw, py + my * ph);
+          else {
+            const [prevX, prevY] = points[i - 1];
+            const midX = (prevX + mx) * 0.5;
+            const midY = (prevY + my) * 0.5;
+            ctx.quadraticCurveTo(px + prevX * pw, py + prevY * ph, px + midX * pw, py + midY * ph);
+          }
+        }
+        ctx.lineTo(px + pw + 8, baseY);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      drawInkMountain(
+        [[0.0, 0.44], [0.22, 0.28], [0.44, 0.37], [0.68, 0.21], [0.88, 0.33], [1.05, 0.4]],
+        'rgba(104, 114, 110, 0.42)',
+        'rgba(132, 140, 134, 0.12)',
+        py + ph * 0.56,
+      );
+      drawInkMountain(
+        [[-0.05, 0.62], [0.16, 0.45], [0.38, 0.52], [0.62, 0.39], [0.84, 0.50], [1.05, 0.58]],
+        'rgba(62, 72, 68, 0.62)',
+        'rgba(96, 106, 98, 0.16)',
+        py + ph * 0.72,
+      );
+
+      // Foreground rocky promontory & scholar's pavilion + twisting ink pine (近景松亭)
+      drawInkMountain(
+        [[-0.05, 0.92], [0.14, 0.74], [0.36, 0.79], [0.52, 0.92]],
+        'rgba(40, 44, 42, 0.82)',
+        'rgba(78, 82, 74, 0.46)',
+        py + ph + 4,
+      );
+
+      // Minimalist ink pavilion roof silhouette on promontory
+      ctx.fillStyle = '#2d302e';
+      ctx.beginPath();
+      ctx.moveTo(px + pw * 0.2, py + ph * 0.72);
+      ctx.lineTo(px + pw * 0.28, py + ph * 0.685);
+      ctx.lineTo(px + pw * 0.36, py + ph * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(px + pw * 0.24, py + ph * 0.72, 2.5, 16);
+      ctx.fillRect(px + pw * 0.315, py + ph * 0.72, 2.5, 16);
+
+      // Twisting pine trunk & soft ink needle cloud
+      ctx.strokeStyle = '#2a2824';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(px + pw * 0.13, py + ph * 0.84);
+      ctx.quadraticCurveTo(px + pw * 0.08, py + ph * 0.73, px + pw * 0.17, py + ph * 0.64);
+      ctx.quadraticCurveTo(px + pw * 0.26, py + ph * 0.61, px + pw * 0.33, py + ph * 0.63);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(38, 52, 42, 0.72)';
+      const tufts: Array<[number, number, number, number]> = [
+        [0.16, 0.64, 24, 9],
+        [0.24, 0.615, 22, 8],
+        [0.32, 0.635, 18, 7],
+        [0.11, 0.675, 16, 7],
+      ];
+      for (const [tx, ty, rx, ry] of tufts) {
+        ctx.beginPath();
+        ctx.ellipse(px + pw * tx, py + ph * ty, rx, ry, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Calm misty lake ripples on lower right
+      ctx.strokeStyle = 'rgba(84, 94, 88, 0.28)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 6; i++) {
+        const ly = py + ph * (0.76 + i * 0.036);
+        const lx = px + pw * (0.54 + (i % 2) * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 38 + (i % 3) * 14, ly);
+        ctx.stroke();
+      }
+
+      // Delicate vertical colophon calligraphy strokes & vermilion artist seal (题跋 + 朱印)
+      ctx.fillStyle = 'rgba(42, 38, 34, 0.62)';
+      for (let col = 0; col < 2; col++) {
+        const cx = px + pw - 22 - col * 13;
+        const charCount = col === 0 ? 7 : 5;
+        for (let ch = 0; ch < charCount; ch++) {
+          ctx.fillRect(cx - 2.5, py + 24 + ch * 11, 5, 6);
+        }
+      }
+      ctx.fillStyle = '#a83428';
+      ctx.fillRect(px + pw - 38, py + 84, 9, 10);
+
+      ctx.restore();
     },
     { srgb: true, clamp: true },
   );
