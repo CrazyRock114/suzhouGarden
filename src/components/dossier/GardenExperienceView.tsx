@@ -591,7 +591,7 @@ export const GardenExperienceView: React.FC = () => {
                         onClick={() => {
                           void ensureCatalogLoaded().catch(() => {});
                         }}
-                        className="shrink-0 rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
+                        className="inline-flex min-h-6 shrink-0 items-center justify-center rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
                       >
                         重新加载
                       </button>
@@ -993,7 +993,7 @@ export const GardenExperienceView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedElementId(null)}
-                      className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
                       aria-label="关闭构件卡片"
                     >
                       <X className="h-4 w-4" />
@@ -1223,7 +1223,7 @@ export const GardenExperienceView: React.FC = () => {
                   onClick={() => setSplitDossierOpen(false)}
                   aria-label="关闭实景参考对照与八维图志抽屉"
                   title="关闭实景参考对照与八维图志抽屉"
-                  className="rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg p-1 text-[#6E787B] hover:bg-[#181F26]/10 hover:text-[#181F26]"
                 >
                   <X className="h-4 w-4" />
                 </button>

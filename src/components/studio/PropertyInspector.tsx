@@ -206,7 +206,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg p-1.5 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
             aria-label="关闭属性面板"
           >
             <X className="h-4 w-4" />
@@ -649,7 +649,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                                   latticePattern: opt.value,
                                 })
                               }
-                              className={`rounded-md border px-2 py-1 text-[11px] transition-all ${
+                              className={`inline-flex min-h-6 items-center justify-center rounded-md border px-2 py-1 text-[11px] transition-all ${
                                 active
                                   ? 'border-[#4D6E59] bg-[#4D6E59] font-medium text-[#F6F2E9]'
                                   : 'border-[#2E3A42]/14 bg-[#F6F2E9] text-[#2E3A42] hover:border-[#4D6E59]/50'
@@ -934,7 +934,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               <button
                 type="button"
                 onClick={onToggleSightlinesOverlay}
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                className={`inline-flex min-h-6 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
                   showSightlinesOverlay
                     ? 'border-[#A9382C] bg-[#A9382C] text-[#F6F2E9]'
                     : 'border-[#2E3A42]/18 bg-[#F6F2E9] text-[#2E3A42] hover:border-[#A9382C]/50'

@@ -382,7 +382,7 @@ export const GardenCatalog: React.FC = () => {
                     onClick={() => {
                       void ensureCatalogLoaded().catch(() => {});
                     }}
-                    className="rounded bg-[#A9382C] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#8A2A20]"
+                    className="inline-flex min-h-6 items-center justify-center rounded bg-[#A9382C] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#8A2A20]"
                   >
                     重新加载
                   </button>
@@ -481,7 +481,7 @@ export const GardenCatalog: React.FC = () => {
                     onlyWorldHeritage: !filterCriteria.onlyWorldHeritage,
                   })
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   filterCriteria.onlyWorldHeritage
                     ? 'border-[#A9382C] bg-[#A9382C] text-white'
                     : 'border-[#A9382C]/35 bg-[#A9382C]/6 text-[#A9382C] hover:bg-[#A9382C]/14'
@@ -494,7 +494,7 @@ export const GardenCatalog: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setOnlyFavorites((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   onlyFavorites
                     ? 'border-[#181F26] bg-[#181F26] text-[#F6F2E9]'
                     : 'border-[#2E3A42]/16 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]'
@@ -507,7 +507,7 @@ export const GardenCatalog: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAdvancedFilters((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-6 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                   showAdvancedFilters
                     ? 'border-[#4D6E59] bg-[#4D6E59] text-white'
                     : 'border-[#2E3A42]/16 bg-[#FBF9F4] text-[#2E3A42] hover:bg-[#EFE9DC]'
@@ -521,7 +521,7 @@ export const GardenCatalog: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-[#A9382C] hover:underline"
+                  className="inline-flex min-h-6 items-center gap-1 rounded-full px-2.5 py-1 text-xs text-[#A9382C] hover:underline"
                 >
                   <RotateCcw className="h-3 w-3" />
                   重置筛选 ({activeFilterCount})
@@ -757,7 +757,7 @@ export const GardenCatalog: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleMatrixSort(col.key!)}
-                            className={`inline-flex items-center gap-1 hover:text-[#A9382C] ${
+                            className={`inline-flex min-h-6 items-center gap-1 hover:text-[#A9382C] ${
                               matrixSortKey === col.key ? 'text-[#A9382C]' : ''
                             }`}
                           >
@@ -822,28 +822,28 @@ export const GardenCatalog: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openGardenInImmerse(g.id, false)}
-                            className="rounded bg-[#181F26] px-2 py-1 text-[10px] font-medium text-white hover:bg-[#A9382C]"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded bg-[#181F26] px-2 py-1 text-[10px] font-medium text-white hover:bg-[#A9382C]"
                           >
                             3D
                           </button>
                           <button
                             type="button"
                             onClick={() => openGardenInImmerse(g.id, true)}
-                            className="rounded border border-[#A9382C]/35 px-2 py-1 text-[10px] text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded border border-[#A9382C]/35 px-2 py-1 text-[10px] text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
                           >
                             拆解
                           </button>
                           <button
                             type="button"
                             onClick={() => openDossier(g.id, 'history')}
-                            className="rounded border border-[#2E3A42]/20 px-2 py-1 text-[10px] text-[#2E3A42] hover:border-[#181F26]"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded border border-[#2E3A42]/20 px-2 py-1 text-[10px] text-[#2E3A42] hover:border-[#181F26]"
                           >
                             图志
                           </button>
                           <button
                             type="button"
                             onClick={() => openGardenInStudio(g.id)}
-                            className="rounded border border-[#4D6E59]/35 px-2 py-1 text-[10px] text-[#355542] hover:bg-[#4D6E59] hover:text-white"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded border border-[#4D6E59]/35 px-2 py-1 text-[10px] text-[#355542] hover:bg-[#4D6E59] hover:text-white"
                           >
                             改建
                           </button>

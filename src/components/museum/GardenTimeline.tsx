@@ -161,7 +161,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
             <button
               type="button"
               onClick={() => setFocusedEra('all')}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-6 items-center justify-center rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                 focusedEra === 'all'
                   ? 'bg-[#181F26] text-[#F6F2E9]'
                   : 'border border-[#2E3A42]/15 bg-[#FBF9F4] text-[#2E3A42] hover:bg-[#EFE9DC]'
@@ -178,7 +178,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                   key={ch.era}
                   type="button"
                   onClick={() => setFocusedEra(active ? 'all' : ch.era)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-6 items-center justify-center rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     active
                       ? 'text-[#F6F2E9]'
                       : 'border border-[#2E3A42]/15 bg-[#FBF9F4] text-[#2E3A42] hover:bg-[#EFE9DC]'
@@ -281,7 +281,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenTour(g.id)}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#181F26] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#A9382C]"
+                        className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md bg-[#181F26] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#A9382C]"
                       >
                         <Eye className="h-3 w-3" />
                         3D
@@ -289,7 +289,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDeconstruct(g.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#2E3A42]/16 bg-[#FBF9F4] px-2 py-1 text-[11px] text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
+                        className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md border border-[#2E3A42]/16 bg-[#FBF9F4] px-2 py-1 text-[11px] text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
                       >
                         <Layers className="h-3 w-3" />
                         拆解
@@ -297,7 +297,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenDossier(g.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#2E3A42]/16 bg-[#FBF9F4] px-2 py-1 text-[11px] text-[#2E3A42] hover:border-[#181F26]"
+                        className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md border border-[#2E3A42]/16 bg-[#FBF9F4] px-2 py-1 text-[11px] text-[#2E3A42] hover:border-[#181F26]"
                       >
                         <BookOpen className="h-3 w-3" />
                         图志
@@ -305,7 +305,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenStudio(g.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#4D6E59]/35 bg-[#4D6E59]/10 px-2 py-1 text-[11px] text-[#355542] hover:bg-[#4D6E59] hover:text-white"
+                        className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md border border-[#4D6E59]/35 bg-[#4D6E59]/10 px-2 py-1 text-[11px] text-[#355542] hover:bg-[#4D6E59] hover:text-white"
                       >
                         <Hammer className="h-3 w-3" />
                         改建

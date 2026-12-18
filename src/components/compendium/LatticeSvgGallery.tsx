@@ -481,7 +481,7 @@ export const LatticeSvgGallery: React.FC<LatticeSvgGalleryProps> = ({
                   key={b.id}
                   type="button"
                   onClick={() => setBackdropId(b.id)}
-                  className={`rounded-full px-3 py-1 text-xs transition-all ${
+                  className={`inline-flex min-h-6 items-center justify-center rounded-full px-3 py-1 text-xs transition-all ${
                     backdropId === b.id
                       ? 'bg-[#181F26] text-[#F6F2E9] shadow-xs'
                       : 'border border-[#2E3A42]/15 bg-[#FBF9F4] text-[#2E3A42] hover:border-[#A9382C]/40'

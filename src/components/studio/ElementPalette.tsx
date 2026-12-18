@@ -303,7 +303,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+                className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
                 aria-label="关闭构件库"
               >
                 <X className="h-3.5 w-3.5" />
@@ -373,7 +373,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
                   type="button"
                   onClick={() => onChangeBrushRadius(opt.radius)}
                   title={`笔刷范围 ${opt.label}（${opt.tag}）`}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                  className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                     brushRadius === opt.radius
                       ? 'bg-[#A9382C] text-[#F6F2E9]'
                       : 'bg-[#EFE9DC] text-[#2E3A42] hover:bg-[#E2D9C6]'
@@ -466,7 +466,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-[#6E787B] hover:text-[#181F26]"
+                className="absolute top-1/2 right-1 inline-flex min-h-6 min-w-6 -translate-y-1/2 items-center justify-center rounded text-[#6E787B] hover:text-[#181F26]"
                 aria-label="清空搜索"
               >
                 <X className="h-3.5 w-3.5" />
@@ -584,7 +584,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
               type="button"
               onClick={onRotatePlace}
               title="旋转预置构件 +45°（快捷键 R）"
-              className="flex items-center gap-1 rounded-md border border-[#2E3A42]/18 bg-[#FBF9F4] px-2 py-1 text-[10px] font-medium text-[#181F26] transition-colors hover:border-[#A9382C]/50 hover:text-[#A9382C]"
+              className="flex min-h-6 items-center gap-1 rounded-md border border-[#2E3A42]/18 bg-[#FBF9F4] px-2 py-1 text-[10px] font-medium text-[#181F26] transition-colors hover:border-[#A9382C]/50 hover:text-[#A9382C]"
             >
               <RotateCw className="h-3 w-3" />
               <span>+45° (R)</span>
@@ -593,7 +593,7 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
               <button
                 type="button"
                 onClick={onResetPlaceRotation}
-                className="rounded-md border border-[#2E3A42]/14 bg-[#EFE9DC] px-1.5 py-1 text-[10px] text-[#6E787B] hover:text-[#181F26]"
+                className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md border border-[#2E3A42]/14 bg-[#EFE9DC] px-1.5 py-1 text-[10px] text-[#6E787B] hover:text-[#181F26]"
                 title="朝向归零"
               >
                 0°

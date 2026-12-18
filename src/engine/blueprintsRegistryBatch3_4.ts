@@ -1289,8 +1289,8 @@ function buildFromSpec(garden: GardenRecord, spec: Batch34Spec): GardenBlueprint
     ) {
       // Position camera outside exact perimeter moon/begonia-gate center at aperture eye height (~1.46m)
       // so the full arch & brick surround frame cleanly while the living seasonal garden fills ~48–60% of the view.
-      // Minimalist white subo_geometric octagonal portals sit closer (1.16m) so stark white plaster never dominates.
-      const frameDist = spec.wallVariant === 'subo_geometric' ? 1.16 : 2.35;
+      // Minimalist white subo_geometric octagonal portals sit closer (1.02m) so stark white plaster never dominates.
+      const frameDist = spec.wallVariant === 'subo_geometric' ? 1.02 : 2.35;
       const frameEyeY = Math.min(1.5, Math.max(1.42, v.cam[1]));
       if (gateSide === 'south' && cam[2] > half - 0.5) {
         cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + frameDist) * 100) / 100];
@@ -1996,7 +1996,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['lantern_stone', 0.48, 0.44],
       ['lantern_stone', 0.06, 0.48],
       ['lantern_stone', 0.26, -0.46],
-      ['lantern_stone', -0.24, 0.72],
+      ['lantern_stone', -0.34, 0.72],
       ['stone_table', -0.3, -0.52, '居易石几'],
       ['stone_table', 0.56, -0.34, '亭林棋桌'],
     ],
@@ -2009,7 +2009,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     viewpoints: [
       { name: '碑廊水榭赏荷曲桥', subtitle: '临池旷览 · 亭林倒影', description: '立于顾园东南开阔水畔北望荷池碧波、垂柳曲桥、读史楼与亭林高亭完整倒影。', poeticQuote: '读万卷书行万里路，明千古道救天下心', cam: [0.54, 2.35, 0.34], look: [0.24, 2.65, -0.38], mode: 'viewpoint' },
-      { name: '致用堂前瞻古宅轴', subtitle: '明宅仪景', description: '步入西路致用堂、贻安堂正轴，细瞻大儒家风与楠木巨构。', cam: [-0.48, 2.6, 0.78], look: [-0.48, 2.8, -0.2], mode: 'viewpoint' },
+      { name: '致用堂前瞻古宅轴', subtitle: '明宅仪景', description: '步入西路致用堂、贻安堂正轴，细瞻大儒家风与楠木巨构。', cam: [-0.36, 2.8, 0.84], look: [-0.48, 2.65, 0.16], mode: 'viewpoint' },
       { name: '居易轩窗望荷池亭', subtitle: '书斋框景', description: '透过南门月洞框望顾园荷湖、致用堂轴线与亭林亭。', cam: [0.0, 1.65, 1.14], look: [0.1, 2.4, -0.15], mode: 'framing' },
       { name: '亭林亭远借秦峰塔', subtitle: '登高望古', description: '立于假山亭林亭凭栏俯瞰碧湖曲桥、水榭长廊与五进明代故宅。', cam: [0.74, 8.2, -0.72], look: [-0.1, 2.0, 0.2], mode: 'viewpoint' },
     ],
@@ -3060,7 +3060,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '黑石水镜孤峰近观', subtitle: '叠石池影 · 古巷新园', description: '步入内庭越黑石镜水与汀步斜赏层叠太湖假山、红枫倒影与镜水茶厅。', poeticQuote: '一镜清波涵古巷，半墙枫影入新园', cam: [-0.42, 2.0, 0.16], look: [0.22, 2.2, -0.22], mode: 'viewpoint' },
       { name: '镜水茶厅无界望庭', subtitle: '通透静景', description: '自镜水主茶厅前望黑石镜池与孤峰红枫倒影。', cam: [-0.26, 2.2, -0.36], look: [0.18, 1.8, 0.14], mode: 'viewpoint' },
-      { name: '重圆月洞框孤峰', subtitle: '极简框景', description: '低角透过前后重圆月洞望向黑石镜池与太湖孤峰红枫。', cam: [0.0, 1.65, 1.15], look: [0.12, 2.0, -0.15], mode: 'framing' },
+      { name: '重圆月洞框孤峰', subtitle: '极简框景', description: '低角透过前后重圆月洞望向黑石镜池与太湖孤峰红枫。', cam: [0.0, 1.65, 1.15], look: [0.03, 1.92, -0.18], mode: 'framing' },
       { name: '屋顶露台揽平江瓦', subtitle: '瓦海借景', description: '高处俯瞰极简白墙几何水镜庭院与光影艺廊。', cam: [0.72, 6.4, -0.66], look: [-0.08, 1.8, 0.08], mode: 'viewpoint' },
     ],
   },
@@ -4074,7 +4074,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       { name: '听泉拱桥与云根峰', subtitle: '溪潭全景 · 枕石听泉', description: '立于山涧南岸开阔平台北望听泉青石拱桥、太湖峰林巨石、醉石堂与望湖高阁。', poeticQuote: '枕石听泉忘岁月，登楼看水醉湖山', cam: [0.24, 2.25, 0.66], look: [-0.08, 2.7, -0.16], mode: 'viewpoint' },
       { name: '卧云亭畔听涧泉', subtitle: '峡谷清赏', description: '立于东岸卧云亭西眺峰林与山涧清流。', cam: [0.56, 3.0, 0.28], look: [-0.2, 2.4, 0.05], mode: 'viewpoint' },
       { name: '醉石堂窗框峰林潭', subtitle: '赏石框景', description: '自北墙月洞框望醉石堂与谷中太湖峰林碧潭。', cam: [0.0, 1.65, -1.15], look: [0.02, 2.4, 0.15], mode: 'framing' },
-      { name: '望湖高阁吞太湖', subtitle: '登巅旷览', description: '登西北望湖阁高处俯瞰峰林、连廊、山潭与东山谷地。', cam: [-0.74, 8.6, -0.72], look: [0.12, 2.0, 0.2], mode: 'viewpoint' },
+      { name: '望湖高阁吞太湖', subtitle: '登巅旷览', description: '登西北望湖阁高处俯瞰峰林、连廊、山潭与东山谷地。', cam: [-0.40, 7.6, -0.24], look: [0.10, 2.2, 0.24], mode: 'viewpoint' },
     ],
   },
 

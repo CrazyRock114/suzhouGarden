@@ -149,7 +149,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
           <button
             type="button"
             onClick={onResetDeconstruct}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
+            className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#2E3A42] hover:border-[#A9382C] hover:text-[#A9382C]"
             title="复位所有拆解状态"
           >
             <RotateCcw className="h-3 w-3" />
@@ -159,7 +159,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] p-1 text-[#2E3A42] hover:bg-[#181F26] hover:text-white lg:hidden"
+              className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] p-1 text-[#2E3A42] hover:bg-[#181F26] hover:text-white lg:hidden"
               aria-label="关闭拆解面板"
               title="关闭拆解面板"
             >
@@ -208,7 +208,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                 key={preset.label}
                 type="button"
                 onClick={() => onSetLayerExplosion(preset.val)}
-                className={`rounded-md border px-2 py-1 text-[11px] transition-colors ${
+                className={`inline-flex min-h-6 items-center justify-center rounded-md border px-2 py-1 text-[11px] transition-colors ${
                   Math.abs(deconstruct.layerExplosion - preset.val) < 0.05
                     ? 'border-[#181F26] bg-[#181F26] text-[#F6F2E9]'
                     : 'border-[#2E3A42]/14 bg-[#F6F2E9] text-[#2E3A42] hover:border-[#A9382C]/40'
@@ -268,7 +268,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                       onClick={() => onToggleLayerVisibility(layer.id)}
                       aria-label={visible ? `隐藏${layer.label}图层` : `显示${layer.label}图层`}
                       aria-pressed={visible}
-                      className={`rounded-md p-1.5 transition-colors ${
+                      className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-md p-1.5 transition-colors ${
                         visible
                           ? 'bg-[#181F26] text-[#F6F2E9]'
                           : 'bg-[#2E3A42]/12 text-[#6E787B] hover:text-[#181F26]'
@@ -327,7 +327,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectElement(null)}
-                className="text-[10px] text-[#6E787B] hover:text-[#A9382C]"
+                className="inline-flex min-h-6 items-center px-1 text-[10px] text-[#6E787B] hover:text-[#A9382C]"
               >
                 取消选中
               </button>
@@ -375,7 +375,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleElementHidden(selectedElement.id)}
-                  className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
+                  className={`inline-flex min-h-6 items-center justify-center rounded-md border px-2 py-1 text-[11px] font-medium ${
                     isSelectedHidden
                       ? 'border-[#4D6E59] bg-[#4D6E59] text-white'
                       : 'border-[#A9382C]/35 bg-[#A9382C]/8 text-[#A9382C] hover:bg-[#A9382C] hover:text-white'
@@ -448,7 +448,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                           onClick={() =>
                             onUpdateBuildingDissection({ [part.key]: !enabled })
                           }
-                          className={`rounded px-2 py-0.5 text-[10px] font-medium ${
+                          className={`inline-flex min-h-6 items-center justify-center rounded px-2 py-0.5 text-[10px] font-medium ${
                             enabled
                               ? 'bg-[#181F26] text-[#F6F2E9]'
                               : 'bg-[#2E3A42]/15 text-[#2E3A42]'
@@ -595,7 +595,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectElement(el.id)}
-                      className={`min-w-0 flex-1 truncate text-left ${
+                      className={`min-h-6 min-w-0 flex-1 truncate text-left ${
                         hidden ? 'line-through opacity-50' : 'font-medium'
                       }`}
                     >
@@ -604,7 +604,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleElementHidden(el.id)}
-                      className="shrink-0 rounded px-1.5 py-0.5 text-[10px] hover:bg-[#181F26] hover:text-white"
+                      className="inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded px-1.5 py-0.5 text-[10px] hover:bg-[#181F26] hover:text-white"
                     >
                       {hidden ? '恢复' : '拆除'}
                     </button>

@@ -551,7 +551,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                       onClick={() => setGardenQuery('')}
                       aria-label="清空园林搜索"
                       title="清空园林搜索"
-                      className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6E787B] hover:text-[#181F26]"
+                      className="absolute top-1/2 right-1 inline-flex min-h-6 min-w-6 -translate-y-1/2 items-center justify-center rounded text-[#6E787B] hover:text-[#181F26]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -601,7 +601,7 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                       onClick={() => {
                         void ensureCatalogLoaded().catch(() => {});
                       }}
-                      className="rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
+                      className="inline-flex min-h-6 items-center justify-center rounded bg-[#A9382C] px-2 py-0.5 font-semibold text-white hover:bg-[#8A2A20]"
                     >
                       重新加载
                     </button>

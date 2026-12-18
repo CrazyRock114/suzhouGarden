@@ -603,7 +603,7 @@ export const CompendiumView: React.FC = () => {
                 setJumpError(null);
                 void ensureCatalogLoaded().catch(() => {});
               }}
-              className="rounded-lg bg-[#A9382C] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#8A2A20]"
+              className="inline-flex min-h-6 items-center justify-center rounded-lg bg-[#A9382C] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#8A2A20]"
             >
               重新加载
             </button>
@@ -611,7 +611,7 @@ export const CompendiumView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setJumpError(null)}
-                className="rounded-lg border border-[#A9382C]/30 px-2.5 py-1 text-[11px] text-[#A9382C] hover:bg-[#A9382C]/10"
+                className="inline-flex min-h-6 items-center justify-center rounded-lg border border-[#A9382C]/30 px-2.5 py-1 text-[11px] text-[#A9382C] hover:bg-[#A9382C]/10"
               >
                 关闭
               </button>
@@ -756,14 +756,14 @@ export const CompendiumView: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => void handleJumpGarden(ex.gardenName, false)}
-                                  className="rounded border border-[#4D6E59]/35 bg-[#4D6E59]/10 px-2 py-0.5 text-[11px] font-medium text-[#345441] hover:bg-[#4D6E59] hover:text-white"
+                                  className="inline-flex min-h-6 items-center justify-center rounded border border-[#4D6E59]/35 bg-[#4D6E59]/10 px-2 py-0.5 text-[11px] font-medium text-[#345441] hover:bg-[#4D6E59] hover:text-white"
                                 >
                                   3D实景
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleJumpGarden(ex.gardenName, true)}
-                                  className="rounded border border-[#A9382C]/35 bg-[#A9382C]/10 px-2 py-0.5 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
+                                  className="inline-flex min-h-6 items-center justify-center rounded border border-[#A9382C]/35 bg-[#A9382C]/10 px-2 py-0.5 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
                                 >
                                   拆解
                                 </button>
@@ -892,7 +892,7 @@ export const CompendiumView: React.FC = () => {
                           key={gName}
                           type="button"
                           onClick={() => handleJumpGarden(gName, true)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#2E3A42]/15 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#181F26] hover:border-[#A9382C] hover:text-[#A9382C]"
+                          className="inline-flex min-h-6 items-center gap-1 rounded-md border border-[#2E3A42]/15 bg-[#FBF9F4] px-2.5 py-1 text-[11px] font-medium text-[#181F26] hover:border-[#A9382C] hover:text-[#A9382C]"
                         >
                           <MapPin className="h-3 w-3 text-[#A9382C]" />
                           {gName}
@@ -1065,7 +1065,7 @@ export const CompendiumView: React.FC = () => {
                           key={gName}
                           type="button"
                           onClick={() => handleJumpGarden(gName, false)}
-                          className="inline-flex items-center gap-1 rounded border border-[#2E3A42]/15 bg-[#FBF9F4] px-2 py-0.5 text-[11px] text-[#181F26] hover:border-[#4D6E59] hover:text-[#4D6E59]"
+                          className="inline-flex min-h-6 items-center gap-1 rounded border border-[#2E3A42]/15 bg-[#FBF9F4] px-2 py-0.5 text-[11px] text-[#181F26] hover:border-[#4D6E59] hover:text-[#4D6E59]"
                         >
                           <MapPin className="h-2.5 w-2.5 text-[#4D6E59]" />
                           {gName}
@@ -1269,7 +1269,7 @@ export const CompendiumView: React.FC = () => {
                             key={w}
                             type="button"
                             onClick={() => void handleJumpGarden(w, true)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#4D6E59]/30 bg-[#4D6E59]/8 px-2.5 py-1 text-[11px] font-medium text-[#355542] hover:bg-[#4D6E59] hover:text-white"
+                            className="inline-flex min-h-6 items-center gap-1 rounded-md border border-[#4D6E59]/30 bg-[#4D6E59]/8 px-2.5 py-1 text-[11px] font-medium text-[#355542] hover:bg-[#4D6E59] hover:text-white"
                           >
                             <MapPin className="h-3 w-3" />
                             {w}

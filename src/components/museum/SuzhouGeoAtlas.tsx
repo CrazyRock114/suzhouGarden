@@ -757,7 +757,7 @@ export const SuzhouGeoAtlas: React.FC<SuzhouGeoAtlasProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectDistrict('all')}
-                className="text-[#A9382C] underline-offset-2 hover:underline"
+                className="inline-flex min-h-6 items-center text-[#A9382C] underline-offset-2 hover:underline"
               >
                 当前聚焦：{selectedDistrict}（点击查看全域）
               </button>
@@ -912,7 +912,7 @@ export const SuzhouGeoAtlas: React.FC<SuzhouGeoAtlasProps> = ({
                   key={g.id}
                   type="button"
                   onClick={() => setSelectedId(g.id)}
-                  className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
+                  className={`inline-flex min-h-6 items-center justify-center rounded-md px-2 py-1 text-[11px] transition-colors ${
                     inspectedGarden?.id === g.id
                       ? 'bg-[#A9382C] font-medium text-white'
                       : 'border border-[#2E3A42]/14 bg-[#F6F2E9] text-[#2E3A42] hover:border-[#A9382C]'

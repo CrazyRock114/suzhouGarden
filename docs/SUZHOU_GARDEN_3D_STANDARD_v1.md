@@ -246,7 +246,7 @@
 |---|---|---|
 | TypeScript & Vite 构建 | `0` TS 错误、`0` Vite `>500 kB` 告警、`0` 空分块 | `npx tsc --noEmit && npm run build` |
 | 108 园内部规范与纯构件覆盖 | `108 / 108 PASS`、`vp1WallBlockedIssues === 0`、`viewpointOnlyCount === 0` | `npm run audit:fidelity -- --strict` |
-| 桌面端 / 移动端无障碍（含 `390×844`） | 全页面无名按钮 `=== 0`、无 `id/name/aria-label` 表单控件 `=== 0`（全仓 28 个控件含 12 个 range 滑块全覆盖）、零水平溢出（`scrollWidth <= clientWidth`）、移动端核心交互按钮触控尺寸 `>= 24px` | 浏览器 DOM / Accessibility Tree & Viewport 检查 |
+| 桌面端 / 移动端无障碍（`1440×900` & `390×844`） | 全页面无名按钮 `=== 0`、无 `id/name/aria-label` 表单控件 `=== 0`（全仓 28 个控件含 12 个 range 滑块全覆盖）、零水平溢出（`scrollWidth <= clientWidth`）、全站所有顶层标签页与子视图交互按钮触控尺寸 `>= 24px`（`smallButtons === 0`） | 浏览器 DOM / Accessibility Tree & Viewport 检查 |
 | WebGL 渲染预算（默认 `1.5x` / 高画质 Retina `@2x`） | 单帧 `draw calls < 600`（默认与高画质模式均满足）、`triangles < 1,000,000`（含高画质 `@2x` + `1024px` 平面反射 + SSAO/Bloom） | `renderer.info.render` / WebGL 拦截遥测压测 |
 
 ### 9.5 全天候光影物理一致性门禁（v1.3–R15 升级）

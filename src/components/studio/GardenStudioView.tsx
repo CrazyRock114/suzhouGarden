@@ -1610,14 +1610,14 @@ export const GardenStudioView: React.FC = () => {
                         showTourPath: true,
                       })
                     }
-                    className="text-[10px] text-[#A9382C] hover:underline"
+                    className="inline-flex min-h-6 items-center px-1 text-[10px] text-[#A9382C] hover:underline"
                   >
                     合拢复位
                   </button>
                   <button
                     type="button"
                     onClick={() => setMobileDrawer('none')}
-                    className="rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
+                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md p-1 text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26] lg:hidden"
                     aria-label="关闭拆解图层面板"
                     title="关闭拆解图层面板"
                   >
@@ -1672,7 +1672,7 @@ export const GardenStudioView: React.FC = () => {
                       showSightlines: !prev.showSightlines,
                     }))
                   }
-                  className={`flex-1 rounded-md border py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex min-h-6 flex-1 items-center justify-center rounded-md border py-1 text-[11px] font-medium transition-colors ${
                     studioDeconstruct.showSightlines
                       ? 'border-[#A9382C] bg-[#A9382C] text-[#F6F2E9]'
                       : 'border-[#2E3A42]/16 bg-[#FBF9F4] text-[#2E3A42]'
@@ -1689,7 +1689,7 @@ export const GardenStudioView: React.FC = () => {
                       showTourPath: !prev.showTourPath,
                     }))
                   }
-                  className={`flex-1 rounded-md border py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex min-h-6 flex-1 items-center justify-center rounded-md border py-1 text-[11px] font-medium transition-colors ${
                     studioDeconstruct.showTourPath
                       ? 'border-[#4D6E59] bg-[#4D6E59] text-[#F6F2E9]'
                       : 'border-[#2E3A42]/16 bg-[#FBF9F4] text-[#2E3A42]'
@@ -1736,7 +1736,7 @@ export const GardenStudioView: React.FC = () => {
                             },
                           }))
                         }
-                        className={`rounded p-1 transition-colors ${
+                        className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded p-1 transition-colors ${
                           visible
                             ? 'text-[#181F26] hover:bg-[#EFE9DC]'
                             : 'text-[#6E787B]/50 hover:bg-[#EFE9DC]'
@@ -1855,7 +1855,7 @@ export const GardenStudioView: React.FC = () => {
                               },
                             }))
                           }
-                          className={`flex items-center justify-between rounded-md border px-2 py-1 text-[11px] font-medium ${
+                          className={`flex min-h-6 items-center justify-between rounded-md border px-2 py-1 text-[11px] font-medium ${
                             on
                               ? 'border-[#4D6E59] bg-[#4D6E59] text-[#F6F2E9]'
                               : 'border-[#2E3A42]/16 bg-[#FBF9F4] text-[#6E787B]'
@@ -1948,7 +1948,7 @@ export const GardenStudioView: React.FC = () => {
                     type="button"
                     aria-pressed={buildCameraMode === cam.id}
                     onClick={() => setBuildCameraMode(cam.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-6 items-center justify-center rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                       buildCameraMode === cam.id
                         ? 'bg-[#E5B977] text-[#181F26] font-semibold'
                         : 'text-[#F6F2E9]/85 hover:bg-white/10'
@@ -1979,7 +1979,7 @@ export const GardenStudioView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStudioMode('build')}
-                  className="ml-2 rounded-lg bg-[#A9382C] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#8A2A20]"
+                  className="ml-2 inline-flex min-h-6 items-center justify-center rounded-lg bg-[#A9382C] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#8A2A20]"
                 >
                   返回营建
                 </button>
@@ -2008,7 +2008,7 @@ export const GardenStudioView: React.FC = () => {
                       title={`切换漫步视角：${cm.label}`}
                       aria-pressed={walkCameraMode === cm.id}
                       onClick={() => setWalkCameraMode(cm.id)}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      className={`inline-flex min-h-6 items-center justify-center rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         walkCameraMode === cm.id
                           ? 'bg-[#E5B977] text-[#181F26] font-semibold'
                           : 'text-[#F6F2E9]/85 hover:bg-white/10'
@@ -2028,7 +2028,7 @@ export const GardenStudioView: React.FC = () => {
                           (i) => (i + 1) % blueprint.viewpoints.length,
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5B977]/40 bg-[#E5B977]/15 px-2.5 py-1 text-[11px] text-[#F6F2E9] hover:bg-[#E5B977]/25"
+                      className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-[#E5B977]/40 bg-[#E5B977]/15 px-2.5 py-1 text-[11px] text-[#F6F2E9] hover:bg-[#E5B977]/25"
                     >
                       <Compass className="h-3.5 w-3.5 text-[#E5B977]" />
                       <span>
@@ -2051,7 +2051,7 @@ export const GardenStudioView: React.FC = () => {
                       title={`切换季节：${s.label}`}
                       aria-pressed={atmosphere.season === s.id}
                       onClick={() => setSeason(s.id)}
-                      className={`rounded-md px-2 py-1 font-serif-sc text-[11px] transition-colors ${
+                      className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-md px-2 py-1 font-serif-sc text-[11px] transition-colors ${
                         atmosphere.season === s.id
                           ? 'bg-[#4D6E59] text-[#F6F2E9] font-semibold'
                           : 'text-[#F6F2E9]/80 hover:bg-white/10'
@@ -2074,7 +2074,7 @@ export const GardenStudioView: React.FC = () => {
                         title={`切换时段：${t.label}`}
                         aria-pressed={atmosphere.timeOfDay === t.id}
                         onClick={() => setTimeOfDay(t.id)}
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
+                        className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                           atmosphere.timeOfDay === t.id
                             ? 'bg-[#A9382C] text-[#F6F2E9] font-semibold'
                             : 'text-[#F6F2E9]/80 hover:bg-white/10'
@@ -2099,7 +2099,7 @@ export const GardenStudioView: React.FC = () => {
                         title={`切换天气：${w.label}`}
                         aria-pressed={atmosphere.weather === w.id}
                         onClick={() => setWeather(w.id)}
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
+                        className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] transition-colors ${
                           atmosphere.weather === w.id
                             ? 'bg-[#5C7F84] text-[#F6F2E9] font-semibold'
                             : 'text-[#F6F2E9]/80 hover:bg-white/10'

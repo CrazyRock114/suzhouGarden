@@ -335,7 +335,7 @@ const FidelityReferencePanel: React.FC<{
                           type="button"
                           onClick={() => onViewStructureIn3D(landmark.name, false)}
                           title={`${tooltipText} — 点击在 3D 场景中高亮定位`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#4D6E59]/30 bg-[#4D6E59]/10 px-2 py-1 text-[11px] font-medium text-[#2A4A37] transition-colors hover:border-[#4D6E59] hover:bg-[#4D6E59] hover:text-white"
+                          className="inline-flex min-h-6 items-center gap-1 rounded-lg border border-[#4D6E59]/30 bg-[#4D6E59]/10 px-2 py-1 text-[11px] font-medium text-[#2A4A37] transition-colors hover:border-[#4D6E59] hover:bg-[#4D6E59] hover:text-white"
                         >
                           <CheckCircle2 className="h-3 w-3 shrink-0" />
                           <span>{landmark.name}</span>
@@ -885,7 +885,7 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
                         <button
                           type="button"
                           onClick={() => onViewStructureIn3D(st.name, false)}
-                          className="inline-flex items-center gap-1 rounded-md bg-[#181F26] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#4D6E59]"
+                          className="inline-flex min-h-6 items-center gap-1 rounded-md bg-[#181F26] px-2.5 py-1 text-[11px] font-medium text-[#F6F2E9] hover:bg-[#4D6E59]"
                         >
                           <Eye className="h-3 w-3" />
                           在3D中查看此构筑
@@ -893,7 +893,7 @@ export const EncyclopediaDossier: React.FC<EncyclopediaDossierProps> = ({
                         <button
                           type="button"
                           onClick={() => onViewStructureIn3D(st.name, true)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#A9382C]/35 bg-[#A9382C]/8 px-2.5 py-1 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
+                          className="inline-flex min-h-6 items-center gap-1 rounded-md border border-[#A9382C]/35 bg-[#A9382C]/8 px-2.5 py-1 text-[11px] font-medium text-[#A9382C] hover:bg-[#A9382C] hover:text-white"
                         >
                           <Layers className="h-3 w-3" />
                           解剖结构

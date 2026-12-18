@@ -269,7 +269,7 @@ export const MuseumHome: React.FC = () => {
                       weather: s.id === 'winter' ? 'snow' : 'clear',
                     }))
                   }
-                  className={`rounded-xl px-2.5 py-1 text-[11px] font-medium transition-all ${
+                  className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-xl px-2.5 py-1 text-[11px] font-medium transition-all ${
                     heroAtmosphere.season === s.id
                       ? 'bg-[#A9382C] text-[#F6F2E9] shadow-xs'
                       : 'text-[#F6F2E9]/78 hover:bg-[#F6F2E9]/12'
@@ -289,7 +289,7 @@ export const MuseumHome: React.FC = () => {
                   onClick={() =>
                     setHeroAtmosphere((prev) => ({ ...prev, timeOfDay: t.id }))
                   }
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium transition-all ${
+                  className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium transition-all ${
                     heroAtmosphere.timeOfDay === t.id
                       ? 'bg-[#B88B4A] text-[#181F26]'
                       : 'text-[#F6F2E9]/78 hover:bg-[#F6F2E9]/12'
@@ -409,7 +409,7 @@ export const MuseumHome: React.FC = () => {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setHeroGardenId(g.id)}
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                    className={`inline-flex min-h-6 shrink-0 items-center justify-center rounded-full px-3 py-1 text-xs font-medium transition-all ${
                       active
                         ? 'bg-[#F6F2E9] text-[#181F26] shadow-sm'
                         : 'border border-[#F6F2E9]/20 bg-[#181F26]/60 text-[#F6F2E9]/85 backdrop-blur-sm hover:border-[#E5B977]'

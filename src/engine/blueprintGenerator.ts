@@ -3320,10 +3320,10 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.paintPath([[5.4, -0.4], [12.2, -1.4], [12.2, -12.4], [-9.4, -12.4], [-12.2, -6.8], [-12.2, 8.4], [0, 8.4], [7.2, 10.4], [12.2, 10.4]], 'path', 0.95);
 
     b.addSightline('五峰山房对五老奇峰', '对景', [-1.2, 2.15, 9.6], [0.2, 2.45, -5.8], '隔宽阔荷池仰望错落嵌入青苔叠石山坡的五老太湖奇峰与北壁曲廊。');
-    b.addSightline('月门框五老石峰', '框景', [0.0, 1.42, 18.8], [0.2, 2.25, -5.5], '由南墙圆门直框开阔荷池与五老石峰。');
+    b.addSightline('月门框五老石峰', '框景', [0.0, 1.46, 17.95], [0.2, 2.25, -5.5], '由南墙圆门直框开阔荷池与五老石峰。');
 
     b.addViewpoint({ name: '五峰山房赏五老峰', subtitle: '明代石峰绝响 · 叠山理水', description: '立于荷池南岸退望明镜碧波，五座高低错落的明代太湖奇峰自然生于青苔叠石山坡之上，左临旱船、右映五峰石桥与环院曲廊。', poeticQuote: '五峰插汉云根古，一水涵空荷气清', cameraPos: [-1.2, 2.15, 9.6], lookAt: [0.2, 2.45, -5.8], mode: 'viewpoint' });
-    b.addViewpoint({ name: '月洞门框五峰', subtitle: '峰林框景', description: '由南墙圆门框取碧水荷塘与五老石峰。', cameraPos: [0.0, 1.42, 18.8], lookAt: [0.2, 2.25, -5.5], mode: 'framing' });
+    b.addViewpoint({ name: '月洞门框五峰', subtitle: '峰林框景', description: '由南墙圆门框取碧水荷塘与五老石峰。', cameraPos: [0.0, 1.46, 17.95], lookAt: [0.2, 2.25, -5.5], mode: 'framing' });
     b.addViewpoint({ name: '旱船侧望五老奇峰', subtitle: '贴水舫亭 · 孤峰倒影', description: '自西岸旱船斜望五老孤峰、五峰石桥与东岸漱石山房。', cameraPos: [-4.6, 2.0, 2.4], lookAt: [2.4, 2.4, -6.0], mode: 'viewpoint' });
     b.addViewpoint({ name: '东壁半亭俯瞰荷池', subtitle: '东北高览峰池合璧', description: '自东北半亭南望五老峰背、荷池拱桥与五峰山房。', cameraPos: [9.8, 5.2, -9.8], lookAt: [-1.8, 1.8, 3.2], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);
