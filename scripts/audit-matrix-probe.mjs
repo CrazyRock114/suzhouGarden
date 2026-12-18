@@ -7,7 +7,7 @@
  * and system Chrome/Chromium via Chrome DevTools Protocol (CDP).
  *
  * Usage:
- *   node scripts/audit-matrix-probe.mjs                           # Default 42 curated outlier + UNESCO-9 VPs (2,688 states)
+ *   node scripts/audit-matrix-probe.mjs                           # Default 43 curated outlier + UNESCO-9 VPs (2,752 states)
  *   node scripts/audit-matrix-probe.mjs --strict                  # Fail non-zero if any S9.5 physical gate fails
  *   node scripts/audit-matrix-probe.mjs --all                     # Full 108 gardens × all viewpoints (27,968 states)
  *   node scripts/audit-matrix-probe.mjs --all --shard=0/4         # Parallel shard 0 of 4 over all 108 gardens
@@ -35,10 +35,10 @@ const WEATHERS = ['晴', '烟岚', '烟雨', '微雪'];
 const TIMES = ['晨', '午', '夕', '夜游'];
 
 /**
- * Curated 42 targeted viewpoints (2,688 live states) spanning UNESCO-9 flagship views
+ * Curated 43 targeted viewpoints (2,752 live states) spanning UNESCO-9 flagship views
  * AND every R3 + R4 + R15 outlier category from the 27,968-state full-matrix audits:
  * - R4 residual luma<20 night views (寒山寺/v1, 沧浪亭/v1, 顾炎武故居/v1, 醉石山庄/v3) & near-20 views (拂水山庄/v3, 拙政园/v7, 西溪环翠/v3)
- * - R4 brightest / white-wall overexposure & snow-vs-mist balance (南石皮记/v2, 聚沙园/v1, 狮子林/v0, 赵园/v2, 墨客园/v2)
+ * - R4/R15 brightest / white-wall overexposure & snow-vs-mist balance (五峰园/v1, 南石皮记/v2, 聚沙园/v1, 狮子林/v0, 赵园/v2, 墨客园/v2)
  * - R4/R15 tightest pairMin & smallest night-vs-morning/dusk lantern margins (玉涵堂/v1, 南半园/v1, 网师园/v1, 吴家花园/v1, 宝俭堂/v2)
  * - R3 sunset+rain reversal (拙政园/v5), night>dusk reversal (古松园/v1), darkest night & worst mist reversal (北寺塔/v1, 东山雕花楼/v2, 师俭园/v2)
  * - R3 4 zero-diff seasonal fingerprint VPs (耕乐堂/v1, 环翠山庄/v2, 惠和堂/v2, 怀古堂/v2)
@@ -52,6 +52,7 @@ const CURATED_TARGETS = [
   { garden: '网师园', vps: [1] },
   { garden: '沧浪亭', vps: [1] },
   { garden: '狮子林', vps: [0, 1] },
+  { garden: '五峰园', vps: [1] },
   { garden: '寒山寺', vps: [1] },
   { garden: '怡园', vps: [1, 2] },
   { garden: '南半园', vps: [1] },
@@ -925,10 +926,10 @@ async function main() {
     if (opts.all) {
       targetPlan = allGardenNames.map((name) => ({ garden: name, vps: null }));
     } else if (opts.gardens && opts.gardens.length > 0) {
-      const curatedMap = new Map(CURATED_TARGETS.map((c) => [c.garden, c.vps]));
+      // Explicit --gardens=<names> audits ALL viewpoints of each requested garden so local edits never skip sibling VPs.
       targetPlan = opts.gardens.map((name) => ({
         garden: name,
-        vps: curatedMap.get(name) ?? null,
+        vps: null,
       }));
     } else {
       targetPlan = CURATED_TARGETS.map((c) => ({ ...c }));

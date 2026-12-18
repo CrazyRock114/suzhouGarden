@@ -1751,7 +1751,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       { name: '柳堤水埠望庄园', subtitle: '临湖旷览 · 虞山倒影', description: '自尚湖柳堤南岸临水北望阔湖倒影、石堤拱桥、秋水阁、耦耕堂与绛云高楼。', poeticQuote: '山色湖光归画舫，书声花影满绛云', cam: [0.36, 2.45, 0.88], look: [-0.04, 2.75, -0.06], mode: 'viewpoint' },
       { name: '拂水柳堤望花信楼', subtitle: '石桥近景 · 临湖画舫', description: '自南堤低角斜望尚湖青石拱桥、拂水长廊与花信楼映波画卷。', poeticQuote: '山色湖光归画舫，书声花影满绛云', cam: [-0.36, 2.0, 0.72], look: [0.05, 2.2, 0.24], mode: 'viewpoint' },
       { name: '北门框景见山庄', subtitle: '湖山框景', description: '透过北墙月洞门框望内池燕誉堂、耦耕堂与尚湖水埠。', cam: [0.0, 1.65, -1.14], look: [0.0, 2.4, 0.2], mode: 'framing' },
-      { name: '绛云楼巅俯庄园', subtitle: '高楼全景', description: '自绛云楼二层环廊俯瞰全园双园水域、连绵回廊与峭壁飞瀑。', cam: [0.76, 9.0, -0.74], look: [-0.12, 2.0, 0.25], mode: 'viewpoint' },
+      { name: '绛云楼巅俯庄园', subtitle: '高楼全景', description: '自绛云楼二层环廊俯瞰全园双园水域、连绵回廊与峭壁飞瀑。', cam: [0.34, 7.8, -0.26], look: [-0.14, 2.2, 0.28], mode: 'viewpoint' },
     ],
   },
 
@@ -2720,7 +2720,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       { name: '石梁拱桥映竹海', subtitle: '溪谷借塔 · 虎丘斜塔', description: '立于西溪西南开阔水畔东北望石梁青石拱桥、黄石翠竹山坡、采香亭与天际云岩虎丘斜塔。', poeticQuote: '一溪碧水绕修竹，半塔斜阳入草堂', cam: [-0.44, 2.35, 0.42], look: [0.34, 3.15, -0.01], mode: 'viewpoint' },
       { name: '石梁平桥听溪韵', subtitle: '贴水野趣', description: '步至石梁平桥畔，垂柳竹海映照清溪黄石。', cam: [0.22, 2.4, 0.34], look: [-0.3, 2.2, -0.2], mode: 'viewpoint' },
       { name: '西溪草堂窗框斜塔', subtitle: '溪山框景', description: '自南月门框望西溪溪涧、石梁平桥与竹坡采香亭。', cam: [0.0, 1.65, 1.15], look: [0.02, 2.4, -0.2], mode: 'framing' },
-      { name: '环翠阁俯三万翠波', subtitle: '登高远眺', description: '自环翠阁高处俯瞰三万平米西溪竹海、连绵游廊与蜿蜒溪流。', cam: [-0.74, 8.8, -0.72], look: [0.12, 2.0, 0.16], mode: 'viewpoint' },
+      { name: '环翠阁俯三万翠波', subtitle: '登高远眺', description: '自环翠阁高处俯瞰三万平米西溪竹海、连绵游廊与蜿蜒溪流。', cam: [-0.36, 7.6, -0.22], look: [0.14, 2.2, 0.20], mode: 'viewpoint' },
     ],
   },
 

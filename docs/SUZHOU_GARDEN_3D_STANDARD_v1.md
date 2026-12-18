@@ -286,7 +286,7 @@ npm run audit:fidelity -- --strict
 ### 10.2 全天候 64 状态 WebGL 像素探针回归（`scripts/audit-matrix-probe.mjs`）
 
 ```bash
-# 默认快速回归：扫描 42 个核心世遗与历史边界离群机位（2,688 个实时 WebGL 状态，约 5 分钟，自动托管 dist/）
+# 默认快速回归：扫描 43 个核心世遗与历史边界离群机位（2,752 个实时 WebGL 状态，约 5 分钟，自动托管 dist/）
 npm run audit:matrix
 
 # 开启 S9.5 严格物理一致性门禁（任一核心门禁未达标时返回非零退出码）

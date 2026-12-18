@@ -8114,8 +8114,9 @@ export class GardenSceneEngine {
         return;
       }
 
-      if (this.hasBakedSsao && this.deferSsaoBakeThisFrame) {
-        // Avoid swimming stale AO during rapid camera drag; fresh AO bakes immediately on settle
+      if (this.deferSsaoBakeThisFrame) {
+        // Defer SSAO normal-buffer bake on shadow-cascade/planar-reflection frames (including initial HQ warmup)
+        // and during rapid camera drag so HQ @2x single-frame tris never stack above S9.4 (< 1M); fresh AO bakes on settle.
         return;
       }
 

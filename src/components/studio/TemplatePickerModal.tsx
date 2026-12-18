@@ -776,16 +776,18 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                                 baseGardenName: entry.baseGardenName,
                               })
                             }
+                            aria-label={`导出「${entry.name}」JSON 蓝图`}
                             title="导出 JSON 蓝图"
-                            className="rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240]"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-[#2E3A42]/15 bg-[#FBF9F4] p-1.5 text-[#2E3A42] hover:border-[#4D6E59] hover:text-[#355240]"
                           >
                             <Download className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDeleteSavedGarden(entry.id)}
+                            aria-label={`删除作品「${entry.name}」`}
                             title="删除此作品"
-                            className="rounded-lg border border-[#A9382C]/25 bg-[#FBF9F4] p-1.5 text-[#A9382C] hover:bg-[#A9382C] hover:text-[#F6F2E9]"
+                            className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg border border-[#A9382C]/25 bg-[#FBF9F4] p-1.5 text-[#A9382C] hover:bg-[#A9382C] hover:text-[#F6F2E9]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

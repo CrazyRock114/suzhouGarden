@@ -98,7 +98,7 @@ npm run audit:fidelity -- --strict
 npm run audit:fidelity -- --json
 
 # 7. 运行全天候 64 状态 WebGL 光影物理一致性探针回归（需本地 Chrome/Chromium）
-#    默认扫描 42 个核心与历史边界离群机位（2,688 个实时状态，约 5 分钟，自动托管 dist/）
+#    默认扫描 43 个核心与历史边界离群机位（2,752 个实时状态，约 5 分钟，自动托管 dist/）
 npm run audit:matrix
 npm run audit:matrix -- --strict
 npm run audit:matrix -- --url=http://localhost:4173 --gardens=拙政园,北寺塔
