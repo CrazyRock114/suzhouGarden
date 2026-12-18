@@ -236,40 +236,50 @@ const App: React.FC = () => {
   }, [activeTab]);
 
   return (
-    <div className="xuan-surface flex min-h-screen flex-col overflow-x-clip text-[#181F26]">
+    <div
+      className={`xuan-surface flex flex-col overflow-x-clip text-[#181F26] ${
+        isViewportFullscreen ? 'h-screen overflow-hidden' : 'min-h-screen'
+      }`}
+    >
       {/* Song-Ming Museum Top Navigation Shell */}
-      <header className="sticky top-0 z-40 border-b border-[#2E3A42]/12 bg-[#F6F2E9]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
-          {/* Brand Seal & Title */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            aria-label="返回苏州园林博览馆博物总览"
-            title="返回博物总览首页"
-            className="group flex shrink-0 items-center gap-3 text-left transition-opacity hover:opacity-90"
-          >
-            <span className="seal-stamp h-9 w-9 text-base transition-transform group-hover:scale-105">
-              苏园
-            </span>
-            <div className="leading-tight">
-              <div className="flex items-center gap-2">
-                <h1 className="font-serif-sc text-lg font-bold tracking-[0.1em] text-[#181F26] sm:text-xl">
-                  苏州园林博览馆
-                </h1>
-                <span className="hidden rounded border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-[#8C652D] lg:inline-block">
-                  名录108园
-                </span>
+      <header className="sticky top-0 z-40 shrink-0 border-b border-[#2E3A42]/12 bg-[#F6F2E9]/94 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1600px] flex-col md:h-16 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6">
+          {/* Row 1 on Mobile / Left on Desktop: Brand Seal & Title */}
+          <div className="flex h-12 items-center justify-between gap-2 px-3 md:h-auto md:px-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('overview')}
+              aria-label="返回苏州园林博览馆博物总览"
+              title="返回博物总览首页"
+              className="group flex min-w-0 shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90 md:gap-3"
+            >
+              <span className="seal-stamp h-8 w-8 shrink-0 text-sm transition-transform group-hover:scale-105 md:h-9 md:w-9 md:text-base">
+                苏园
+              </span>
+              <div className="leading-tight">
+                <div className="flex items-center gap-2">
+                  <h1 className="font-serif-sc text-base font-bold tracking-[0.08em] text-[#181F26] sm:text-lg md:text-xl md:tracking-[0.1em]">
+                    苏州园林博览馆
+                  </h1>
+                  <span className="hidden rounded border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-[#8C652D] lg:inline-block">
+                    名录108园
+                  </span>
+                </div>
+                <p className="hidden text-[10px] tracking-[0.2em] text-[#6E787B] uppercase md:block">
+                  Suzhou Classical Gardens Museum &amp; 3D Studio
+                </p>
               </div>
-              <p className="hidden text-[10px] tracking-[0.2em] text-[#6E787B] uppercase sm:block">
-                Suzhou Classical Gardens Museum &amp; 3D Studio
-              </p>
-            </div>
-          </button>
+            </button>
 
-          {/* Primary Museum Route Tabs */}
+            <span className="rounded border border-[#B88B4A]/40 bg-[#B88B4A]/10 px-2 py-0.5 text-[10px] font-medium tracking-wider text-[#8C652D] md:hidden">
+              名录108园
+            </span>
+          </div>
+
+          {/* Row 2 on Mobile (5-column full-visibility bar) / Center on Desktop: Primary Museum Route Tabs */}
           <nav
             aria-label="主导航"
-            className="flex min-w-0 items-center gap-1 overflow-x-auto py-1 sm:gap-1.5"
+            className="grid grid-cols-5 gap-1 border-t border-[#2E3A42]/10 bg-[#F6F2E9]/70 px-1.5 py-1 md:flex md:min-w-0 md:items-center md:gap-1.5 md:overflow-x-auto md:border-t-0 md:bg-transparent md:px-0 md:py-1"
           >
             {NAV_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -280,26 +290,27 @@ const App: React.FC = () => {
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   aria-current={isActive ? 'page' : undefined}
+                  aria-label={`${tab.label}（${tab.subtitle}）`}
                   title={`${tab.label} · ${tab.subtitle}`}
-                  className={`group relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition-all ${
+                  className={`group relative flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] transition-all md:shrink-0 md:flex-row md:gap-2 md:px-3 md:py-2 md:text-sm ${
                     isActive
                       ? 'bg-[#181F26] text-[#F6F2E9] shadow-sm'
                       : 'text-[#2E3A42] hover:bg-[#EFE9DC] hover:text-[#181F26]'
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 ${
+                    className={`h-3.5 w-3.5 shrink-0 md:h-4 md:w-4 ${
                       isActive
                         ? 'text-[#E5B977]'
                         : 'text-[#6E787B] group-hover:text-[#A9382C]'
                     }`}
                   />
-                  <span className="font-serif-sc font-medium tracking-wide">
+                  <span className="whitespace-nowrap font-serif-sc font-medium leading-none tracking-normal md:tracking-wide">
                     {tab.label}
                   </span>
                   {tab.id === 'studio' && customGardens.length > 0 && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none ${
+                      className={`absolute right-1 top-0.5 rounded-full px-1 py-0.5 text-[9px] font-medium leading-none md:static md:px-1.5 md:text-[10px] ${
                         isActive
                           ? 'bg-[#A9382C] text-[#F6F2E9]'
                           : 'bg-[#A9382C]/12 text-[#A9382C]'
@@ -343,7 +354,7 @@ const App: React.FC = () => {
       <main
         className={
           isViewportFullscreen
-            ? 'relative h-[calc(100vh-4rem)] w-full overflow-hidden'
+            ? 'relative min-h-0 w-full flex-1 overflow-hidden'
             : 'flex-1'
         }
       >

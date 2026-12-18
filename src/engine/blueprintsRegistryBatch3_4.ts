@@ -1287,20 +1287,20 @@ function buildFromSpec(garden: GardenRecord, spec: Batch34Spec): GardenBlueprint
       perimeterGate &&
       (Math.abs(cam[0]) > half - 0.5 || Math.abs(cam[2]) > half - 0.5)
     ) {
-      // Position camera 3.45m outside exact perimeter moon-gate center at aperture eye height (~1.48m)
-      // so the full circular arch, brick surround & lintel plaque frame cleanly inside 44° vertical FOV.
-      const frameEyeY = Math.min(1.52, Math.max(1.42, v.cam[1]));
+      // Position camera 2.35m outside exact perimeter moon/begonia-gate center at aperture eye height (~1.46m)
+      // so the full arch & brick surround frame cleanly while the living seasonal garden fills ~48–55% of the view.
+      const frameEyeY = Math.min(1.5, Math.max(1.42, v.cam[1]));
       if (gateSide === 'south' && cam[2] > half - 0.5) {
-        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + 3.45) * 100) / 100];
+        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + 2.35) * 100) / 100];
       } else if (gateSide === 'north' && cam[2] < -(half - 0.5)) {
-        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z - 3.45) * 100) / 100];
+        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z - 2.35) * 100) / 100];
       } else if (gateSide === 'west' && cam[0] < -(half - 0.5)) {
-        cam = [Math.round((perimeterGate.x - 3.45) * 100) / 100, frameEyeY, perimeterGate.z];
+        cam = [Math.round((perimeterGate.x - 2.35) * 100) / 100, frameEyeY, perimeterGate.z];
       } else if (gateSide === 'east' && cam[0] > half - 0.5) {
-        cam = [Math.round((perimeterGate.x + 3.45) * 100) / 100, frameEyeY, perimeterGate.z];
+        cam = [Math.round((perimeterGate.x + 2.35) * 100) / 100, frameEyeY, perimeterGate.z];
       }
-      // Keep look.y gentle so camera gazes through the circular aperture rather than pitching over coping
-      look[1] = Math.min(look[1], 2.15);
+      // Keep look.y gentle so camera gazes through the aperture into the seasonal garden rather than pitching over coping
+      look[1] = Math.min(look[1], 2.1);
     }
     return {
       name: v.name,
@@ -1312,6 +1312,137 @@ function buildFromSpec(garden: GardenRecord, spec: Batch34Spec): GardenBlueprint
       mode: v.mode,
     };
   });
+
+  // 12.5 Framing-Vista Seasonal Deciduous Flora & Warm Courtyard Readability Guard:
+  // Ensures every framing aperture showcases >= 2 vibrant seasonal deciduous elements (maple/plum/willow/magnolia/lotus)
+  // plus subtle interior courtyard lantern warmth (>= 2.6m inside the wall so outer plaster is never overexposed),
+  // strictly clear of all buildings, water, gates, and every viewpoint's forward clearance cone (including VP1!).
+  const SEASONAL_FRAMING_KINDS = new Set<ElementKind>([
+    'tree_maple',
+    'tree_plum',
+    'tree_willow',
+    'tree_magnolia',
+    'lotus_pond',
+  ]);
+  const interferesWithAnyVp = (tx: number, tz: number, padRad: number): boolean => {
+    for (const ov of vps) {
+      const [ocx, , ocz] = ov.cameraPos;
+      const [olx, , olz] = ov.lookAt;
+      if (Math.hypot(tx - ocx, tz - ocz) < padRad + 1.6) return true;
+      const odx = olx - ocx;
+      const odz = olz - ocz;
+      const olen = Math.hypot(odx, odz);
+      if (olen < 0.5) continue;
+      const oux = odx / olen;
+      const ouz = odz / olen;
+      const along = (tx - ocx) * oux + (tz - ocz) * ouz;
+      const perp = Math.abs((tx - ocx) * -ouz + (tz - ocz) * oux);
+      // Keep strictly clear of the 4.5m S5 sightline check (+ generous cone margin) on EVERY viewpoint
+      if (along > -0.6 && along < 5.8 && perp < padRad + 1.05) return true;
+    }
+    return false;
+  };
+  for (const fvp of vps) {
+    if (fvp.mode !== 'framing') continue;
+    const [fcx, , fcz] = fvp.cameraPos;
+    const [flx, , flz] = fvp.lookAt;
+    const fdx = flx - fcx;
+    const fdz = flz - fcz;
+    const flen = Math.hypot(fdx, fdz);
+    if (flen < 2.0) continue;
+    const fux = fdx / flen;
+    const fuz = fdz / flen;
+    const frx = -fuz;
+    const frz = fux;
+
+    let visibleSeasonalCount = b.elements.filter((el) => {
+      if (!SEASONAL_FRAMING_KINDS.has(el.kind)) return false;
+      const along = (el.x - fcx) * fux + (el.z - fcz) * fuz;
+      const perp = Math.abs((el.x - fcx) * frx + (el.z - fcz) * frz);
+      return along > 4.5 && along < 19.5 && perp / along < 0.44;
+    }).length;
+
+    const accentSpecs: Array<[ElementKind, number, number, string]> = [
+      ['tree_maple', 8.4, -2.7, '框景丹枫'],
+      ['tree_plum', 9.2, 2.7, '框景红梅'],
+      ['tree_maple', 11.4, 3.2, '庭院秋枫'],
+      ['tree_plum', 11.8, -3.2, '庭院早梅'],
+    ];
+    const fScale = spec.gridSize <= 20 ? 0.94 : 1.08;
+    for (const [fKind, distA, sideP, fName] of accentSpecs) {
+      if (visibleSeasonalCount >= 2) break;
+      const targetX = fcx + fux * distA + frx * sideP;
+      const targetZ = fcz + fuz * distA + frz * sideP;
+      const spot = findClearDrySpot(
+        b,
+        fKind,
+        targetX,
+        targetZ,
+        Math.round(rng() * 360),
+        fScale,
+        floraBlockers(),
+        0.16,
+        perimeterGate,
+        undefined,
+        2.8,
+        1.85,
+        placedFloraPts,
+        1.6,
+      );
+      if (!spot) continue;
+      if (interferesWithAnyVp(spot.x, spot.z, 1.85 * fScale)) continue;
+      const sAlong = (spot.x - fcx) * fux + (spot.z - fcz) * fuz;
+      const sPerp = Math.abs((spot.x - fcx) * frx + (spot.z - fcz) * frz);
+      if (sAlong < 5.8 || sAlong > 19.0 || sPerp / sAlong > 0.48) continue;
+      b.add(fKind, spot.x, spot.z, {
+        name: fName,
+        scale: fScale,
+        rotation: Math.round(rng() * 360),
+      });
+      placedFloraPts.push(spot);
+      visibleSeasonalCount++;
+    }
+
+    // Ensure subtle warm interior courtyard illumination visible through framing aperture at night
+    // (>= 2.6m inside the garden wall so outer plaster is never blasted!)
+    const hasWarmInteriorLantern = b.elements.some((el) => {
+      if (el.kind !== 'lantern_stone') return false;
+      const along = (el.x - fcx) * fux + (el.z - fcz) * fuz;
+      const perp = Math.abs((el.x - fcx) * frx + (el.z - fcz) * frz);
+      return along >= 5.2 && along <= 13.8 && perp <= 4.6;
+    });
+    if (!hasWarmInteriorLantern) {
+      const lScale = spec.gridSize <= 20 ? 0.84 : 0.94;
+      for (const [lDist, lSide] of [
+        [7.6, -2.5],
+        [7.6, 2.5],
+        [9.8, -2.8],
+        [9.8, 2.8],
+      ] as Array<[number, number]>) {
+        const lx = fcx + fux * lDist + frx * lSide;
+        const lz = fcz + fuz * lDist + frz * lSide;
+        const lSpot = findClearDrySpot(
+          b,
+          'lantern_stone',
+          lx,
+          lz,
+          0,
+          lScale,
+          ornBlockers(),
+          0.22,
+          perimeterGate,
+          undefined,
+          2.2,
+          2.6,
+        );
+        if (!lSpot) continue;
+        if (Math.hypot(lSpot.x - fcx, lSpot.z - fcz) < 5.2) continue;
+        b.add('lantern_stone', lSpot.x, lSpot.z, { scale: lScale });
+        break;
+      }
+    }
+  }
+
   b.mergeCuratedViewpoints(garden, vps);
 
   return b.build(`bp_${garden.id}`, garden.name, garden.id);
@@ -1902,7 +2033,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['paving', -0.54, 0.56, 0.24, 0.22],
     ],
     structs: [
-      ['hall_main', 0.0, 0.56, 180, '榜眼府正厅', '榜眼府', { scale: 1.06, variant: 'courtyard_hall', timber: 'nanmu' }],
+      ['hall_main', 0.0, 0.62, 180, '榜眼府正厅', '榜眼府', { scale: 0.94, variant: 'courtyard_hall', timber: 'nanmu' }],
       ['tower', -0.56, -0.46, 42, '恬溪读书楼', '恬溪书楼', { scale: 0.96 }],
       ['waterside_lounge', -0.48, -0.04, 90, '荷香水榭', '清白传家', { scale: 0.92 }],
       ['pavilion_hex', 0.56, -0.36, -45, '凤山望亭', '凤山亭', { scale: 0.92, yOff: 0.58 }],
@@ -1935,7 +2066,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['bamboo_grove', -0.74, 0.14, 1.12],
       ['tree_plum', 0.66, -0.64, 1.1],
       ['tree_plum', -0.24, -0.64, 1.08],
+      ['tree_plum', -0.26, -0.06, 1.08, '仪门红梅'],
       ['tree_maple', 0.64, 0.52, 1.12],
+      ['tree_maple', 0.28, -0.44, 1.12, '恬溪丹枫'],
       ['tree_pine', 0.26, -0.66, 1.14],
       ['tree_willow', -0.36, -0.62, 1.08],
       ['plant_banana', 0.28, 0.32, 1.02],
@@ -1963,7 +2096,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '荷池曲桥望书楼', subtitle: '后园水景 · 书楼全姿', description: '步入仪门后园东岸开阔水畔，隔荷池青石单拱桥回望恬溪读书楼重檐全姿与荷香水榭。', poeticQuote: '一第榜眼耀沙洲，半园清池养书香', cam: [0.46, 2.35, 0.08], look: [-0.28, 2.85, -0.38], mode: 'viewpoint' },
       { name: '青石拱桥映恬溪', subtitle: '石桥近景', description: '立于仪门北阶低角平视荷池青石单拱桥满月倒影与凤山望亭。', poeticQuote: '一第榜眼耀沙洲，半园清池养书香', cam: [0.18, 1.8, 0.04], look: [-0.14, 2.1, -0.34], mode: 'viewpoint' },
-      { name: '读书楼窗框荷桥', subtitle: '楼窗框景', description: '透过南门与砖雕仪门轴线框望恬溪读书楼与荷池石桥。', cam: [0.0, 1.65, 1.14], look: [-0.05, 2.4, -0.25], mode: 'framing' },
+      { name: '读书楼窗框荷桥', subtitle: '楼窗框景', description: '透过清代砖雕仪门框望恬溪读书楼、满池红莲、青石拱桥与丹枫垂柳。', cam: [0.0, 1.48, 0.35], look: [-0.08, 2.2, -0.32], mode: 'framing' },
       { name: '砖雕仪门探幽园', subtitle: '俯览格局', description: '高处俯瞰榜眼府前三进正厅、东西连廊与通河后花园。', cam: [0.76, 8.2, 0.72], look: [-0.05, 2.0, -0.15], mode: 'viewpoint' },
     ],
   },
@@ -2257,7 +2390,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     passages: [
       ['bridge_zigzag', 0.02, 0.12, 15, '贴水九曲桥', undefined, 0.94],
-      ['gate_begonia', -0.36, -0.44, 90, '环翠花门', '环翠', 0.92],
+      ['gate_begonia', -0.30, -0.38, 0, '环翠花门', '环翠', 0.92],
       ['wall_lattice', 0.34, -0.46, 90, '东庭冰纹墙', undefined, 0.9],
     ],
     corridorChains: [
@@ -2269,7 +2402,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['rock_taihu_peak', -0.46, 0.26, 1.06, undefined, '西岸太湖峰'],
       ['rock_scatter', -0.34, 0.38, 0.94, undefined, '贴水太湖石矶'],
       ['rock_yellow_hill', 0.48, 0.34, 1.02, undefined, '枕港黄石矶'],
-      ['rock_scatter', -0.34, -0.58, 0.92],
+      ['rock_scatter', -0.46, -0.62, 0.92],
     ],
     flora: [
       ['tree_pine', -0.54, -0.52, 1.16, '百年罗汉松'],
@@ -2283,7 +2416,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['plant_banana', 0.4, -0.48, 1.05],
       ['plant_banana', -0.44, 0.42, 1.02],
       ['tree_maple', 0.68, -0.36, 1.14],
-      ['tree_plum', -0.26, -0.7, 1.1],
+      ['tree_maple', -0.44, 0.04, 1.12, '环翠霜枫'],
+      ['tree_plum', -0.58, -0.68, 1.1],
+      ['tree_plum', 0.42, 0.44, 1.08, '水榭红梅'],
       ['tree_osmanthus', 0.66, 0.44, 1.12],
     ],
     lotus: [
@@ -2292,7 +2427,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [-0.14, 0.84, 1.08],
     ],
     ornaments: [
-      ['lantern_stone', -0.26, -0.34],
+      ['lantern_stone', -0.26, -0.20],
       ['lantern_stone', 0.26, -0.34],
       ['lantern_stone', -0.16, 0.56],
       ['lantern_stone', 0.36, 0.56],
@@ -2309,7 +2444,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '九曲贴水桥近览', subtitle: '贴水全景 · 黄石双亭', description: '立于南岸开阔池畔越贴水九曲桥北望清池黄石叠崖、二层环翠水阁楼与翠微六角亭。', poeticQuote: '一港清流环翠色，半园明月映花窗', cam: [-0.34, 2.25, 0.56], look: [0.06, 2.65, -0.28], mode: 'viewpoint' },
       { name: '听水轩栏观湖峰', subtitle: '低栏临波', description: '立于枕港水榭回望贴水曲桥与西侧翠微六角亭。', cam: [0.34, 2.6, 0.72], look: [-0.15, 2.0, -0.15], mode: 'viewpoint' },
-      { name: '环翠窗框贴水榭', subtitle: '贴水框景', description: '由北月门框望环翠堂与大叶港贴水风光。', cam: [0.0, 1.65, -1.14], look: [0.0, 2.2, 0.18], mode: 'framing' },
+      { name: '环翠窗框贴水榭', subtitle: '贴水框景', description: '自环翠花门南望荷池九曲桥、霜枫红梅与大叶港枕港水榭。', cam: [-0.30, 1.48, -0.51], look: [-0.08, 2.0, 0.56], mode: 'framing' },
       { name: '枕港水榭望游船', subtitle: '水乡全景', description: '高视角俯览环翠堂、东西连廊、曲池与大叶港水面。', cam: [-0.74, 7.4, 0.72], look: [0.1, 1.8, -0.1], mode: 'viewpoint' },
     ],
   },
@@ -2785,7 +2920,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['paving', 0.52, 0.54, 0.24, 0.2],
     ],
     structs: [
-      ['hall_main', 0.0, 0.56, 180, '师俭正厅', '师俭正厅', { scale: 1.0, variant: 'courtyard_hall' }],
+      ['hall_main', 0.0, 0.60, 180, '师俭正厅', '师俭正厅', { scale: 0.92, variant: 'courtyard_hall' }],
       ['study', -0.48, -0.18, 90, '俭德轩', '俭德轩', { scale: 0.94 }],
       ['pavilion_hex', 0.44, -0.48, -35, '澄心水亭', '澄心亭', { scale: 0.88 }],
       ['pavilion_half', -0.74, -0.5, 90, '听竹半亭', '素心', { scale: 0.86 }],
@@ -2814,11 +2949,13 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['bamboo_grove', -0.66, 0.64, 1.08, '前院凤尾竹'],
       ['tree_plum', -0.26, -0.7, 1.08, '老蜡梅'],
       ['tree_plum', 0.56, -0.36, 1.06, '白梅'],
+      ['tree_plum', 0.34, -0.36, 1.08, '素门红梅'],
       ['tree_osmanthus', 0.56, 0.66, 1.12, '百年古桂'],
       ['tree_osmanthus', -0.56, -0.34, 1.1, '后园丹桂'],
       ['plant_banana', -0.56, 0.54, 1.04],
       ['plant_banana', 0.34, 0.36, 1.0],
       ['tree_maple', 0.24, -0.68, 1.08],
+      ['tree_maple', -0.22, -0.36, 1.08, '静池红枫'],
       ['tree_pine', -0.44, -0.68, 1.1],
       ['tree_magnolia', 0.34, 0.66, 1.06],
     ],
@@ -2828,6 +2965,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     ornaments: [
       ['lantern_stone', -0.22, -0.34],
+      ['lantern_stone', -0.18, -0.14],
       ['lantern_stone', 0.22, 0.34],
       ['lantern_stone', -0.22, 0.34],
       ['stone_table', 0.52, 0.04, '俭德石桌'],
@@ -2843,7 +2981,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '素面仪门框望三峰', subtitle: '水庭全景 · 俭德清雅', description: '立于内园水庭西南岸越静水方池汀步斜望北壁太湖瘦峰、澄心六角水亭与东庭素廊。', poeticQuote: '师古崇俭传家远，对石听竹养性真', cam: [-0.26, 2.05, 0.06], look: [0.18, 2.35, -0.46], mode: 'viewpoint' },
       { name: '俭德轩廊俯静池', subtitle: '主轩雅望', description: '立于俭德轩廊前俯赏青石方池与北壁三峰。', cam: [-0.34, 2.5, 0.06], look: [0.16, 2.0, -0.36], mode: 'viewpoint' },
-      { name: '短廊冰窗窥瘦峰', subtitle: '简素框景', description: '透过正门与内月门框望青石方池与北壁太湖三峰。', cam: [0.0, 1.65, 1.15], look: [0.02, 2.2, -0.35], mode: 'framing' },
+      { name: '短廊冰窗窥瘦峰', subtitle: '简素框景', description: '透过素面仪门框望清池莲影、红枫老梅、温润石灯与北壁太湖三峰。', cam: [0.0, 1.48, 0.34], look: [0.04, 2.05, -0.45], mode: 'framing' },
       { name: '澄心半亭观素瓦', subtitle: '幽角回眸', description: '高视角俯瞰马大箓巷师俭园素雅宅园格局与回廊。', cam: [0.72, 6.6, -0.68], look: [-0.1, 1.8, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -3206,7 +3344,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '映柏拱桥望清奇古怪', subtitle: '四汉柏全景 · 御碑司徒殿', description: '立于映柏曲池北岸开阔池畔，隔青石拱桥南望“清奇古怪”四株两千年东汉古柏、乾隆御碑亭与朱漆司徒正殿。', poeticQuote: '清奇古怪两千岁，香雪梅花第一村', cam: [-0.20, 2.45, -0.58], look: [0.02, 2.75, 0.22], mode: 'viewpoint' },
       { name: '古柏轩前瞻四神木', subtitle: '核心仰景', description: '立于古柏轩前开阔石庭仰瞻“清奇古怪”四株东汉古柏、乾隆御碑亭与连绵赏柏曲廊。', cam: [-0.46, 2.65, -0.26], look: [0.02, 2.8, 0.1], mode: 'viewpoint' },
-      { name: '赏柏廊窗框汉柏奇', subtitle: '奇树框景', description: '透过柏院满月洞门框望乾隆御碑亭与“清奇古怪”四株东汉古柏苍翠树冠。', cam: [-0.61, 1.46, 0.08], look: [0.0, 1.82, 0.08], mode: 'framing' },
+      { name: '赏柏廊窗框汉柏奇', subtitle: '奇树框景', description: '透过柏院满月洞门框望乾隆御碑亭与“清奇古怪”四株东汉古柏苍翠树冠。', cam: [-0.545, 1.48, 0.08], look: [0.0, 1.95, 0.08], mode: 'framing' },
       { name: '香雪梅坡俯御碑池', subtitle: '梅坡揽胜', description: '登东北香雪梅坡俯览映柏池、东西赏柏长廊与两千年汉柏圣院。', cam: [0.74, 8.0, -0.7], look: [-0.08, 2.4, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -3531,7 +3669,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     rocks: [
       ['rock_cave', -0.54, -0.28, 1.18, undefined, '西山叠瀑太湖石'],
-      ['rock_taihu_peak', 0.46, -0.26, 1.08, undefined, '春深小院孤峰'],
+      ['rock_taihu_peak', 0.48, -0.16, 1.08, undefined, '春深小院孤峰'],
       ['rock_scatter', -0.36, 0.4, 1.02],
       ['rock_taihu_peak', -0.34, -0.56, 1.02],
       ['rock_yellow_hill', -0.66, 0.32, 1.06],
@@ -3541,11 +3679,13 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_plum', 0.68, -0.32, 1.18, '垂丝海棠'],
       ['tree_plum', -0.68, 0.38, 1.18, '碧桃古梅'],
       ['tree_plum', 0.24, -0.7, 1.14, '红梅老桩'],
+      ['tree_plum', 0.12, -0.20, 1.14, '小院红梅'],
       ['tree_plum', -0.44, 0.66, 1.14, '早春玉蝶梅'],
       ['tree_maple', -0.7, -0.4, 1.2, '西山红枫'],
+      ['tree_maple', -0.22, -0.24, 1.16, '春深丹枫'],
       ['tree_maple', 0.72, -0.02, 1.16, '秋色银杏'],
       ['tree_pine', -0.34, -0.7, 1.2, '古桩罗汉松'],
-      ['tree_pine', -0.74, -0.64, 1.18],
+      ['tree_pine', -0.78, -0.78, 1.18],
       ['tree_willow', 0.64, 0.66, 1.12, '太湖垂柳'],
       ['tree_willow', -0.56, 0.68, 1.12],
       ['tree_willow', 0.68, 0.44, 1.1],
@@ -3554,7 +3694,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_magnolia', 0.44, -0.68, 1.14],
       ['bamboo_grove', 0.16, -0.7, 1.16],
       ['bamboo_grove', -0.76, -0.14, 1.16],
-      ['plant_banana', 0.46, -0.42, 1.04],
+      ['plant_banana', 0.66, -0.22, 1.04],
       ['plant_banana', -0.32, -0.42, 1.04],
     ],
     lotus: [
@@ -3584,8 +3724,8 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '九曲桥与枕水廊近览', subtitle: '临湖全景 · 叠瀑春深', description: '立于南湖开阔水岸西北望九曲春深桥、西山叠瀑假山、浮翠高阁与北岸春深堂。', poeticQuote: '小筑春深花满径，太湖风起浪涵天', cam: [0.24, 2.4, 0.64], look: [-0.28, 2.85, -0.18], mode: 'viewpoint' },
       { name: '枕水长廊望浮翠阁', subtitle: '湖镜主景', description: '立于东岸听泉水榭西眺浮翠阁与西山叠瀑。', cam: [0.46, 2.6, 0.36], look: [-0.45, 3.0, 0.0], mode: 'viewpoint' },
-      { name: '春深小院月洞框瀑', subtitle: '园中框景', description: '透过北月门框望春深堂、曲桥与浮翠阁叠石。', cam: [0.0, 1.65, -1.15], look: [-0.06, 2.4, 0.1], mode: 'framing' },
-      { name: '浮翠阁巅览太湖春', subtitle: '登高借湖', description: '登浮翠阁高览1.8万平米太湖苏州园、连绵游廊与浩渺湖面。', cam: [-0.74, 8.6, -0.66], look: [0.1, 2.0, 0.2], mode: 'viewpoint' },
+      { name: '春深小院月洞框瀑', subtitle: '园中框景', description: '透过春深小院月洞门西望九曲荷池、丹枫红梅与西山叠瀑浮翠阁。', cam: [0.445, 1.48, -0.34], look: [-0.54, 2.2, -0.22], mode: 'framing' },
+      { name: '浮翠阁巅览太湖春', subtitle: '登高借湖', description: '登浮翠阁高览1.8万平米太湖苏州园、连绵游廊与浩渺湖面。', cam: [-0.66, 9.2, -0.58], look: [0.14, 2.2, 0.22], mode: 'viewpoint' },
     ],
   },
 
@@ -3776,7 +3916,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     waters: [['e', 0.12, -0.02, 0.36, 0.28, 0.13]],
     dryPatches: [['moss', -0.48, -0.46, 0.28, 0.24]],
     structs: [
-      ['hall_main', 0.0, 0.56, 180, '道勤堂', '道勤小筑', { scale: 0.98, variant: 'courtyard_hall' }],
+      ['hall_main', 0.0, 0.62, 180, '道勤堂', '道勤小筑', { scale: 0.9, variant: 'courtyard_hall' }],
       ['study', -0.56, -0.10, 90, '碧螺茶轩', '碧螺茶轩', { scale: 0.92 }],
       ['pavilion_hex', 0.44, -0.56, -35, '莫厘六角亭', '勤园', { scale: 0.94, yOff: 0.90 }],
       ['pavilion_half', 0.74, 0.36, -90, '品茗半亭', '洞庭茶韵', { scale: 0.86 }],
@@ -3795,7 +3935,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['rock_yellow_hill', 0.22, -0.52, 1.06, undefined, '莫厘叠石山'],
       ['rock_cave', -0.22, -0.56, 1.02, undefined, '茶坡石洞'],
       ['rock_scatter', 0.26, 0.16, 0.9],
-      ['rock_taihu_peak', -0.34, 0.48, 0.94],
+      ['rock_taihu_peak', -0.44, 0.52, 0.94],
       ['rock_scatter', 0.46, 0.54, 0.9],
     ],
     flora: [
@@ -3804,7 +3944,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_osmanthus', 0.04, -0.68, 1.12, '杨梅古桂'],
       ['tree_maple', -0.56, 0.58, 1.12, '古银杏'],
       ['tree_maple', 0.64, -0.34, 1.1],
+      ['tree_maple', 0.30, -0.34, 1.1, '莫厘丹枫'],
       ['tree_plum', 0.68, -0.6, 1.1, '杨湾红梅'],
+      ['tree_plum', -0.24, -0.42, 1.08, '茶轩红梅'],
       ['tree_plum', -0.34, -0.68, 1.08],
       ['bamboo_grove', -0.7, 0.28, 1.12, '碧螺茶竹'],
       ['bamboo_grove', 0.72, 0.04, 1.1],
@@ -3818,7 +3960,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [0.34, 0.06, 0.92],
     ],
     ornaments: [
-      ['lantern_stone', -0.2, 0.44],
+      ['lantern_stone', 0.32, 0.36],
       ['lantern_stone', 0.2, 0.44],
       ['lantern_stone', -0.22, -0.22],
       ['stone_table', -0.38, -0.44, '碧螺茶石桌'],
@@ -3834,7 +3976,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '勤园曲池石桥近观', subtitle: '假山池亭 · 莫厘翠麓', description: '步入内园水庭西南岸东北望碧水拱桥、嵯峨假山峰峦与矗立岩巅的莫厘六角亭。', poeticQuote: '天道酬勤承古训，湖山清韵入茶香', cam: [-0.30, 2.15, 0.14], look: [0.34, 2.65, -0.44], mode: 'viewpoint' },
       { name: '曲廊月洞赏池石', subtitle: '幽廊移步', description: '自道勤堂前北眺碧池石桥与太湖峰峦。', cam: [-0.24, 2.4, 0.34], look: [0.22, 2.2, -0.25], mode: 'viewpoint' },
-      { name: '茶轩花窗框莫厘峰', subtitle: '山居框景', description: '透过南门月洞框望碧螺茶轩、曲池与莫厘六角亭。', cam: [0.0, 1.65, 1.15], look: [0.0, 2.2, -0.3], mode: 'framing' },
+      { name: '茶轩花窗框莫厘峰', subtitle: '山居框景', description: '透过勤园内月洞门框望碧水曲池、青石拱桥、丹枫红梅与莫厘六角亭。', cam: [-0.26, 1.48, 0.415], look: [-0.06, 2.1, -0.44], mode: 'framing' },
       { name: '莫厘六角亭俯勤园', subtitle: '坡亭雅览', description: '立于北坡莫厘六角亭俯瞰曲池、连廊、茶轩与东山果木。', cam: [0.64, 5.6, -0.66], look: [-0.15, 2.0, 0.18], mode: 'viewpoint' },
     ],
   },
@@ -4128,6 +4270,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     passages: [
       ['gate_moon', 0.0, 0.36, 0, '乾隆砖雕仪门', '南社旧址', 0.94],
+      ['gate_begonia', -0.26, -0.06, 0, '磨剑后园花门', '磨剑', 0.92],
       ['wall_lattice', -0.4, 0.36, 0, '后园隔墙西', undefined, 0.9],
       ['wall_lattice', 0.4, 0.36, 0, '后园隔墙东', undefined, 0.9],
       ['bridge_arch', 0.04, -0.34, 10, '荷池青石小桥', undefined, 0.88],
@@ -4141,7 +4284,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['rock_taihu_peak', 0.44, -0.28, 1.12, undefined, '磨剑太湖石峰'],
       ['rock_scatter', -0.34, -0.32, 0.92],
       ['rock_yellow_hill', 0.46, 0.28, 0.96],
-      ['rock_taihu_peak', -0.36, 0.24, 0.94],
+      ['rock_taihu_peak', -0.46, 0.26, 0.94],
       ['rock_scatter', -0.24, -0.58, 0.9],
     ],
     flora: [
@@ -4182,7 +4325,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '荷池青石桥映磨剑室', subtitle: '后园全景 · 南社故居', description: '立于后园北岸开阔池畔越荷池青石拱桥与磨剑太湖峰南仰磨剑室重檐全姿与东壁诗碑廊。', poeticQuote: '铁马金戈磨剑室，清风明月赐福堂', cam: [-0.22, 2.35, -0.66], look: [0.06, 3.3, 0.10], mode: 'viewpoint' },
       { name: '赐福堂前瞻砖门楼', subtitle: '明清仪景', description: '自后园东畔回望磨剑室、荷池与赏梅亭。', cam: [0.48, 2.6, -0.26], look: [-0.15, 2.4, -0.25], mode: 'viewpoint' },
-      { name: '磨剑书窗框后园石', subtitle: '书斋框景', description: '透过南门与砖雕仪门轴线框望赐福堂、磨剑室与后园。', cam: [0.0, 1.65, 1.14], look: [0.0, 2.4, -0.2], mode: 'framing' },
+      { name: '磨剑书窗框后园石', subtitle: '书斋框景', description: '透过磨剑后园花门框望荷池青石桥、磨剑太湖峰与南社古梅银杏。', cam: [-0.26, 1.48, 0.07], look: [-0.14, 2.1, -0.48], mode: 'framing' },
       { name: '后园荷亭仰书楼', subtitle: '全宅全景', description: '高处俯瞰赐福堂、磨剑室、东西诗廊与后园荷池完整轴线。', cam: [-0.74, 7.4, -0.7], look: [0.05, 2.0, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -4408,13 +4551,18 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_magnolia', -0.34, 0.56, 1.18, '衡山古紫藤花冠'],
       ['tree_magnolia', -0.28, -0.58, 1.18, '北庭古紫藤'],
       ['tree_maple', 0.68, -0.64, 1.22, '王府古银杏'],
+      ['tree_maple', 0.46, 0.24, 1.18, '戏台丹枫'],
+      ['tree_maple', 0.08, -0.02, 1.16, '中庭霜枫'],
+      ['tree_maple', -0.24, 0.18, 1.14, '西池丹枫'],
       ['tree_maple', -0.7, -0.64, 1.18, '西院古银杏'],
       ['tree_pine', -0.22, -0.7, 1.2, '西园古樟'],
       ['tree_pine', 0.62, -0.36, 1.18],
       ['tree_osmanthus', 0.66, 0.58, 1.18, '老丹桂'],
       ['tree_osmanthus', 0.54, -0.64, 1.16],
       ['tree_plum', -0.72, -0.48, 1.16, '西院红梅'],
+      ['tree_plum', 0.46, -0.14, 1.16, '忠王府红梅'],
       ['tree_plum', 0.58, 0.42, 1.12],
+      ['tree_magnolia', 0.10, 0.28, 1.14, '王府古紫藤玉兰'],
       ['bamboo_grove', 0.04, -0.7, 1.16],
       ['bamboo_grove', -0.74, 0.34, 1.16, '西院修竹'],
       ['bamboo_grove', 0.74, 0.14, 1.14],
@@ -4431,7 +4579,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     ornaments: [
       ['lantern_stone', 0.26, -0.14],
-      ['lantern_stone', 0.08, 0.42],
+      ['lantern_stone', 0.26, 0.44],
       ['lantern_stone', 0.44, 0.42],
       ['lantern_stone', -0.26, 0.32],
       ['lantern_stone', -0.34, -0.36],
@@ -4448,8 +4596,8 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     viewpoints: [
       { name: '西园石拱桥与文氏古藤', subtitle: '紫藤花架 · 朱殿映园', description: '步入西花园紫藤池畔东北望青石单孔拱桥、盛放五百古紫藤花架、太湖石峰与东路朱漆忠王府大殿重檐。', poeticQuote: '五百年紫藤犹绽明代春，一万里风雨长留忠王殿', cam: [-0.40, 2.35, 0.48], look: [-0.06, 2.9, -0.34], mode: 'viewpoint' },
-      { name: '古戏台前览苏彩画', subtitle: '王府殿景', description: '立于王府中轴庭院仰瞻忠王府大殿、彩画长廊与古戏台。', cam: [0.26, 2.6, 0.42], look: [0.26, 3.0, -0.32], mode: 'viewpoint' },
-      { name: '紫藤廊洞框五百藤', subtitle: '古藤框景', description: '由南月洞框望文藤小院与忠王府彩画殿堂。', cam: [0.0, 1.65, 1.14], look: [-0.15, 2.4, -0.1], mode: 'framing' },
+      { name: '古戏台前览苏彩画', subtitle: '王府殿景', description: '立于王府中轴庭院丹枫红梅与紫藤荫下，仰瞻彩画古戏台与朱漆忠王府大殿。', cam: [0.44, 2.55, 0.36], look: [0.22, 2.8, -0.32], mode: 'viewpoint' },
+      { name: '紫藤廊洞框五百藤', subtitle: '古藤框景', description: '由西园月洞门框望五百年文徵明古紫藤花架、荷池拱桥与霜枫红梅。', cam: [0.045, 1.48, 0.36], look: [-0.48, 2.15, 0.28], mode: 'framing' },
       { name: '西园清池赏湖石亭', subtitle: '池山幽境', description: '高角度俯览西花园池石紫藤、连绵花廊与东路王府大殿群。', cam: [-0.74, 8.6, -0.7], look: [0.12, 2.2, 0.12], mode: 'viewpoint' },
     ],
   },
@@ -4549,7 +4697,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     structs: [
       ['study', -0.04, -0.56, 0, '揖秀厅', '揖秀园', { scale: 0.98 }],
-      ['hall_main', 0.04, 0.56, 180, '吴趋古井老厅', '吴趋清韵', { scale: 0.96, variant: 'courtyard_hall' }],
+      ['hall_main', 0.04, 0.62, 180, '吴趋古井老厅', '吴趋清韵', { scale: 0.9, variant: 'courtyard_hall' }],
       ['waterside_lounge', -0.48, -0.04, 90, '映秀水阁', '映秀水阁', { scale: 0.94 }],
       ['pavilion_square', 0.54, -0.52, -35, '秀峰四角亭', '秀峰亭', { scale: 0.9, yOff: 0.62 }],
       ['study', 0.54, 0.56, -145, '吴趋书轩', '姑苏一庭春', { scale: 0.88 }],
@@ -4577,6 +4725,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_osmanthus', -0.6, -0.58, 1.16, '百年老香樟桂'],
       ['tree_osmanthus', 0.54, 0.36, 1.12, '庭院金桂'],
       ['tree_maple', 0.68, -0.64, 1.14, '秋枫'],
+      ['tree_maple', -0.22, -0.32, 1.12, '揖秀红枫'],
       ['tree_maple', -0.68, 0.18, 1.12],
       ['plant_banana', -0.66, 0.44, 1.06, '墙角芭蕉'],
       ['plant_banana', 0.28, -0.48, 1.02],
@@ -4585,6 +4734,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['bamboo_grove', 0.72, -0.22, 1.12],
       ['tree_magnolia', -0.44, 0.64, 1.12],
       ['tree_plum', 0.18, -0.68, 1.1],
+      ['tree_plum', 0.30, -0.34, 1.1, '池畔红梅'],
       ['tree_willow', 0.42, -0.30, 1.06],
     ],
     lotus: [
@@ -4610,7 +4760,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '叠石汀步映秀水阁', subtitle: '水庭全景 · 古松秀亭', description: '步入古井月洞北侧水庭东南畔西北望叠石汀步、临水苍劲古松、映秀水阁飞檐与揖秀厅。', poeticQuote: '门接吴趋千载市，园收姑苏一庭春', cam: [0.34, 2.15, 0.14], look: [-0.26, 2.35, -0.32], mode: 'viewpoint' },
       { name: '揖秀厅廊俯明池', subtitle: '厅轩雅赏', description: '立于揖秀厅前廊俯瞰叠石岸线与映秀水阁。', cam: [0.16, 2.5, -0.36], look: [-0.2, 1.8, 0.18], mode: 'viewpoint' },
-      { name: '折廊海棠窗框秀亭', subtitle: '长廊框景', description: '自南门与月洞框望吴趋古井院与叠石揖秀池。', cam: [0.0, 1.65, 1.14], look: [0.0, 2.2, -0.25], mode: 'framing' },
+      { name: '折廊海棠窗框秀亭', subtitle: '长廊框景', description: '透过古井院月洞门框望碧池红莲、叠石汀步、秋枫红梅与秀峰四角亭。', cam: [0.04, 1.48, 0.34], look: [0.04, 2.05, -0.35], mode: 'framing' },
       { name: '古井前庭望砖门楼', subtitle: '老城追韵', description: '高角俯瞰吴趋坊揖秀园古井前院、连绵曲廊与后园山水。', cam: [-0.72, 7.4, -0.68], look: [0.1, 1.8, 0.14], mode: 'viewpoint' },
     ],
   },
@@ -4883,12 +5033,12 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [
         'hall_main',
         0.0,
-        0.56,
+        0.62,
         180,
         '嘉树堂正厅',
         '嘉树堂',
         {
-          scale: 1.0,
+          scale: 0.9,
           variant: 'courtyard_hall',
           timber: 'vermilion',
           hasDougong: true,
@@ -4928,6 +5078,8 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['bamboo_grove', -0.68, 0.02, 1.06],
       ['bamboo_grove', 0.68, 0.34, 1.06],
       ['tree_maple', -0.26, -0.66, 1.08],
+      ['tree_maple', 0.24, -0.14, 1.08, '方池丹枫'],
+      ['tree_plum', -0.18, -0.34, 1.06, '嘉树红梅'],
       ['tree_magnolia', -0.54, 0.34, 1.06, '天井玉兰'],
       ['plant_banana', 0.44, -0.66, 0.96],
     ],
@@ -4950,7 +5102,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '青石方池步桥近赏', subtitle: '晴庭全景 · 红橘古厅', description: '步入内庭东畔西望朱木橘颂花厅完整屋脊、东山百年古井、青石方池步桥与苍翠橘树。', poeticQuote: '后皇嘉树承屈赋，洞庭清风满吴门', cam: [0.40, 2.1, 0.08], look: [-0.36, 2.35, -0.28], mode: 'viewpoint' },
       { name: '天井仰观乾隆砖雕', subtitle: '工艺仰景', description: '立于嘉树堂天井与古井畔仰观乾隆门楼与橘颂花厅。', cam: [-0.26, 2.4, 0.04], look: [0.22, 2.4, -0.3], mode: 'viewpoint' },
-      { name: '橘颂轩窗框红橘石', subtitle: '庭院框景', description: '由南门与砖雕门楼望向青石方池、古井与洞庭红橘。', cam: [0.0, 1.65, 1.15], look: [0.05, 2.2, -0.2], mode: 'framing' },
+      { name: '橘颂轩窗框红橘石', subtitle: '庭院框景', description: '透过乾隆水磨砖雕门楼框望青石方池、丹枫红梅、古井与洞庭红橘太湖峰。', cam: [0.0, 1.48, 0.34], look: [0.18, 2.1, -0.36], mode: 'framing' },
       { name: '赏橘半廊窥古瓦', subtitle: '幽隅静赏', description: '高视角俯瞰金嘉巷嘉树堂古井小池、三面游廊与红橘庭院。', cam: [0.72, 6.2, -0.68], look: [-0.1, 1.8, 0.14], mode: 'viewpoint' },
     ],
   },
@@ -5058,13 +5210,13 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     structs: [
       [
         'hall_mandarin',
-        -0.16,
+        -0.18,
         0.0,
         90,
         '惠和堂楠木大厅',
         '惠和堂',
         {
-          scale: 1.08,
+          scale: 1.02,
           variant: 'courtyard_hall',
           hasDougong: true,
           coupletUpper: '海内文章第一',
@@ -5077,9 +5229,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['pavilion_square', 0.64, -0.44, -55, '寒谷读书亭', '读书亭', { scale: 0.94, timber: 'chestnut', yOff: 0.95 }],
     ],
     passages: [
-      ['gate_moon', 0.12, 0.0, 90, '陆巷后园月门', '山中宰相', 0.96],
-      ['wall_lattice', 0.12, -0.32, 90, '后园花窗北墙', undefined, 0.92],
-      ['wall_lattice', 0.12, 0.32, 90, '后园花窗南墙', undefined, 0.92],
+      ['gate_moon', 0.16, 0.0, 90, '陆巷后园月门', '山中宰相', 0.96],
+      ['wall_lattice', 0.16, -0.32, 90, '后园花窗北墙', undefined, 0.92],
+      ['wall_lattice', 0.16, 0.32, 90, '后园花窗南墙', undefined, 0.92],
       ['bridge_arch', 0.44, 0.02, 0, '山泉荷池小桥', undefined, 0.94, 'chestnut'],
     ],
     corridorChains: [
@@ -5096,6 +5248,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     flora: [
       ['tree_maple', 0.42, -0.66, 1.22, '三百年古银杏'],
+      ['tree_maple', 0.52, -0.34, 1.16, '寒谷丹枫'],
       ['tree_maple', -0.38, -0.64, 1.16, '北庭古银杏'],
       ['tree_osmanthus', 0.68, 0.56, 1.14, '陆巷百年桂'],
       ['tree_osmanthus', 0.68, 0.68, 1.12, '东山白沙枇杷'],
@@ -5103,6 +5256,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_pine', 0.74, -0.68, 1.18, '老罗汉松'],
       ['tree_pine', -0.7, -0.44, 1.14],
       ['tree_plum', -0.68, -0.64, 1.14, '寒谷老梅'],
+      ['tree_plum', 0.56, 0.28, 1.14, '后园红梅'],
       ['tree_plum', 0.54, -0.68, 1.12],
       ['bamboo_grove', -0.68, 0.64, 1.14],
       ['bamboo_grove', 0.72, 0.38, 1.12, '后园翠竹'],
@@ -5136,7 +5290,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '山泉荷池拱桥近赏', subtitle: '后园水桥 · 陆巷瓦海', description: '步入后花园南岸荷池畔北望碧绿荷池、山泉青石拱桥、拂水垂柳、寒谷读书亭与明代层叠瓦海。', poeticQuote: '海内文章第一，山中宰相无双', cam: [0.46, 2.25, 0.54], look: [0.36, 2.55, -0.32], mode: 'viewpoint' },
       { name: '惠和堂天井仰楠木', subtitle: '明构庄严', description: '立于中轴青石天井仰望正德楠木惠和堂与南北备弄长廊。', cam: [-0.38, 2.6, 0.22], look: [0.05, 2.8, -0.05], mode: 'viewpoint' },
-      { name: '后园书亭框瓦海', subtitle: '回望框景', description: '自西门望入惠和堂五进楠木正厅与寒谷山坡后园。', cam: [-1.15, 1.65, 0.0], look: [0.1, 2.4, 0.0], mode: 'framing' },
+      { name: '后园书亭框瓦海', subtitle: '回望框景', description: '透过陆巷后园月洞门东望满池红莲、山泉拱桥、丹枫垂柳与寒谷读书亭。', cam: [0.05, 1.48, 0.0], look: [0.58, 2.2, -0.14], mode: 'framing' },
       { name: '荷池太湖峰望寒谷', subtitle: '山园全景', description: '自寒谷山麓高处俯瞰五进明宅瓦海、三面游廊与后山荷池。', cam: [0.76, 8.2, -0.68], look: [-0.15, 2.0, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -5181,9 +5335,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['pavilion_square', 0.14, 0.56, 180, '怀古茶亭', '古道清风', { scale: 0.86 }],
     ],
     passages: [
-      ['gate_moon', 0.1, 0.0, 90, '明宅后园月洞', '怀古', 0.94],
-      ['wall_lattice', 0.1, -0.34, 90, '明韵花窗北墙', undefined, 0.9],
-      ['wall_lattice', 0.1, 0.32, 90, '明韵花窗南墙', undefined, 0.9],
+      ['gate_moon', 0.15, 0.0, 90, '明宅后园月洞', '怀古', 0.94],
+      ['wall_lattice', 0.15, -0.34, 90, '明韵花窗北墙', undefined, 0.9],
+      ['wall_lattice', 0.15, 0.32, 90, '明韵花窗南墙', undefined, 0.9],
       ['bridge_arch', 0.44, 0.06, 0, '清泉方池小桥', undefined, 0.86],
     ],
     corridorChains: [
@@ -5204,7 +5358,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_osmanthus', 0.52, 0.66, 1.12, '洞庭红橘'],
       ['tree_plum', -0.68, -0.62, 1.12, '老山茶红梅'],
       ['tree_plum', 0.66, -0.42, 1.1, '石榴红梅'],
+      ['tree_plum', 0.56, -0.32, 1.12, '明窗红梅'],
       ['tree_maple', 0.66, 0.66, 1.12],
+      ['tree_maple', 0.54, 0.30, 1.12, '怀古丹枫'],
       ['tree_maple', -0.44, -0.64, 1.1],
       ['bamboo_grove', -0.68, 0.62, 1.12],
       ['bamboo_grove', 0.18, -0.44, 1.06, '后庭翠竹'],
@@ -5234,7 +5390,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '清泉方池拱桥近赏', subtitle: '幽园全景 · 古道清风', description: '步入后园月门东畔越清泉方池石拱桥仰望飞檐清风室书斋、怀古太湖三峰与百年古罗汉松。', poeticQuote: '四百年明构犹存古道，三千平幽园长溢清风', cam: [0.32, 2.25, 0.44], look: [0.46, 2.55, -0.34], mode: 'viewpoint' },
       { name: '正厅天井仰明月梁', subtitle: '明构探微', description: '立于明代天井仰观怀古堂微弧月梁与挺拔古柱。', cam: [-0.44, 2.4, 0.2], look: [-0.15, 2.6, -0.05], mode: 'viewpoint' },
-      { name: '书斋直棂框太湖峰', subtitle: '明窗框景', description: '自西门轴线望入怀古堂嘉靖大厅与后园。', cam: [-1.15, 1.65, 0.0], look: [0.05, 2.2, 0.0], mode: 'framing' },
+      { name: '书斋直棂框太湖峰', subtitle: '明窗框景', description: '透过明宅后园月洞门东望清泉方池红莲、青石拱桥、丹枫红梅与怀古太湖三峰。', cam: [0.02, 1.48, 0.0], look: [0.64, 2.1, -0.10], mode: 'framing' },
       { name: '后园半亭眺寒谷麓', subtitle: '古村山景', description: '高角俯瞰怀古堂明代宅第、备弄长廊与东坡方池小园。', cam: [0.74, 7.2, -0.68], look: [-0.15, 2.0, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -5306,8 +5462,10 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['tree_plum', 0.46, -0.68, 1.1],
       ['tree_maple', -0.22, 0.66, 1.14, '百年古桂枫'],
       ['tree_maple', -0.24, -0.66, 1.12],
-      ['tree_pine', -0.72, 0.6, 1.12, '老罗汉松'],
-      ['tree_pine', -0.72, -0.34, 1.12],
+      ['tree_maple', 0.24, -0.24, 1.12, '东园丹枫'],
+      ['tree_plum', 0.56, -0.18, 1.1, '荷池红梅'],
+      ['tree_pine', 0.66, -0.58, 1.12, '老罗汉松'],
+      ['tree_pine', -0.68, -0.58, 1.12],
       ['tree_willow', 0.64, 0.26, 1.08, '荷池垂柳'],
       ['tree_magnolia', -0.22, 0.32, 1.1],
     ],
@@ -5316,7 +5474,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [0.42, 0.36, 1.0],
     ],
     ornaments: [
-      ['lantern_stone', -0.24, 0.16],
+      ['lantern_stone', -0.36, 0.28],
       ['lantern_stone', -0.24, -0.18],
       ['lantern_stone', 0.1, -0.06],
       ['lantern_stone', 0.56, 0.26],
@@ -5333,7 +5491,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     viewpoints: [
       { name: '东园荷池石桥近景', subtitle: '荷池全景 · 红亭竹影', description: '步入东园荷池南岸北望碧荷清池、青石栏拱桥、朱漆荷风轩与翠竹青山映衬下的竹径红亭。', poeticQuote: '俭德传家千古宝，清风绕竹一园春', cam: [0.34, 2.25, 0.58], look: [0.46, 2.6, -0.34], mode: 'viewpoint' },
       { name: '荷风轩窗赏瘦峰', subtitle: '静轩清景', description: '立于荷风轩前廊平望荷池石桥、映荷清风榭与太湖峰峦。', cam: [0.22, 2.4, -0.38], look: [0.46, 2.0, 0.22], mode: 'viewpoint' },
-      { name: '月洞门框荷池竹影', subtitle: '侧园框景', description: '由西门轴线望入宝俭堂与东侧荷池竹石花园。', cam: [-1.15, 1.65, 0.0], look: [0.05, 2.2, 0.05], mode: 'framing' },
+      { name: '月洞门框荷池竹影', subtitle: '侧园框景', description: '透过侧园月洞门东望碧荷清池、青石拱桥、丹枫翠竹与竹径红亭。', cam: [-0.16, 1.48, 0.06], look: [0.56, 2.15, -0.02], mode: 'framing' },
       { name: '竹径山亭俯古瓦', subtitle: '登坡远眺', description: '自东坡竹径山亭俯瞰荷池、三面曲廊与宝俭堂正宅。', cam: [0.74, 6.8, -0.58], look: [-0.15, 2.0, 0.1], mode: 'viewpoint' },
     ],
   },
@@ -5359,12 +5517,12 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [
         'hall_main',
         0.0,
-        0.74,
+        0.76,
         180,
         '紫金门厅',
         '江南第一楼',
         {
-          scale: 0.9,
+          scale: 0.86,
           variant: 'courtyard_hall',
           timber: 'chestnut',
           coupletUpper: '无处不雕香山绝技',
@@ -5388,9 +5546,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['pavilion_half', 0.74, -0.54, -90, '赏春半亭', '云开月更明', { scale: 0.86, timber: 'chestnut' }],
     ],
     passages: [
-      ['gate_begonia', 0.0, 0.52, 0, '鸿禧双面砖雕门楼', '鸿禧', 0.94],
-      ['wall_lattice', -0.42, 0.52, 0, '西院海棠花墙', undefined, 0.9],
-      ['wall_lattice', 0.42, 0.52, 0, '东院海棠花墙', undefined, 0.9],
+      ['gate_begonia', 0.0, 0.44, 0, '鸿禧双面砖雕门楼', '鸿禧', 0.94],
+      ['wall_lattice', -0.42, 0.44, 0, '西院海棠花墙', undefined, 0.9],
+      ['wall_lattice', 0.42, 0.44, 0, '东院海棠花墙', undefined, 0.9],
       ['bridge_arch', 0.04, -0.58, 90, '春在后园小石桥', undefined, 0.84, 'chestnut'],
     ],
     corridorChains: [
@@ -5407,6 +5565,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     flora: [
       ['tree_plum', -0.64, -0.72, 1.12, '西府海棠古梅'],
       ['tree_plum', 0.32, -0.74, 1.08, '春在红梅'],
+      ['tree_plum', 0.24, 0.14, 1.08, '鸿禧红梅'],
       ['tree_osmanthus', 0.52, 0.66, 0.94, '百年老丹桂'],
       ['tree_osmanthus', -0.64, -0.14, 1.04, '洞庭金桂'],
       ['tree_pine', -0.52, 0.66, 0.92, '古罗汉松'],
@@ -5415,6 +5574,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['bamboo_grove', 0.70, 0.36, 1.08, '庭隅修竹'],
       ['bamboo_grove', -0.14, -0.74, 1.06],
       ['tree_maple', 0.16, -0.74, 1.08, '后园鸡爪枫'],
+      ['tree_maple', -0.26, 0.06, 1.08, '春在庭丹枫'],
       ['tree_magnolia', 0.58, 0.08, 1.04, '石榴玉兰'],
       ['plant_banana', -0.52, -0.32, 0.94],
     ],
@@ -5423,8 +5583,8 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       [0.24, -0.58, 0.88],
     ],
     ornaments: [
-      ['lantern_stone', -0.22, 0.34],
-      ['lantern_stone', 0.22, 0.34],
+      ['lantern_stone', -0.22, 0.24],
+      ['lantern_stone', 0.22, 0.24],
       ['lantern_stone', -0.22, -0.38],
       ['lantern_stone', 0.24, -0.38],
       ['stone_table', -0.32, -0.68, '春在赏花石几'],
@@ -5438,9 +5598,9 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
       ['赏春半亭回瞻雕花北檐', '对景', [0.74, 2.2, -0.54], [0.0, 3.2, -0.22], '后花园赏春半亭西眺春在楼繁华檐角。'],
     ],
     viewpoints: [
-      { name: '天井仰瞻倒挂花篮', subtitle: '四雕震撼 · 春在全姿', description: '步入鸿禧门楼内侧开阔雕花天井，毫无遮挡仰瞻春在楼重檐朱木雕花正立面与东西彩玻厢廊。', poeticQuote: '无处不雕香山绝技，一楼尽收江南春华', cam: [-0.36, 2.5, 0.42], look: [0.02, 3.6, -0.22], mode: 'viewpoint' },
+      { name: '天井仰瞻倒挂花篮', subtitle: '四雕震撼 · 春在全姿', description: '步入鸿禧门楼内侧开阔雕花天井，毫无遮挡仰瞻春在楼重檐朱木雕花正立面与东西彩玻厢廊。', poeticQuote: '无处不雕香山绝技，一楼尽收江南春华', cam: [-0.36, 2.5, 0.32], look: [0.02, 3.6, -0.22], mode: 'viewpoint' },
       { name: '后园曲池步桥近赏', subtitle: '北园花桥 · 花落春仍在', description: '立于北园春在花轩前平望小石拱桥水影与赏春半亭。', poeticQuote: '花落春仍在，云开月更明', cam: [-0.28, 1.95, -0.38], look: [0.22, 2.1, -0.60], mode: 'viewpoint' },
-      { name: '二层雕廊框鸿禧门', subtitle: '国宝框景', description: '透过南满月门框望紫金门厅楹联、鸿禧砖雕门楼与金雕春在楼。', cam: [0.0, 1.46, 1.15], look: [0.0, 1.85, 0.62], mode: 'framing' },
+      { name: '二层雕廊框鸿禧门', subtitle: '国宝框景', description: '透过鸿禧双面砖雕门楼框望暖灯雕花天井、丹枫红梅与金雕春在楼正立面。', cam: [0.0, 1.48, 0.56], look: [0.0, 2.35, -0.28], mode: 'framing' },
       { name: '后园半亭回眸春在', subtitle: '园楼清景', description: '高角俯瞰东山雕花楼多进雕刻楼院、三面厢廊与北侧后花园。', cam: [0.72, 7.2, -0.68], look: [-0.05, 2.2, 0.05], mode: 'viewpoint' },
     ],
   },

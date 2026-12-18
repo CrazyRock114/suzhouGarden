@@ -44,7 +44,7 @@ const DISTRICTS: GardenDistrict[] = [
   '张家港市',
 ];
 
-const ERAS: GardenEra[] = ['宋', '元', '明', '清', '民国', '现代'];
+const ERAS: GardenEra[] = ['三国', '南北朝', '宋', '元', '明', '清', '民国', '现代'];
 
 const formatEra = (era: GardenEra) =>
   ['宋', '元', '明', '清'].includes(era) ? `${era}代` : era;
@@ -75,12 +75,14 @@ const OPEN_STATUSES: OpenStatus[] = [
 ];
 
 const ERA_ORDER: Record<GardenEra, number> = {
-  宋: 1,
-  元: 2,
-  明: 3,
-  清: 4,
-  民国: 5,
-  现代: 6,
+  三国: 1,
+  南北朝: 2,
+  宋: 3,
+  元: 4,
+  明: 5,
+  清: 6,
+  民国: 7,
+  现代: 8,
 };
 
 type MatrixSortKey =
@@ -430,7 +432,11 @@ export const GardenCatalog: React.FC = () => {
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6E787B]" />
               <input
+                id="catalog-search-query"
+                name="catalog-search-query"
                 type="text"
+                aria-label="检索苏州 108 座名录园林"
+                title="搜索园名、拼音、别名、区县、名匾、厅堂或花木"
                 value={filterCriteria.query}
                 onChange={(e) => updateFilterCriteria({ query: e.target.value })}
                 placeholder="搜索园名、拼音、别名、区县、名匾（如：远香堂 / 冠云峰 / 紫藤 / 戈裕良）……"
@@ -533,6 +539,8 @@ export const GardenCatalog: React.FC = () => {
               </span>
 
               <select
+                id="catalog-sort-by"
+                name="catalog-sort-by"
                 value={filterCriteria.sortBy}
                 onChange={(e) =>
                   updateFilterCriteria({
@@ -541,6 +549,7 @@ export const GardenCatalog: React.FC = () => {
                 }
                 className="rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] px-2.5 py-1.5 text-xs text-[#181F26] outline-none"
                 aria-label="排序方式"
+                title="选择园林列表排序方式"
               >
                 <option value="default">馆藏推荐序</option>
                 <option value="area_desc">面积由大到小</option>
@@ -555,9 +564,12 @@ export const GardenCatalog: React.FC = () => {
           {/* Expandable Multi-Facet Filter Matrix */}
           {showAdvancedFilters && (
             <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9]/80 p-4 sm:grid-cols-2 lg:grid-cols-5 animate-ink-in">
-              <label className="space-y-1 text-xs">
+              <label htmlFor="catalog-filter-district" className="space-y-1 text-xs">
                 <span className="font-medium text-[#6E787B]">所属区县</span>
                 <select
+                  id="catalog-filter-district"
+                  name="catalog-filter-district"
+                  aria-label="按所属区县筛选"
                   value={filterCriteria.district}
                   onChange={(e) =>
                     updateFilterCriteria({
@@ -575,9 +587,12 @@ export const GardenCatalog: React.FC = () => {
                 </select>
               </label>
 
-              <label className="space-y-1 text-xs">
+              <label htmlFor="catalog-filter-era" className="space-y-1 text-xs">
                 <span className="font-medium text-[#6E787B]">始建朝代</span>
                 <select
+                  id="catalog-filter-era"
+                  name="catalog-filter-era"
+                  aria-label="按始建朝代筛选"
                   value={filterCriteria.era}
                   onChange={(e) =>
                     updateFilterCriteria({
@@ -595,9 +610,12 @@ export const GardenCatalog: React.FC = () => {
                 </select>
               </label>
 
-              <label className="space-y-1 text-xs">
+              <label htmlFor="catalog-filter-heritage" className="space-y-1 text-xs">
                 <span className="font-medium text-[#6E787B]">文保级别</span>
                 <select
+                  id="catalog-filter-heritage"
+                  name="catalog-filter-heritage"
+                  aria-label="按文保级别筛选"
                   value={filterCriteria.heritageLevel}
                   onChange={(e) =>
                     updateFilterCriteria({
@@ -615,9 +633,12 @@ export const GardenCatalog: React.FC = () => {
                 </select>
               </label>
 
-              <label className="space-y-1 text-xs">
+              <label htmlFor="catalog-filter-archetype" className="space-y-1 text-xs">
                 <span className="font-medium text-[#6E787B]">空间格局</span>
                 <select
+                  id="catalog-filter-archetype"
+                  name="catalog-filter-archetype"
+                  aria-label="按空间格局筛选"
                   value={filterCriteria.archetype}
                   onChange={(e) =>
                     updateFilterCriteria({
@@ -635,9 +656,12 @@ export const GardenCatalog: React.FC = () => {
                 </select>
               </label>
 
-              <label className="space-y-1 text-xs">
+              <label htmlFor="catalog-filter-open-status" className="space-y-1 text-xs">
                 <span className="font-medium text-[#6E787B]">开放状态</span>
                 <select
+                  id="catalog-filter-open-status"
+                  name="catalog-filter-open-status"
+                  aria-label="按开放状态筛选"
                   value={filterCriteria.openStatus}
                   onChange={(e) =>
                     updateFilterCriteria({

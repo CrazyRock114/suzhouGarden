@@ -17,7 +17,7 @@ export type GardenDistrict =
   | '昆山市'
   | '张家港市';
 
-export type GardenEra = '宋' | '元' | '明' | '清' | '民国' | '现代';
+export type GardenEra = '三国' | '南北朝' | '宋' | '元' | '明' | '清' | '民国' | '现代';
 
 export type HeritageLevel =
   | '世界文化遗产'

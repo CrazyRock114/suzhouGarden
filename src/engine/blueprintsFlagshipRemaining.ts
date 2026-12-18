@@ -212,6 +212,7 @@ function buildTingfengyuan(garden: GardenRecord): GardenBlueprint {
   b.add('tree_maple', 5.8, 3.2, { name: '听枫霜叶', scale: 1.06 });
   b.add('tree_osmanthus', 9.6, -2.8, { name: '百年古金桂', scale: 1.08 });
   b.add('tree_magnolia', -12.4, 14.0, { name: '百年白玉兰', scale: 1.02 });
+  b.add('tree_plum', -4.8, -4.2, { name: '听秋红梅', scale: 1.04 });
   b.add('tree_plum', 5.6, 13.0, { name: '古腊梅', scale: 1.02 });
   b.add('tree_pine', 10.6, -10.4, { name: '庭院古松', scale: 1.08 });
   b.add('tree_pine', -10.6, -10.4, { name: '两罍古柏', scale: 1.06 });
@@ -274,9 +275,9 @@ function buildTingfengyuan(garden: GardenRecord): GardenBlueprint {
   b.addSightline(
     '砖雕门楼框古枫',
     '框景',
-    [-6.8, 1.42, 3.6],
-    [-6.8, 1.8, -7.2],
-    '透过西侧砖雕门楼圆洞，框见北庭百年古红枫、两罍轩供石与适然亭飞檐。',
+    [-6.8, 1.54, 3.05],
+    [-6.8, 1.98, -7.2],
+    '透过西侧砖雕门楼圆洞，框见北庭百年古红枫、听秋红梅、两罍轩供石与适然亭飞檐。',
   );
   b.addSightline(
     '博古漏窗透南池',
@@ -305,10 +306,10 @@ function buildTingfengyuan(garden: GardenRecord): GardenBlueprint {
   b.addViewpoint({
     name: '砖雕门楼框丹枫',
     subtitle: '听枫园经典圆洞框景视角',
-    description: '自南院透过砖雕门楼圆洞北望，百年古红枫火红枝叶映照素墙，两罍轩太湖供石与适然亭飞檐尽入画框。',
+    description: '自南院透过砖雕门楼圆洞北望，百年古红枫与听秋红梅映照素墙，两罍轩太湖供石与适然亭飞檐尽入画框。',
     poeticQuote: '古枫飒飒听秋声，两罍轩前月色明。',
-    cameraPos: [-6.8, 1.42, 3.6],
-    lookAt: [-6.8, 1.8, -7.2],
+    cameraPos: [-6.8, 1.54, 3.05],
+    lookAt: [-6.8, 1.98, -7.2],
     mode: 'framing',
   });
   b.addViewpoint({
@@ -1907,8 +1908,10 @@ function buildChaiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('tree_osmanthus', 7.4, 6.2, { name: '东宅百年金桂', scale: 1.18 });
   b.add('tree_osmanthus', -10.8, -14.8, { name: '留余古桂', scale: 1.14 });
   b.add('tree_magnolia', 14.2, -5.4, { name: '白玉兰', scale: 1.14 });
+  b.add('tree_maple', 0.6, -4.2, { name: '船舫东岸丹枫', scale: 1.06 });
   b.add('tree_maple', -15.4, -1.8, { name: '西池红枫', scale: 1.12 });
   b.add('tree_maple', -1.6, -15.2, { name: '楠木厅丹枫', scale: 1.1 });
+  b.add('tree_plum', 0.6, 0.2, { name: '嘉门红梅', scale: 1.04 });
   b.add('tree_plum', 6.8, -8.6, { name: '古腊梅', scale: 1.08 });
   b.add('tree_pine', 14.6, -15.2, { name: '东宅古松', scale: 1.16 });
   b.add('tree_willow', -12.6, -8.6, { name: '北湾垂柳', scale: 1.12 });
@@ -1920,6 +1923,7 @@ function buildChaiyuan(garden: GardenRecord): GardenBlueprint {
   // Lotus strictly in north & south-west basins (leaving 池心石拱桥 -1.5,5.6 mirror lane clean!)
   b.add('lotus_pond', -6.8, -5.4, { scale: 1.14 });
   b.add('lotus_pond', -2.6, -2.4, { scale: 1.06 });
+  b.add('lotus_pond', -2.4, 1.4, { scale: 1.08 });
   b.add('lotus_pond', -9.4, 5.8, { scale: 1.1 });
 
   b.add('lantern_stone', -3.6, 8.8, { scale: 0.92 });
@@ -1970,9 +1974,9 @@ function buildChaiyuan(garden: GardenRecord): GardenBlueprint {
   b.addSightline(
     '嘉门善祥月门框船舫',
     '框景',
-    [8.15, 1.45, -2.2],
-    [-8.4, 1.9, -1.5],
-    '穿过东宅「嘉门善祥」圆洞门，骤见西园三面环水船舫与碧波湖石。',
+    [7.4, 1.62, -2.17],
+    [-8.4, 2.1, -1.5],
+    '穿过东宅「嘉门善祥」圆洞门，骤见西园三面环水船舫、四季丹枫红梅与碧波荷影。',
   );
   b.addSightline(
     '池心拱桥望楠木厅',
@@ -2001,10 +2005,10 @@ function buildChaiyuan(garden: GardenRecord): GardenBlueprint {
   b.addViewpoint({
     name: '嘉门善祥门楼框船舫',
     subtitle: '东宅西园界墙圆洞框景',
-    description: '自东宅庭院透过顾文彬题「嘉门善祥」圆洞门望入西园，三面环水船舫、碧波与湖石假山恰好镶嵌于画框之内。',
+    description: '自东宅庭院透过顾文彬题「嘉门善祥」圆洞门望入西园，三面环水船舫、东岸丹枫红梅与碧波荷影恰好镶嵌于画框之内。',
     poeticQuote: '嘉门善祥留鸿迹，百年老宅续弦篇。',
-    cameraPos: [8.15, 1.45, -2.2],
-    lookAt: [-8.4, 1.9, -1.5],
+    cameraPos: [7.4, 1.62, -2.17],
+    lookAt: [-8.4, 2.1, -1.5],
     mode: 'framing',
   });
   b.addViewpoint({
@@ -3953,12 +3957,15 @@ function buildTaicangNanyuan(garden: GardenRecord): GardenBlueprint {
   // -------------------------------------------------------------------------
   // 5. 百株古梅平冈 & Four-Season Loudong Flora + Ornaments
   // -------------------------------------------------------------------------
-  b.add('tree_plum', 14.6, -6.8, { name: '鹤梅仙馆古梅', scale: 1.28 });
+  b.add('tree_plum', 11.4, -3.8, { name: '梅洲古红梅', scale: 1.24 });
+  b.add('tree_plum', 15.6, -8.2, { name: '鹤梅仙馆古梅', scale: 1.28 });
   b.add('tree_plum', 18.2, -9.8, { name: '绿萼老梅', yOffset: 0.4, scale: 1.24 });
   b.add('tree_plum', -5.4, -16.8, { name: '绣雪梅林', yOffset: 0.4, scale: 1.22 });
   b.add('tree_plum', 5.4, -16.8, { name: '香涛红梅', yOffset: 0.4, scale: 1.22 });
   b.add('tree_pine', -18.0, -11.4, { name: '大还阁古松', yOffset: 0.5, scale: 1.3 });
   b.add('tree_pine', 18.4, -12.6, { name: '香涛苍松', yOffset: 0.5, scale: 1.24 });
+  b.add('tree_maple', 11.2, -11.4, { name: '梅冈丹枫', scale: 1.28 });
+  b.add('tree_maple', 14.4, -3.6, { name: '香雪红枫', scale: 1.22 });
   b.add('tree_maple', 18.2, -19.2, { name: '香涛红枫银杏', scale: 1.24 });
   b.add('tree_maple', -18.2, -19.2, { name: '西冈霜枫', scale: 1.22 });
   b.add('tree_osmanthus', -11.4, 15.2, { name: '百年金桂', scale: 1.22 });
@@ -3976,6 +3983,9 @@ function buildTaicangNanyuan(garden: GardenRecord): GardenBlueprint {
   // Lush lotus clusters across west, east & north lake (keeping 月波拱桥 0,4.4 mirror lane completely clear!)
   b.add('lotus_pond', -7.6, -2.2, { scale: 1.32 });
   b.add('lotus_pond', -8.4, 4.2, { scale: 1.26 });
+  b.add('lotus_pond', 5.4, 0.6, { scale: 1.22 });
+  b.add('lotus_pond', 6.6, -5.8, { scale: 1.26 });
+  b.add('lotus_pond', 9.8, -6.2, { scale: 1.26 });
   b.add('lotus_pond', 7.4, 3.6, { scale: 1.28 });
   b.add('lotus_pond', 3.4, -8.4, { scale: 1.24 });
   b.add('lotus_pond', -3.6, -8.4, { scale: 1.2 });
@@ -3983,7 +3993,7 @@ function buildTaicangNanyuan(garden: GardenRecord): GardenBlueprint {
   b.add('lantern_stone', -3.4, 10.6, { scale: 0.96 });
   b.add('lantern_stone', 3.4, 10.6, { scale: 0.96 });
   b.add('lantern_stone', -2.6, 0.8, { scale: 0.94 });
-  b.add('lantern_stone', 2.6, 0.8, { scale: 0.94 });
+  b.add('lantern_stone', 2.4, -0.4, { scale: 0.94 });
   b.add('lantern_stone', -3.2, 22.0, { scale: 0.96 });
   b.add('lantern_stone', 3.2, 22.0, { scale: 0.96 });
   b.add('stone_table', 15.4, 12.6, { scale: 0.96 });
@@ -4039,9 +4049,9 @@ function buildTaicangNanyuan(garden: GardenRecord): GardenBlueprint {
   b.addSightline(
     '梅洲曲桥望香涛阁',
     '对景',
-    [-1.4, 2.1, 0.8],
-    [15.4, 4.8, -16.0],
-    '立于香雪洲东望梅洲曲桥、鹤梅仙馆百梅平冈与香涛阁。',
+    [2.6, 2.25, 1.2],
+    [13.2, 2.55, -8.2],
+    '立于香雪洲东南临水石岸东望梅洲曲桥、碧波荷塘、古梅红枫平冈与香涛阁。',
   );
   b.addSightline(
     '香涛阁瞰五十亩湖山',
@@ -4072,10 +4082,10 @@ function buildTaicangNanyuan(garden: GardenRecord): GardenBlueprint {
   b.addViewpoint({
     name: '香雪洲望梅洲曲桥与香涛阁',
     subtitle: '湖心洲岛近观曲桥与张南垣梅冈',
-    description: '踏过月波拱桥步入湖心香雪洲东望，梅洲曲桥凌波直指鹤梅仙馆，平冈黄石骨与百株古梅烘托香涛重楼。',
+    description: '踏过月波拱桥步入湖心香雪洲东南水岸开阔处东望，梅洲曲桥凌波映荷直指鹤梅仙馆，平冈黄石骨、百株古梅与霜红丹枫烘托香涛重楼。',
     poeticQuote: '胸有丘壑，南垣叠石留画意；池涵云月，寒碧泊舟听松涛。',
-    cameraPos: [-1.4, 2.15, 0.8],
-    lookAt: [12.4, 2.7, -9.8],
+    cameraPos: [2.6, 2.25, 1.2],
+    lookAt: [13.2, 2.55, -8.2],
     mode: 'viewpoint',
   });
   b.addViewpoint({

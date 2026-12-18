@@ -1622,7 +1622,7 @@ export const CLASSIC_FLAGSHIP_RECORDS: GardenRecord[] = [
     district: '姑苏区',
     address: '寒山寺弄24号',
     coordinates: { lat: 31.3108, lng: 120.5678 },
-    era: '宋',
+    era: '南北朝',
     foundedYear: '南朝梁天监年间（502–519年）始建，清光绪重修',
     areaSqm: 10030,
     heritageLevel: '江苏省文保',

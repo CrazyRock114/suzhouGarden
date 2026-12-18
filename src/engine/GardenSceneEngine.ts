@@ -666,6 +666,12 @@ export class GardenSceneEngine {
   private bloomPass: UnrealBloomPass | null = null;
   private outputPass: OutputPass | null = null;
   private ssaoHiddenStates = new Map<THREE.Object3D, boolean>();
+  private ssaoDirty = true;
+  private hasBakedSsao = false;
+  private deferSsaoBakeThisFrame = false;
+  private lastSsaoCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private lastSsaoCamDir = new THREE.Vector3(0, 0, -1);
+  private lastSsaoFov = 0;
 
   // Architectural Layer Root Groups (6-layer vertical explosion) + Cross-Element Static Batches
   private layerGroups: Record<ArchitecturalLayer, THREE.Group>;
@@ -953,7 +959,7 @@ export class GardenSceneEngine {
       [10, 3.6, 10],
     ];
     for (const [nx, ny, nz] of nightOffsets) {
-      const pl = new THREE.PointLight(0xffa94d, 0, 24, 1.35);
+      const pl = new THREE.PointLight(0xffa94d, 0, 17, 1.55);
       pl.position.set(nx, ny, nz);
       this.scene.add(pl);
       this.nightLights.push(pl);
@@ -1195,6 +1201,8 @@ export class GardenSceneEngine {
 
     // 7. Frame camera smoothly when switching to a new garden
     if (prevId !== next.id) {
+      this.hasBakedSsao = false;
+      this.ssaoDirty = true;
       this.frameCameraForMode(this.cameraMode, false);
     }
   }
@@ -1252,6 +1260,7 @@ export class GardenSceneEngine {
 
     this.markShadowsDirty();
     this.hasBakedInitialShadow = false;
+    this.hasBakedSsao = false;
     this.reflectorDirty = true;
   }
 
@@ -1301,6 +1310,7 @@ export class GardenSceneEngine {
     this.updateSelectionBracket();
     this.markShadowsDirty();
     this.hasBakedInitialShadow = false;
+    this.hasBakedSsao = false;
     this.reflectorDirty = true;
   }
 
@@ -1334,6 +1344,7 @@ export class GardenSceneEngine {
     }
     this.markShadowsDirty();
     this.hasBakedInitialShadow = false;
+    this.hasBakedSsao = false;
     this.reflectorDirty = true;
   }
 
@@ -1613,6 +1624,7 @@ export class GardenSceneEngine {
 
   private markShadowsDirty() {
     this.shadowsDirty = true;
+    this.ssaoDirty = true;
   }
 
   private getUnbatchedSelectedId(): string | null {
@@ -1716,6 +1728,8 @@ export class GardenSceneEngine {
       castShadow: boolean;
       receiveShadow: boolean;
       winterSnow: boolean;
+      skipReflect: boolean;
+      skipSsao: boolean;
       foliageRole: string;
       needsUv: boolean;
       needsColor: boolean;
@@ -1757,6 +1771,31 @@ export class GardenSceneEngine {
     const relMat = new THREE.Matrix4();
     const tmpBox = new THREE.Box3();
 
+    // Pre-collect water cell centers once so far rear-courtyard elements (>10m from water)
+    // can skip the planar pond reflection pass while all waterfront & hero buildings reflect crisply.
+    const waterPts: Array<[number, number]> = [];
+    if (this.blueprint) {
+      const bp = this.blueprint;
+      for (let r = 0; r < bp.gridSize; r++) {
+        for (let c = 0; c < bp.gridSize; c++) {
+          if (bp.terrain[r]?.[c] === 'water') {
+            const p = gridToWorld(r, c, bp.gridSize, bp.cellSize);
+            waterPts.push([p.x, p.z]);
+          }
+        }
+      }
+    }
+    const isNearWater = (wx: number, wz: number, maxDist: number): boolean => {
+      if (waterPts.length === 0) return false;
+      const maxSq = maxDist * maxDist;
+      for (let i = 0; i < waterPts.length; i++) {
+        const dx = waterPts[i][0] - wx;
+        const dz = waterPts[i][1] - wz;
+        if (dx * dx + dz * dz <= maxSq) return true;
+      }
+      return false;
+    };
+
     for (const [id, entry] of this.elementEntries.entries()) {
       const layer = entry.element.layer;
       const layerInv = layerInvMats[layer];
@@ -1766,12 +1805,25 @@ export class GardenSceneEngine {
         entry.element.kind === 'lantern_stone' ||
         entry.element.kind === 'stone_table' ||
         entry.element.kind === 'stepping_stones';
+      const isMicroDetail =
+        isTinyOrnament ||
+        entry.element.kind === 'rock_scatter' ||
+        entry.element.kind === 'lotus_pond';
+      const isHeroWaterfront =
+        layer === 'buildings' ||
+        entry.element.kind === 'bridge_arch' ||
+        entry.element.kind === 'bridge_zigzag' ||
+        entry.element.kind === 'corridor_water';
+      const elNearWater = isHeroWaterfront
+        ? isNearWater(entry.element.x, entry.element.z, 7.5)
+        : isNearWater(entry.element.x, entry.element.z, 3.5);
 
       const walk = (
         obj: THREE.Object3D,
         ancestorAnimated: boolean,
         ancestorFoliageRole: string,
         ancestorWinterSnow: boolean,
+        ancestorPart: string,
       ) => {
         const isAnimated =
           ancestorAnimated ||
@@ -1780,6 +1832,7 @@ export class GardenSceneEngine {
         const curFoliageRole =
           (obj.userData.foliageRole as string | undefined) || ancestorFoliageRole;
         const curWinterSnow = ancestorWinterSnow || Boolean(obj.userData.winterSnow);
+        const curPart = (obj.userData.structuralPart as string | undefined) || ancestorPart;
 
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
@@ -1807,15 +1860,31 @@ export class GardenSceneEngine {
               const stdMat = mat as THREE.MeshStandardMaterial;
               const winterSnow = curWinterSnow;
               const foliageRole = curFoliageRole;
+              const isInteriorOrTrim =
+                curPart === 'lattice' ||
+                Boolean(stdMat.userData.interiorGlow) ||
+                Boolean(stdMat.userData.interiorScroll);
+              const skipReflect =
+                !this.previewMode &&
+                (isMicroDetail || isInteriorOrTrim || curPart === 'foundation' || !elNearWater);
+              // Skip roof tile ribs/rafters in half-res SSAO (sky-facing curved roofs have CSM shadows
+              // & normal maps; contact AO belongs on foundations, walls, timber columns, corridors & ground!)
+              const skipSsao =
+                !this.previewMode && (isMicroDetail || isInteriorOrTrim || curPart === 'roof');
+              // Note: alpha-tested foliage canopies already skip shadows; skipping bare twig/stem stems
+              // & ground foundations/interior trim keeps single-cascade CSM bakes fast & artifact-free.
               const castShadow =
-                !isTinyOrnament &&
+                layer !== 'flora' &&
+                !isMicroDetail &&
+                !isInteriorOrTrim &&
+                curPart !== 'foundation' &&
                 !winterSnow &&
                 !stdMat.transparent &&
                 stdMat.alphaTest === 0 &&
                 mesh.castShadow;
               const receiveShadow = mesh.receiveShadow;
 
-              const bKey = `${layer}#${castShadow ? 1 : 0}${receiveShadow ? 1 : 0}#${winterSnow ? 1 : 0}#${foliageRole}#${this.getBatchMaterialKey(stdMat)}`;
+              const bKey = `${layer}#${castShadow ? 1 : 0}${receiveShadow ? 1 : 0}#${winterSnow ? 1 : 0}#${skipReflect ? 1 : 0}${skipSsao ? 1 : 0}#${foliageRole}#${this.getBatchMaterialKey(stdMat)}`;
               let bucket = buckets.get(bKey);
               if (!bucket) {
                 bucket = {
@@ -1824,6 +1893,8 @@ export class GardenSceneEngine {
                   castShadow,
                   receiveShadow,
                   winterSnow,
+                  skipReflect,
+                  skipSsao,
                   foliageRole,
                   needsUv: Boolean(
                     rawGeo.hasAttribute('uv') ||
@@ -1852,11 +1923,11 @@ export class GardenSceneEngine {
         }
 
         for (const ch of obj.children) {
-          walk(ch, isAnimated, curFoliageRole, curWinterSnow);
+          walk(ch, isAnimated, curFoliageRole, curWinterSnow, curPart);
         }
       };
 
-      walk(entry.group, false, '', false);
+      walk(entry.group, false, '', false, '');
       if (!elBounds.isEmpty()) {
         this.elementLayerBounds.set(id, elBounds);
       }
@@ -1906,6 +1977,12 @@ export class GardenSceneEngine {
       if (bucket.winterSnow) {
         batchMesh.userData.winterSnow = true;
         batchMesh.visible = this.atmosphere.weather === 'snow';
+      }
+      if (bucket.skipReflect) {
+        batchMesh.userData.skipReflect = true;
+      }
+      if (bucket.skipSsao) {
+        batchMesh.userData.skipSsao = true;
       }
       if (bucket.foliageRole) {
         batchMesh.userData.foliageRole = bucket.foliageRole;
@@ -3417,42 +3494,76 @@ export class GardenSceneEngine {
   private updateDistantHillsAtmosphere() {
     const { timeOfDay, season, weather } = this.atmosphere;
     const hasSnow = weather === 'snow';
+    const isRain = weather === 'rain';
+    const isMist = weather === 'mist';
+    const isNight = timeOfDay === 'night';
+    const isSunset = timeOfDay === 'sunset';
+    const isMorning = timeOfDay === 'morning';
 
     // Layered Jiangnan shanshui ink-wash ridges (near celadon-slate -> mid silver-jade -> far horizon mist)
-    let groundHex = 0x6f8062;
-    let ringHexes = [0x92aab5, 0xb2c6d0, 0xcfdde6];
+    let groundHex = 0x6f8260;
+    let ringHexes = [0x92aab6, 0xb2c8d2, 0xd0dfe8];
 
-    if (season === 'autumn') {
-      groundHex = 0x827e62;
-      ringHexes = [0x9ca9a8, 0xb8c3c2, 0xd2dbdc];
-    } else if (season === 'winter') {
-      groundHex = 0x72786a;
-      ringHexes = [0x9bb0bc, 0xb7c6d0, 0xd2dde5];
+    if (season === 'spring') {
+      groundHex = 0x748862;
+      ringHexes = [0x94b0b4, 0xb6ced2, 0xd6e6e8];
+    } else if (season === 'summer') {
+      groundHex = 0x607a5a;
+      ringHexes = [0x86a2b4, 0xa8c2d2, 0xc8dce8];
+    } else if (season === 'autumn') {
+      groundHex = 0x867e60;
+      ringHexes = [0xa2a8a4, 0xc0c2bc, 0xdcd8ce];
+    } else {
+      groundHex = 0x70786c;
+      ringHexes = [0x98aebc, 0xb4c6d4, 0xd0dde8];
     }
 
     if (hasSnow) {
       groundHex = 0xdbe3ea;
       ringHexes = [0xbcccd8, 0xd1dde6, 0xe2eaf1];
-    } else if (weather === 'mist') {
-      groundHex = 0x9aa89e;
-      ringHexes = [0xaabbbc, 0xc2d0d2, 0xd8e2e5];
-    } else if (weather === 'rain') {
-      groundHex = 0x5c6a60;
-      ringHexes = [0x6e8088, 0x8899a0, 0xa2b1b8];
+    } else if (isMist) {
+      groundHex = isMorning ? 0xa6a89c : 0x9aa8a0;
+      ringHexes = isMorning
+        ? [0xb6b8b6, 0xcfcac4, 0xe6dcd4]
+        : [0xa6babf, 0xc0d2d6, 0xd6e6ec];
+    } else if (isRain) {
+      groundHex = isMorning ? 0x60665c : 0x526460;
+      ringHexes = isMorning
+        ? [0x76787a, 0x908c8c, 0xaaa2a0]
+        : [0x647882, 0x7c909c, 0x92a8b6];
     }
 
-    if (timeOfDay === 'sunset') {
-      groundHex = hasSnow ? 0xcfc1c2 : 0x7a6b5c;
+    if (isSunset) {
+      if (isRain) {
+        groundHex = 0x42474c;
+        ringHexes = [0x48515c, 0x545e6a, 0x606a78];
+      } else if (isMist) {
+        groundHex = 0x887c74;
+        ringHexes = [0xa29694, 0xbeb0aa, 0xd8c6bc];
+      } else {
+        groundHex = hasSnow ? 0xcfc1c2 : season === 'autumn' ? 0x826c56 : 0x7a6b5c;
+        ringHexes = hasSnow
+          ? [0xc0b4c0, 0xd2c4cc, 0xe2d3d4]
+          : [0x94828a, 0xb29ca0, 0xd2b7ab];
+      }
+    } else if (isNight) {
+      if (season === 'spring') {
+        groundHex = 0x18262b;
+        ringHexes = [0x1c2f3f, 0x243a4e, 0x2c465e];
+      } else if (season === 'summer') {
+        groundHex = 0x152030;
+        ringHexes = [0x192842, 0x203454, 0x284066];
+      } else if (season === 'autumn') {
+        groundHex = 0x222328;
+        ringHexes = [0x262b3a, 0x2f3446, 0x383e52];
+      } else {
+        groundHex = 0x1a2634;
+        ringHexes = [0x1e3046, 0x273c56, 0x304968];
+      }
+    } else if (isMorning && !isMist && !isRain) {
       ringHexes = hasSnow
-        ? [0xc0b4c0, 0xd2c4cc, 0xe2d3d4]
-        : [0x94828a, 0xb29ca0, 0xd2b7ab];
-    } else if (timeOfDay === 'night') {
-      groundHex = 0x141d24;
-      ringHexes = [0x172434, 0x1d2d40, 0x24364c];
-    } else if (timeOfDay === 'morning') {
-      ringHexes = hasSnow
-        ? [0xc2d1dc, 0xd4e0e9, 0xe3ecf2]
-        : [0x97b1ba, 0xb6cdd4, 0xd3e3e8];
+        ? [0xc8ccd6, 0xdcd8dc, 0xede4de]
+        : [0xa6b4ba, 0xc8cdc8, 0xe8ddd2];
     }
 
     this.outerGroundMat?.color.setHex(groundHex);
@@ -3460,48 +3571,65 @@ export class GardenSceneEngine {
       mat.color.setHex(ringHexes[idx] ?? ringHexes[0]);
     });
 
-    const isNight = timeOfDay === 'night';
-    const isSunset = timeOfDay === 'sunset';
-    const isRain = weather === 'rain';
     for (const entry of this.borrowedSceneryMats) {
       if (entry.role === 'pagoda') {
         // Weathered sunlit warm-white brick pagoda shaft (北寺塔 / 虎丘塔 / 瑞光塔)
         entry.mat.color.setHex(
-          hasSnow ? 0xe0e6ec : isNight ? 0x2a394c : isSunset ? 0xd6b7a0 : isRain ? 0x9aa4a8 : 0xdcd7cd,
+          hasSnow
+            ? 0xe0e6ec
+            : isNight
+              ? 0x34465c
+              : isSunset && isRain
+                ? 0x7a7e84
+                : isSunset
+                  ? 0xd6b7a0
+                  : isRain
+                    ? 0x9aa4a8
+                    : 0xdcd7cd,
         );
         entry.mat.emissive.setHex(isNight ? 0x3a2815 : isSunset ? 0x1e1108 : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.32 : isSunset ? 0.12 : 0;
       } else if (entry.role === 'gallery') {
         // Dark chestnut-timber pagoda gallery belts, railings & recessed arched portals
         entry.mat.color.setHex(
-          hasSnow ? 0x5c646c : isNight ? 0x1e2836 : isSunset ? 0x4d372e : isRain ? 0x3b3532 : 0x483b33,
+          hasSnow ? 0x5c646c : isNight ? 0x243040 : isSunset ? 0x4d372e : isRain ? 0x3b3532 : 0x483b33,
         );
         entry.mat.emissive.setHex(isNight ? 0x8a541f : isSunset ? 0x3a200d : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.58 : isSunset ? 0.2 : 0;
       } else if (entry.role === 'spire') {
         // Slender bronze-gold Xianglun pagoda finial spire (相轮塔刹)
         entry.mat.color.setHex(
-          hasSnow ? 0x9aa09a : isNight ? 0x4f4634 : isSunset ? 0xd4a45c : isRain ? 0x76684c : 0xa68b56,
+          hasSnow ? 0x9aa09a : isNight ? 0x564d3a : isSunset ? 0xd4a45c : isRain ? 0x76684c : 0xa68b56,
         );
         entry.mat.emissive.setHex(isNight ? 0x423014 : isSunset ? 0x3d240b : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.35 : isSunset ? 0.24 : 0;
       } else if (entry.role === 'wall') {
         entry.mat.color.setHex(
-          hasSnow ? 0xe2e8ee : isNight ? 0x2c3c4e : isSunset ? 0xd4b9a8 : isRain ? 0xa3aeb2 : 0xe4e0d8,
+          hasSnow
+            ? 0xe2e8ee
+            : isNight
+              ? 0x34465c
+              : isSunset && isRain
+                ? 0x7c8288
+                : isSunset
+                  ? 0xd4b9a8
+                  : isRain
+                    ? 0xa3aeb2
+                    : 0xe4e0d8,
         );
         entry.mat.emissive.setHex(isNight ? 0x3b2c1a : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.22 : 0;
       } else if (entry.role === 'roof') {
         entry.mat.color.setHex(
-          hasSnow ? 0xd4dfe8 : isNight ? 0x17222f : isSunset ? 0x4f4448 : isRain ? 0x343d44 : 0x3e4952,
+          hasSnow ? 0xd4dfe8 : isNight ? 0x1c2938 : isSunset ? 0x4f4448 : isRain ? 0x343d44 : 0x3e4952,
         );
         entry.mat.emissive.setHex(0x000000);
         entry.mat.emissiveIntensity = 0;
       } else if (entry.role === 'water') {
-        entry.mat.color.setHex(isNight ? 0x10202e : isSunset ? 0x586670 : 0x264742);
+        entry.mat.color.setHex(isNight ? 0x142636 : isSunset ? 0x586670 : 0x264742);
       } else if (entry.role === 'modern') {
         entry.mat.color.setHex(
-          hasSnow ? 0xc4d3df : isNight ? 0x263952 : isSunset ? 0x9c929c : 0x94acb9,
+          hasSnow ? 0xc4d3df : isNight ? 0x2c425e : isSunset ? 0x9c929c : 0x94acb9,
         );
         entry.mat.emissive.setHex(isNight ? 0x4b74a8 : isSunset ? 0x362a33 : 0x000000);
         entry.mat.emissiveIntensity = isNight ? 0.68 : isSunset ? 0.16 : 0;
@@ -3510,18 +3638,20 @@ export class GardenSceneEngine {
         const hillHex = hasSnow
           ? 0xc2cfd6
           : isNight
-            ? 0x182530
-            : isSunset
-              ? 0x6b6463
-              : isRain
-                ? 0x4b5e56
-                : weather === 'mist'
-                  ? 0x7c928c
-                  : season === 'autumn'
-                    ? 0x6c7258
-                    : season === 'winter'
-                      ? 0x5b675f
-                      : 0x567060;
+            ? 0x1e2e3d
+            : isSunset && isRain
+              ? 0x444c54
+              : isSunset
+                ? 0x6b6463
+                : isRain
+                  ? 0x4b5e56
+                  : isMist
+                    ? 0x7c928c
+                    : season === 'autumn'
+                      ? 0x6c7258
+                      : season === 'winter'
+                        ? 0x5b675f
+                        : 0x567060;
         entry.mat.color.setHex(hillHex);
         entry.mat.emissive.setHex(0x000000);
         entry.mat.emissiveIntensity = 0;
@@ -3970,17 +4100,27 @@ export class GardenSceneEngine {
     for (const entry of this.urbanBackdropMats) {
       if (entry.role === 'wall') {
         entry.mat.color.setHex(
-          hasSnow ? 0xe5eaee : isNight ? 0x263445 : isSunset ? 0xdec8b5 : isRain ? 0xb4bcbd : 0xe9e5dc,
+          hasSnow
+            ? 0xe5eaee
+            : isNight
+              ? 0x324459
+              : isSunset && isRain
+                ? 0x7a8189
+                : isSunset
+                  ? 0xdec8b5
+                  : isRain
+                    ? 0xb4bcbd
+                    : 0xe9e5dc,
         );
         entry.mat.roughness = isRain ? 0.62 : 0.9;
       } else if (entry.role === 'roof') {
         entry.mat.color.setHex(
-          hasSnow ? 0xd5dfe8 : isNight ? 0x16212e : isSunset ? 0x4b4146 : isRain ? 0x2f383f : 0x3b444c,
+          hasSnow ? 0xd5dfe8 : isNight ? 0x1d2b3b : isSunset ? 0x4b4146 : isRain ? 0x2f383f : 0x3b444c,
         );
         entry.mat.roughness = isRain ? 0.36 : 0.78;
       } else if (entry.role === 'timber') {
         entry.mat.color.setHex(
-          hasSnow ? 0x5c5854 : isNight ? 0x1d232b : isSunset ? 0x4c372d : isRain ? 0x342a23 : 0x47382e,
+          hasSnow ? 0x5c5854 : isNight ? 0x242c36 : isSunset ? 0x4c372d : isRain ? 0x342a23 : 0x47382e,
         );
         entry.mat.roughness = isRain ? 0.45 : 0.85;
       } else {
@@ -5183,47 +5323,57 @@ export class GardenSceneEngine {
     const hasSnow = weather === 'snow';
     const isRain = weather === 'rain';
     const isMist = weather === 'mist';
+    const isNight = timeOfDay === 'night';
+    const isMorning = timeOfDay === 'morning';
+    const isSunset = timeOfDay === 'sunset';
 
-    // Photographic sunlit Jiangnan daylight with refined FogExp2 aerial perspective:
-    // foreground pavilions/bridges remain razor-sharp while distant horizon ridges soften into ink-wash depth.
-    let zenithHex = 0x699fd4;
-    let horizonHex = 0xe4ecf2;
-    let groundHex = 0x708064;
-    let fogDensity = 0.003;
-    let sunHex = 0xfff3de;
-    let sunGlowHex = 0xfff4d8;
-    let sunGlowStrength = 0.65;
-    let sunIntensity = 3.15;
-    let sunPos: [number, number, number] = [32, 38, 22];
-    let hemiSky = 0xdcebf7;
-    let hemiGround = 0x454f3c;
+    const blendColorA = new THREE.Color();
+    const blendColorB = new THREE.Color();
+    const blendHex = (baseHex: number, targetHex: number, alpha: number): number =>
+      blendColorA.setHex(baseHex).lerp(blendColorB.setHex(targetHex), alpha).getHex();
+
+    // 1. Base Time-of-Day Physical Lighting (crisp overhead noon vs warm rose-gold low-angle dawn,
+    // golden-amber dusk, and readable moonlit night with opposite-side sky rim fill!)
+    let zenithHex = 0x5c96d4;
+    let horizonHex = 0xdcebf4;
+    let groundHex = 0x687c64;
+    let fogDensity = 0.0028;
+    let sunHex = 0xfffdf8;
+    let sunGlowHex = 0xfffef2;
+    let sunGlowStrength = 0.58;
+    let sunIntensity = 3.2;
+    let sunPos: [number, number, number] = [20, 46, 16];
+    let hemiSky = 0xd8ecfa;
+    let hemiGround = 0x425244;
     let hemiInt = 0.58;
-    let fillHex = 0xb8d4ee;
+    let fillHex = 0xb0d2f0;
     let fillInt = 0.24;
+    let fillPos: [number, number, number] = [-24, 18, -20];
     let nightLightInt = 0;
     let exposure = 0.9;
     let envIntensity = 0.56;
-    let mistFactor = 0.16;
+    let mistFactor = 0.15;
 
-    if (timeOfDay === 'morning') {
-      zenithHex = 0x74a6d4;
-      horizonHex = 0xe5eff2;
-      groundHex = 0x6d7d64;
+    if (isMorning) {
+      zenithHex = 0x7c9ec8;
+      horizonHex = 0xf4e4d6;
+      groundHex = 0x787662;
       fogDensity = 0.0038;
-      sunHex = 0xffe5ba;
-      sunGlowHex = 0xffe8c2;
-      sunGlowStrength = 0.82;
-      sunIntensity = 2.65;
-      sunPos = [36, 21, 18];
-      hemiSky = 0xd6eaee;
-      hemiGround = 0x4b5746;
-      hemiInt = 0.62;
-      fillHex = 0xc2dceb;
-      fillInt = 0.28;
-      exposure = 0.93;
-      envIntensity = 0.6;
-      mistFactor = 0.24;
-    } else if (timeOfDay === 'sunset') {
+      sunHex = 0xffcf96;
+      sunGlowHex = 0xffd6a0;
+      sunGlowStrength = 0.98;
+      sunIntensity = 2.72;
+      sunPos = [44, 15, 22];
+      hemiSky = 0xf2e4d8;
+      hemiGround = 0x5c5546;
+      hemiInt = 0.64;
+      fillHex = 0xd4d2e0;
+      fillInt = 0.3;
+      fillPos = [-30, 18, -18];
+      exposure = 0.96;
+      envIntensity = 0.62;
+      mistFactor = 0.28;
+    } else if (isSunset) {
       zenithHex = 0x4b6288;
       horizonHex = 0xe3af8d;
       groundHex = 0x4d3f39;
@@ -5238,59 +5388,318 @@ export class GardenSceneEngine {
       hemiInt = 0.54;
       fillHex = 0x8ea0c0;
       fillInt = 0.24;
-      nightLightInt = 3.6;
+      fillPos = [28, 18, -18];
+      nightLightInt = 2.8;
       exposure = 0.95;
       envIntensity = 0.56;
       mistFactor = 0.26;
-    } else if (timeOfDay === 'night') {
-      zenithHex = 0x0a111f;
-      horizonHex = 0x162338;
-      groundHex = 0x0c1118;
-      fogDensity = 0.0052;
-      sunHex = 0x8ab0de;
-      sunGlowHex = 0x9cc0ec;
-      sunGlowStrength = 0.42;
-      sunIntensity = 0.72;
+    } else if (isNight) {
+      zenithHex = 0x111f38;
+      horizonHex = 0x243b5c;
+      groundHex = 0x1a273a;
+      fogDensity = 0.0048;
+      sunHex = 0x94beeb;
+      sunGlowHex = 0xa4caf2;
+      sunGlowStrength = 0.48;
+      sunIntensity = 0.96;
       sunPos = [-22, 32, -18];
-      hemiSky = 0x243654;
-      hemiGround = 0x121720;
-      hemiInt = 0.36;
-      fillHex = 0x38527a;
-      fillInt = 0.14;
-      nightLightInt = 12.5;
-      exposure = 1.12;
-      envIntensity = 0.34;
+      hemiSky = 0x324d72;
+      hemiGround = 0x253548;
+      hemiInt = 0.64;
+      fillHex = 0x5276a4;
+      fillInt = 0.36;
+      // Place fill light opposite moonlight so back-lit framing walls & lattices stay readable!
+      fillPos = [24, 18, 20];
+      nightLightInt = 7.2;
+      exposure = 1.22;
+      envIntensity = 0.5;
       mistFactor = 0.24;
     }
 
+    // 2. Time-of-Day-Aware Weather Modifiers (distinct morning vs noon mist/rain/snow,
+    // moody dusk rain, physical mist multi-scattering boost, and night readability floor)
     if (isRain) {
-      zenithHex = timeOfDay === 'night' ? 0x0a101b : 0x73848f;
-      horizonHex = timeOfDay === 'night' ? 0x111c2b : 0xa3b2bc;
-      fogDensity += 0.0062;
-      sunIntensity *= 0.48;
-      sunGlowStrength *= 0.18;
-      envIntensity *= 0.68;
-      mistFactor = 0.56;
-      if (timeOfDay !== 'night') exposure = 0.96;
+      if (isNight) {
+        zenithHex = 0x0f1c32;
+        horizonHex = 0x213652;
+        groundHex = 0x182536;
+        fogDensity += 0.0046;
+        sunIntensity = Math.max(0.72, sunIntensity * 0.75);
+        sunGlowStrength *= 0.24;
+        hemiInt = Math.max(0.6, hemiInt * 0.94);
+        fillInt = Math.max(0.34, fillInt * 0.94);
+        envIntensity = Math.max(0.46, envIntensity * 0.92);
+        mistFactor = 0.48;
+        exposure = 1.22;
+      } else if (isSunset) {
+        zenithHex = 0x354254;
+        horizonHex = 0x5c6674;
+        groundHex = 0x30353a;
+        sunHex = 0xc9a590;
+        sunGlowHex = 0xb89684;
+        hemiSky = 0x727c88;
+        hemiGround = 0x2e3238;
+        fillHex = 0x5c6878;
+        fogDensity += 0.0056;
+        sunIntensity *= 0.4;
+        sunGlowStrength *= 0.16;
+        hemiInt *= 0.76;
+        fillInt *= 0.78;
+        envIntensity *= 0.62;
+        mistFactor = 0.56;
+        exposure = 0.84;
+      } else if (isMorning) {
+        zenithHex = 0x6f747d;
+        horizonHex = 0xaca4a2;
+        groundHex = 0x4d4c48;
+        sunHex = 0xe8d6c8;
+        sunGlowHex = 0xd8c8be;
+        hemiSky = 0xb8aea8;
+        hemiGround = 0x484440;
+        fillHex = 0x9c9696;
+        fogDensity += 0.0058;
+        sunIntensity *= 0.44;
+        sunGlowStrength *= 0.18;
+        hemiInt *= 0.82;
+        fillInt *= 0.85;
+        envIntensity *= 0.64;
+        mistFactor = 0.56;
+        exposure = 0.88;
+      } else {
+        zenithHex = 0x5c7280;
+        horizonHex = 0x94aab8;
+        groundHex = 0x445254;
+        sunHex = 0xd6e4ee;
+        sunGlowHex = 0xc8d8e4;
+        hemiSky = 0x9eb2c0;
+        hemiGround = 0x3c484c;
+        fillHex = 0x8298aa;
+        fogDensity += 0.0058;
+        sunIntensity *= 0.44;
+        sunGlowStrength *= 0.18;
+        hemiInt *= 0.8;
+        fillInt *= 0.84;
+        envIntensity *= 0.64;
+        mistFactor = 0.56;
+        exposure = 0.85;
+      }
     } else if (isMist) {
-      zenithHex = timeOfDay === 'night' ? 0x121d2b : timeOfDay === 'sunset' ? 0x9aa3ab : 0xb3c6ce;
-      horizonHex = timeOfDay === 'night' ? 0x1e2c3b : timeOfDay === 'sunset' ? 0xd2c0b6 : 0xdbe6e8;
-      fogDensity += 0.0145;
-      sunIntensity *= 0.56;
-      sunGlowStrength *= 0.42;
-      envIntensity *= 0.78;
-      mistFactor = 0.82;
-      if (timeOfDay !== 'night') exposure = 0.95;
-    } else if (hasSnow && timeOfDay !== 'night') {
-      zenithHex = timeOfDay === 'sunset' ? 0x898a9e : 0xa2b9cc;
-      horizonHex = timeOfDay === 'sunset' ? 0xd9c2b8 : 0xe2eaf0;
-      groundHex = 0xc5ced6;
-      fogDensity += 0.0054;
-      sunIntensity *= 0.78;
-      sunGlowStrength *= 0.6;
-      envIntensity *= 0.88;
-      mistFactor = 0.38;
-      exposure = 0.92;
+      // Physical omnidirectional mist sky-scatter brightens close-up walls & shaded framing apertures
+      if (isNight) {
+        zenithHex = 0x162438;
+        horizonHex = 0x263b54;
+        groundHex = 0x1b2836;
+        hemiSky = 0x3c5470;
+        hemiGround = 0x263544;
+        fillHex = 0x4e6c8c;
+        fogDensity += 0.0125;
+        sunIntensity *= 0.76;
+        sunGlowStrength *= 0.48;
+        hemiInt *= 1.38;
+        fillInt *= 1.45;
+        envIntensity *= 1.12;
+        mistFactor = 0.82;
+        exposure = 1.18;
+      } else if (isSunset) {
+        zenithHex = 0x9aa4b2;
+        horizonHex = 0xdcc6ba;
+        groundHex = 0x8e8078;
+        hemiSky = 0xe0ccc2;
+        hemiGround = 0x9a8c84;
+        fillHex = 0xd6c2b8;
+        fogDensity += 0.0145;
+        sunIntensity *= 0.7;
+        sunGlowStrength *= 0.44;
+        hemiInt *= 1.65;
+        fillInt *= 1.8;
+        envIntensity *= 1.05;
+        mistFactor = 0.82;
+        exposure = 1.01;
+      } else if (isMorning) {
+        zenithHex = 0xc8c0bc;
+        horizonHex = 0xeee0d6;
+        groundHex = 0x9c968c;
+        hemiSky = 0xf0e4dc;
+        hemiGround = 0xa69e96;
+        fillHex = 0xe8dcd4;
+        fogDensity += 0.0145;
+        sunIntensity *= 0.7;
+        sunGlowStrength *= 0.44;
+        hemiInt *= 1.65;
+        fillInt *= 1.8;
+        envIntensity *= 1.05;
+        mistFactor = 0.82;
+        exposure = 1.02;
+      } else {
+        zenithHex = 0xa8c2d2;
+        horizonHex = 0xd8eaf0;
+        groundHex = 0x92a2a4;
+        hemiSky = 0xe6f0f2;
+        hemiGround = 0x9eaead;
+        fillHex = 0xd4e6ee;
+        fogDensity += 0.0145;
+        sunIntensity *= 0.7;
+        sunGlowStrength *= 0.44;
+        hemiInt *= 1.65;
+        fillInt *= 1.8;
+        envIntensity *= 1.05;
+        mistFactor = 0.82;
+        exposure = 1.0;
+      }
+    } else if (hasSnow) {
+      if (isNight) {
+        zenithHex = 0x122036;
+        horizonHex = 0x233854;
+        groundHex = 0x263444;
+        hemiSky = 0x385274;
+        hemiGround = 0x304052;
+        fillHex = 0x54729a;
+        fogDensity += 0.0046;
+        sunIntensity *= 0.96;
+        hemiInt *= 1.14;
+        fillInt *= 1.18;
+        envIntensity *= 1.08;
+        mistFactor = 0.36;
+        exposure = 1.17;
+      } else if (isSunset) {
+        zenithHex = 0x898a9e;
+        horizonHex = 0xdcc4ba;
+        groundHex = 0xc5bec2;
+        hemiSky = 0xe4cec4;
+        hemiGround = 0xa49aa0;
+        fillHex = 0xc4b8c8;
+        fogDensity += 0.0054;
+        sunIntensity *= 0.8;
+        sunGlowStrength *= 0.62;
+        hemiInt *= 1.16;
+        fillInt *= 1.22;
+        envIntensity *= 0.92;
+        mistFactor = 0.38;
+        exposure = 0.94;
+      } else if (isMorning) {
+        zenithHex = 0xa8b2c4;
+        horizonHex = 0xefe4dc;
+        groundHex = 0xcac6c2;
+        hemiSky = 0xeee2da;
+        hemiGround = 0xb4aea8;
+        fillHex = 0xd8d0cc;
+        fogDensity += 0.0054;
+        sunIntensity *= 0.8;
+        sunGlowStrength *= 0.62;
+        hemiInt *= 1.16;
+        fillInt *= 1.22;
+        envIntensity *= 0.92;
+        mistFactor = 0.38;
+        exposure = 0.95;
+      } else {
+        zenithHex = 0x98b4ce;
+        horizonHex = 0xdce8f4;
+        groundHex = 0xc2ccd6;
+        hemiSky = 0xdceaf6;
+        hemiGround = 0xb2c0cc;
+        fillHex = 0xc4d8ea;
+        fogDensity += 0.0054;
+        sunIntensity *= 0.78;
+        sunGlowStrength *= 0.6;
+        hemiInt *= 1.16;
+        fillInt *= 1.22;
+        envIntensity *= 0.92;
+        mistFactor = 0.38;
+        exposure = 0.91;
+      }
+    }
+
+    // 3. Authentic Physical Seasonal Solar, Sky, Bounce & Moonlight Calibration
+    // Applied subtly across ALL 4 times of day & ALL 4 weathers so close-up walls & evergreen courts
+    // reflect genuine Suzhou seasonal solar elevation, sky color temperature & moonlight hue.
+    if (isNight) {
+      const nightScale = isRain ? 0.66 : isMist ? 0.72 : hasSnow ? 0.76 : 0.86;
+      if (season === 'spring') {
+        sunPos = [-20, 32, -16];
+        sunHex = blendHex(sunHex, 0x8ec0e4, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xa0d0ee, nightScale);
+        hemiSky = blendHex(hemiSky, 0x325272, nightScale);
+        hemiGround = blendHex(hemiGround, 0x233a38, nightScale);
+        fillHex = blendHex(fillHex, 0x4c7a94, nightScale);
+        zenithHex = blendHex(zenithHex, 0x13263e, nightScale * 0.76);
+        horizonHex = blendHex(horizonHex, 0x26425e, nightScale * 0.76);
+      } else if (season === 'summer') {
+        sunPos = [-16, 39, -14];
+        sunHex = blendHex(sunHex, 0x86aef4, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0x98befe, nightScale);
+        hemiSky = blendHex(hemiSky, 0x2c487c, nightScale);
+        hemiGround = blendHex(hemiGround, 0x1f314c, nightScale);
+        fillHex = blendHex(fillHex, 0x4468ac, nightScale);
+        zenithHex = blendHex(zenithHex, 0x102042, nightScale * 0.76);
+        horizonHex = blendHex(horizonHex, 0x223a64, nightScale * 0.76);
+      } else if (season === 'autumn') {
+        sunPos = [-28, 26, -18];
+        sunHex = blendHex(sunHex, 0xd0c6a2, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xe0d6b0, nightScale);
+        hemiSky = blendHex(hemiSky, 0x45475c, nightScale);
+        hemiGround = blendHex(hemiGround, 0x302c25, nightScale);
+        fillHex = blendHex(fillHex, 0x726a5a, nightScale);
+        zenithHex = blendHex(zenithHex, 0x1b2136, nightScale * 0.76);
+        horizonHex = blendHex(horizonHex, 0x30374e, nightScale * 0.76);
+      } else {
+        sunPos = [-26, 23, -22];
+        sunHex = blendHex(sunHex, 0xacd0fc, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xc0e0ff, nightScale);
+        hemiSky = blendHex(hemiSky, 0x3a5678, nightScale);
+        hemiGround = blendHex(hemiGround, 0x28384c, nightScale);
+        fillHex = blendHex(fillHex, 0x6086b4, nightScale);
+        zenithHex = blendHex(zenithHex, 0x142640, nightScale * 0.76);
+        horizonHex = blendHex(horizonHex, 0x284060, nightScale * 0.76);
+        exposure *= 1.03;
+      }
+      if (isRain) {
+        sunIntensity = Math.max(0.72, sunIntensity);
+        hemiInt = Math.max(0.6, hemiInt);
+        fillInt = Math.max(0.34, fillInt);
+        envIntensity = Math.max(0.46, envIntensity);
+      }
+    } else {
+      const wScale = isRain ? 0.72 : isMist ? 0.75 : hasSnow ? 0.78 : 1.0;
+      if (season === 'spring') {
+        sunPos = [sunPos[0] + 2, Math.max(10, sunPos[1]), sunPos[2] + 2];
+        sunHex = blendHex(sunHex, 0xffebd2, 0.36 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xffeed6, 0.32 * wScale);
+        zenithHex = blendHex(zenithHex, 0x6eaad6, 0.24 * wScale);
+        horizonHex = blendHex(horizonHex, 0xf2ece2, 0.24 * wScale);
+        hemiSky = blendHex(hemiSky, 0xecf0e6, 0.28 * wScale);
+        hemiGround = blendHex(hemiGround, 0x5c724c, 0.36 * wScale);
+        fillHex = blendHex(fillHex, 0xd4eadc, 0.28 * wScale);
+        exposure *= 1.015;
+      } else if (season === 'summer') {
+        sunPos = [sunPos[0] - 4, sunPos[1] + 8, sunPos[2] - 2];
+        sunHex = blendHex(sunHex, 0xf6fbff, 0.42 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xf6fbff, 0.36 * wScale);
+        zenithHex = blendHex(zenithHex, 0x3b7fd0, 0.3 * wScale);
+        horizonHex = blendHex(horizonHex, 0xd6eaf6, 0.26 * wScale);
+        hemiSky = blendHex(hemiSky, 0xd4ecff, 0.3 * wScale);
+        hemiGround = blendHex(hemiGround, 0x325836, 0.38 * wScale);
+        fillHex = blendHex(fillHex, 0xa8d4f4, 0.3 * wScale);
+        sunIntensity *= 1.05;
+      } else if (season === 'autumn') {
+        sunPos = [sunPos[0] + 4, Math.max(9, sunPos[1] - 6), sunPos[2] + 5];
+        sunHex = blendHex(sunHex, 0xffda9e, 0.44 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xffdeaa, 0.4 * wScale);
+        zenithHex = blendHex(zenithHex, 0x648ab4, 0.24 * wScale);
+        horizonHex = blendHex(horizonHex, 0xf2dfc4, 0.3 * wScale);
+        hemiSky = blendHex(hemiSky, 0xf4dfc4, 0.32 * wScale);
+        hemiGround = blendHex(hemiGround, 0x7a5c38, 0.4 * wScale);
+        fillHex = blendHex(fillHex, 0xe4ceb0, 0.3 * wScale);
+      } else {
+        sunPos = [sunPos[0] - 3, Math.max(8, sunPos[1] - 9), sunPos[2] + 7];
+        sunHex = blendHex(sunHex, 0xd8ebff, 0.46 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xdceeff, 0.4 * wScale);
+        zenithHex = blendHex(zenithHex, 0x6e8eb2, 0.3 * wScale);
+        horizonHex = blendHex(horizonHex, 0xd4e2f2, 0.32 * wScale);
+        hemiSky = blendHex(hemiSky, 0xcce0f6, 0.34 * wScale);
+        hemiGround = blendHex(hemiGround, 0x48586c, 0.4 * wScale);
+        fillHex = blendHex(fillHex, 0x9ec0e6, 0.34 * wScale);
+        sunIntensity *= 0.96;
+      }
     }
 
     this.baseFogDensity = fogDensity;
@@ -5311,16 +5720,19 @@ export class GardenSceneEngine {
     this.skyUniforms.uHorizonColor.value.setHex(horizonHex);
     this.skyUniforms.uGroundColor.value.setHex(groundHex);
     this.skyUniforms.uSunDir.value.set(...sunPos).normalize();
+    if (isNight) {
+      this.skyUniforms.uMoonDir.value.set(...sunPos).normalize();
+    }
     this.skyUniforms.uSunGlowColor.value.setHex(sunGlowHex);
     this.skyUniforms.uSunGlowStrength.value = sunGlowStrength;
     this.skyUniforms.uMistFactor.value = mistFactor;
     this.skyUniforms.uNightClear.value =
-      timeOfDay !== 'night'
+      !isNight
         ? 0.0
         : weather === 'clear'
           ? 1.0
           : weather === 'mist'
-            ? 0.2
+            ? 0.22
             : 0.0;
 
     this.sunLight.color.setHex(sunHex);
@@ -5340,6 +5752,7 @@ export class GardenSceneEngine {
     this.hemiLight.intensity = hemiInt;
     this.fillLight.color.setHex(fillHex);
     this.fillLight.intensity = fillInt;
+    this.fillLight.position.set(...fillPos);
     this.renderer.toneMappingExposure = exposure;
 
     for (const pl of this.nightLights) {
@@ -5350,34 +5763,54 @@ export class GardenSceneEngine {
     this.updateEnvironmentIBL(envIntensity);
     this.updateDistantHillsAtmosphere();
 
-    // Update deep emerald-ink Jiangnan mirror water palette
+    // Update deep emerald-ink Jiangnan mirror water palette with seasonal hue nuance
     this.waterUniforms.uSkyColor.value
       .setHex(horizonHex)
       .lerp(this.skyUniforms.uZenithColor.value, 0.35);
     this.waterUniforms.uSunColor.value.setHex(sunHex);
     this.waterUniforms.uRain.value = isRain ? 1.0 : 0.0;
     this.waterUniforms.uNightLightStrength.value =
-      timeOfDay === 'night' ? 1.0 : timeOfDay === 'sunset' ? 0.38 : 0.0;
-    if (timeOfDay === 'night') {
-      this.waterUniforms.uDeepColor.value.setHex(0x09131c);
-      this.waterUniforms.uShallowColor.value.setHex(0x132632);
-    } else if (season === 'autumn') {
-      this.waterUniforms.uDeepColor.value.setHex(0x16241d);
-      this.waterUniforms.uShallowColor.value.setHex(0x2a4033);
+      isNight ? 0.92 : isSunset ? 0.34 : 0.0;
+    if (isNight) {
+      if (season === 'autumn') {
+        this.waterUniforms.uDeepColor.value.setHex(0x162128);
+        this.waterUniforms.uShallowColor.value.setHex(0x283b42);
+      } else if (season === 'winter') {
+        this.waterUniforms.uDeepColor.value.setHex(0x122234);
+        this.waterUniforms.uShallowColor.value.setHex(0x243f56);
+      } else if (season === 'spring') {
+        this.waterUniforms.uDeepColor.value.setHex(0x10222a);
+        this.waterUniforms.uShallowColor.value.setHex(0x20404a);
+      } else {
+        this.waterUniforms.uDeepColor.value.setHex(0x102036);
+        this.waterUniforms.uShallowColor.value.setHex(0x1e3a56);
+      }
     } else if (hasSnow) {
       this.waterUniforms.uDeepColor.value.setHex(0x182831);
       this.waterUniforms.uShallowColor.value.setHex(0x2d4550);
+    } else if (season === 'spring') {
+      this.waterUniforms.uDeepColor.value.setHex(0x13251d);
+      this.waterUniforms.uShallowColor.value.setHex(0x274536);
+    } else if (season === 'summer') {
+      this.waterUniforms.uDeepColor.value.setHex(0x0f211c);
+      this.waterUniforms.uShallowColor.value.setHex(0x203b32);
+    } else if (season === 'autumn') {
+      this.waterUniforms.uDeepColor.value.setHex(0x18241b);
+      this.waterUniforms.uShallowColor.value.setHex(0x2e4132);
     } else {
-      this.waterUniforms.uDeepColor.value.setHex(0x13221a);
-      this.waterUniforms.uShallowColor.value.setHex(0x253e31);
+      this.waterUniforms.uDeepColor.value.setHex(0x14222c);
+      this.waterUniforms.uShallowColor.value.setHex(0x273e4c);
     }
 
-    // Toggle weather particles & drifting mist wisps
+    // Toggle weather particles & drifting mist wisps tinted cleanly to current horizon palette
     if (this.rainLines) this.rainLines.visible = isRain;
     if (this.snowPoints) this.snowPoints.visible = hasSnow;
     this.mistGroup.visible = isMist;
+    const mistWispHex = isNight
+      ? blendHex(horizonHex, 0x8ea6be, 0.55)
+      : blendHex(horizonHex, 0xf6f8f8, 0.45);
     for (const w of this.mistWisps) {
-      w.sprite.material.color.setHex(timeOfDay === 'night' ? 0x627488 : 0xeef4f5);
+      w.sprite.material.color.setHex(mistWispHex);
     }
     this.syncSeasonalParticles(false);
     this.syncRainEavesVisibility();
@@ -7625,6 +8058,18 @@ export class GardenSceneEngine {
     ssaoPass.setSize(ssaoW, ssaoH);
 
     const origSsaoRender = ssaoPass.render.bind(ssaoPass);
+    const ssaoInternal = ssaoPass as unknown as {
+      copyMaterial?: THREE.ShaderMaterial;
+      blurRenderTarget?: THREE.WebGLRenderTarget;
+      _renderPass?: (
+        renderer: THREE.WebGLRenderer,
+        passMaterial: THREE.Material,
+        renderTarget: THREE.WebGLRenderTarget | null,
+      ) => void;
+    };
+    this.hasBakedSsao = false;
+    this.ssaoDirty = true;
+
     ssaoPass.render = (
       renderer: THREE.WebGLRenderer,
       writeBuffer: THREE.WebGLRenderTarget,
@@ -7632,6 +8077,41 @@ export class GardenSceneEngine {
       deltaTime: number,
       maskActive: boolean,
     ) => {
+      const camChangedForSsao =
+        this.camera.position.distanceToSquared(this.lastSsaoCamPos) > 1e-6 ||
+        this.camDirScratch.dot(this.lastSsaoCamDir) < 0.999999 ||
+        Math.abs(this.camera.fov - this.lastSsaoFov) > 0.01;
+      if (camChangedForSsao) {
+        this.ssaoDirty = true;
+      }
+
+      // Reuse cached half-res SSAO blur buffer when idle; during rapid camera drag or on heavy
+      // shadow/reflector frames defer normal-buffer re-bake so HQ @2x stays strictly < 880K tris
+      // while baking pixel-exact architectural AO immediately on settle!
+      if (
+        this.hasBakedSsao &&
+        !this.ssaoDirty &&
+        ssaoPass.output === SSAOPass.OUTPUT.Default &&
+        ssaoInternal.copyMaterial &&
+        ssaoInternal.blurRenderTarget &&
+        ssaoInternal._renderPass
+      ) {
+        ssaoInternal.copyMaterial.uniforms['tDiffuse'].value =
+          ssaoInternal.blurRenderTarget.texture;
+        ssaoInternal.copyMaterial.blending = THREE.CustomBlending;
+        ssaoInternal._renderPass(
+          renderer,
+          ssaoInternal.copyMaterial,
+          ssaoPass.renderToScreen ? null : readBuffer,
+        );
+        return;
+      }
+
+      if (this.hasBakedSsao && this.deferSsaoBakeThisFrame) {
+        // Avoid swimming stale AO during rapid camera drag; fresh AO bakes immediately on settle
+        return;
+      }
+
       const hidden = this.ssaoHiddenStates;
       hidden.clear();
       const hideNode = (obj: THREE.Object3D | null | undefined) => {
@@ -7640,12 +8120,18 @@ export class GardenSceneEngine {
         obj.visible = false;
       };
 
+      // Architectural SSAO only: skip sky, water, distant backdrop, shoreline micro-boulders/reeds,
+      // rockeries (already carry baked 3D volumetric vertex AO), flora twigs/foliage, lattice trim,
+      // micro-ornaments, particles & overlays for cleaner AO & huge tri savings.
       hideNode(this.skyDome);
       hideNode(this.waterMesh);
       hideNode(this.mistGroup);
       hideNode(this.distantHillsGroup);
       hideNode(this.borrowedSceneryGroup);
       hideNode(this.backdropForestGroup);
+      hideNode(this.shorelineGroup);
+      hideNode(this.layerGroups.rockery);
+      hideNode(this.layerGroups.flora);
       hideNode(this.eavesDripLines);
       hideNode(this.rainLines);
       hideNode(this.snowPoints);
@@ -7658,7 +8144,7 @@ export class GardenSceneEngine {
       hideNode(this.sightlinesGroup);
       hideNode(this.tourPathGroup);
 
-      this.scene.traverse((obj) => {
+      const walkForSsao = (obj: THREE.Object3D) => {
         if (!obj.visible || hidden.has(obj)) return;
         if (obj.userData?.deconstructDatum || obj.name.startsWith('datum_')) {
           hideNode(obj);
@@ -7666,7 +8152,7 @@ export class GardenSceneEngine {
         }
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
-          if (mesh.userData?.foliageRole) {
+          if (mesh.userData?.foliageRole || mesh.userData?.microDetail || mesh.userData?.skipSsao) {
             hideNode(mesh);
             return;
           }
@@ -7674,14 +8160,24 @@ export class GardenSceneEngine {
           for (const mat of mats) {
             if (mat && (mat.alphaTest > 0 || mat.transparent)) {
               hideNode(mesh);
-              break;
+              return;
             }
           }
         }
-      });
+        const children = obj.children;
+        for (let i = 0; i < children.length; i++) {
+          walkForSsao(children[i]);
+        }
+      };
+      walkForSsao(this.scene);
 
       try {
         origSsaoRender(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+        this.hasBakedSsao = true;
+        this.ssaoDirty = false;
+        this.lastSsaoCamPos.copy(this.camera.position);
+        this.lastSsaoCamDir.copy(this.camDirScratch);
+        this.lastSsaoFov = this.camera.fov;
       } finally {
         for (const [obj, prev] of hidden) {
           obj.visible = prev;
@@ -7844,6 +8340,8 @@ export class GardenSceneEngine {
     this.bloomPass = null;
     this.outputPass = null;
     this.composer = null;
+    this.hasBakedSsao = false;
+    this.ssaoDirty = true;
   }
 
   private bindEvents() {
@@ -7897,6 +8395,7 @@ export class GardenSceneEngine {
     }
     this.markShadowsDirty();
     this.hasBakedInitialShadow = false;
+    this.hasBakedSsao = false;
     this.reflectorDirty = true;
   }
 
@@ -7904,7 +8403,7 @@ export class GardenSceneEngine {
   // Main 60FPS Render Loop (with Culled Offscreen Planar Water Reflection)
   // ==========================================================================
 
-  private renderWaterReflectionPass(cameraMoved: boolean) {
+  private renderWaterReflectionPass(cameraMoved: boolean): boolean {
     const canReflect =
       !this.previewMode &&
       this.reflector !== null &&
@@ -7920,10 +8419,10 @@ export class GardenSceneEngine {
 
     if (!canReflect || !this.waterMesh || !this.reflector || !this.reflectorGeo) {
       this.waterUniforms.uHasReflection.value = 0.0;
-      return;
+      return false;
     }
 
-    // Reuse cached planar reflection texture when idle; during rapid drag update every 2nd frame
+    // Reuse cached planar reflection texture when idle; during rapid drag update every 3rd frame
     // and immediately on settle/atmosphere/deconstruct change.
     const camChangedForReflect =
       cameraMoved ||
@@ -7932,14 +8431,14 @@ export class GardenSceneEngine {
 
     if (cameraMoved) {
       if (!camChangedForReflect && !this.reflectorDirty && this.waterUniforms.uHasReflection.value > 0.5) {
-        return;
+        return false;
       }
       if (this.waterUniforms.uHasReflection.value > 0.5) {
         this.reflectorFrameSkip = (this.reflectorFrameSkip + 1) % 3;
-        if (this.reflectorFrameSkip !== 0) return;
+        if (this.reflectorFrameSkip !== 0) return false;
       }
     } else if (!this.reflectorDirty && !camChangedForReflect && this.waterUniforms.uHasReflection.value > 0.5) {
-      return;
+      return false;
     }
 
     this.isReflectionPass = true;
@@ -7954,9 +8453,10 @@ export class GardenSceneEngine {
     };
 
     try {
-      // Hide water mesh (prevents WebGL RT feedback loop), overlays, particles, low shoreline,
-      // distant hills, understory shrubs & underwater lotus ponds/koi from reflection pass!
+      // Hide water mesh (prevents WebGL RT feedback loop), terrain subfloor, overlays, particles,
+      // low shoreline boulders/reeds/ferns, distant hills, outer townhouses, understory shrubs & micro detail!
       hideTmp(this.waterMesh);
+      hideTmp(this.terrainMesh);
       hideTmp(this.brushRing);
       hideTmp(this.selectionGroup);
       hideTmp(this.gridHelper);
@@ -7973,9 +8473,12 @@ export class GardenSceneEngine {
       hideTmp(this.tourPathGroup);
       hideTmp(this.elevationRailsGroup);
 
+      // Skip far outer Suzhou townhouses & trunks in planar pond reflection (blocked by garden walls)
       for (const ch of this.backdropForestGroup.children) {
         if (
           ch.name === 'backdrop_forest_trunks' ||
+          ch.name === 'urban_suzhou_walls' ||
+          ch.name === 'urban_suzhou_roofs' ||
           ch.name === 'urban_suzhou_timber' ||
           ch.name === 'urban_suzhou_windows'
         ) {
@@ -7983,8 +8486,34 @@ export class GardenSceneEngine {
         }
       }
 
+      // Keep iconic Suzhou borrowed pagodas reflected in ponds while skipping far horizontal ridges/streets
+      for (const ch of this.borrowedSceneryGroup.children) {
+        if (
+          ch.name.startsWith('borrowed_waterfront_streetscape_') ||
+          ch.name === 'borrowed_lingyan_tianping_ridge' ||
+          ch.name === 'borrowed_gate_of_the_orient_skyline'
+        ) {
+          hideTmp(ch);
+        }
+      }
+
+      // Skip batched & unbatched micro details, interior trim, and far rear-courtyard meshes (>10m from water)
+      for (const layer of LAYER_ORDER) {
+        for (const ch of this.layerBatchGroups[layer].children) {
+          if (ch.userData.microDetail || ch.userData.skipReflect) {
+            hideTmp(ch);
+          }
+        }
+      }
       for (const entry of this.elementEntries.values()) {
-        if (entry.element.kind === 'lotus_pond') {
+        const k = entry.element.kind;
+        if (
+          k === 'lotus_pond' ||
+          k === 'rock_scatter' ||
+          k === 'lantern_stone' ||
+          k === 'stone_table' ||
+          k === 'stepping_stones'
+        ) {
           hideTmp(entry.group);
         }
       }
@@ -8014,6 +8543,7 @@ export class GardenSceneEngine {
       this.reflectorDirty = false;
       this.lastReflectCamPos.copy(this.camera.position);
       this.lastReflectCamDir.copy(this.camDirScratch);
+      return true;
     } finally {
       for (const rec of hiddenForReflect) {
         rec.obj.visible = rec.prev;
@@ -8161,8 +8691,8 @@ export class GardenSceneEngine {
         }
       }
 
-      const shadowPosThresholdSq = this.previewMode ? 9.0 : 6.25;
-      const shadowDirThreshold = this.previewMode ? 0.98 : 0.985;
+      const shadowPosThresholdSq = this.previewMode ? 9.0 : this.highQuality ? 144.0 : 25.0;
+      const shadowDirThreshold = this.previewMode ? 0.98 : this.highQuality ? 0.88 : 0.96;
       const crossedShadowThreshold =
         this.camera.position.distanceToSquared(this.lastShadowCamPos) > shadowPosThresholdSq ||
         this.camDirScratch.dot(this.lastShadowCamDir) < shadowDirThreshold;
@@ -8179,8 +8709,11 @@ export class GardenSceneEngine {
         this.reflectorDirty = true;
       }
 
-      // Stagger CSM cascade bakes (1 cascade/frame) and planar reflection frames so peak single-frame tris never spike!
+      // Stagger CSM cascade bakes (1 cascade/frame), planar reflection frames & SSAO re-bakes
+      // so peak single-frame tris never spike above S9 budget even in HQ @2x!
+      let didHeavyAuxPass = false;
       if (this.pendingShadowCascades.length > 0 && this.csm) {
+        didHeavyAuxPass = true;
         const cascadeIdx = this.pendingShadowCascades.shift()!;
         const lights = this.csm.lights;
         for (let i = 0; i < lights.length; i++) {
@@ -8205,10 +8738,11 @@ export class GardenSceneEngine {
         }
       } else {
         this.renderer.shadowMap.needsUpdate = false;
-        this.renderWaterReflectionPass(cameraMoved);
+        didHeavyAuxPass = this.renderWaterReflectionPass(cameraMoved);
       }
 
       if (this.highQuality && this.composer) {
+        this.deferSsaoBakeThisFrame = didHeavyAuxPass || cameraMoved;
         if (this.ssaoPass) {
           const ssaoUniforms = this.ssaoPass.ssaoMaterial.uniforms;
           ssaoUniforms['cameraProjectionMatrix']?.value.copy(this.camera.projectionMatrix);
@@ -8219,6 +8753,7 @@ export class GardenSceneEngine {
           if (ssaoUniforms['cameraFar']) ssaoUniforms['cameraFar'].value = this.camera.far;
         }
         this.composer.render();
+        this.deferSsaoBakeThisFrame = false;
       } else {
         this.renderer.render(this.scene, this.camera);
       }

@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "audit:fidelity": "node scripts/audit-fidelity.mjs"
+    "audit:fidelity": "node scripts/audit-fidelity.mjs",
+    "audit:matrix": "node scripts/audit-matrix-probe.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.487.0",

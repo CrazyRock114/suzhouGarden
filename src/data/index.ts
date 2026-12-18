@@ -27,12 +27,14 @@ export {
 export type { OfficialGardenLandmarks, OfficialLandmarkItem, VerifiedPhotoRef };
 
 const ERA_ORDER: Record<GardenEra, number> = {
-  宋: 1,
-  元: 2,
-  明: 3,
-  清: 4,
-  民国: 5,
-  现代: 6,
+  三国: 1,
+  南北朝: 2,
+  宋: 3,
+  元: 4,
+  明: 5,
+  清: 6,
+  民国: 7,
+  现代: 8,
 };
 
 /**
@@ -356,7 +358,16 @@ export interface GardenAggregateStats {
 export function getGardenStats(gardens: GardenRecord[] = ALL_GARDENS): GardenAggregateStats {
   const byBatch: Record<GardenBatch, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const byDistrict: Partial<Record<GardenDistrict, number>> = {};
-  const byEra: Record<GardenEra, number> = { 宋: 0, 元: 0, 明: 0, 清: 0, 民国: 0, 现代: 0 };
+  const byEra: Record<GardenEra, number> = {
+    三国: 0,
+    南北朝: 0,
+    宋: 0,
+    元: 0,
+    明: 0,
+    清: 0,
+    民国: 0,
+    现代: 0,
+  };
   const byHeritageLevel: Record<HeritageLevel, number> = {
     世界文化遗产: 0,
     全国重点文保: 0,

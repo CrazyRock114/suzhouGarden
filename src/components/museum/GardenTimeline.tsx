@@ -23,8 +23,24 @@ interface EraChapterMeta {
 
 const ERA_CHAPTERS: EraChapterMeta[] = [
   {
+    era: '三国',
+    span: '公元 220–280（东吴赤乌年间）',
+    headline: '古塔肇始 · 吴郡佛刹',
+    aesthetic:
+      '东吴赤乌年间始建报恩寺（北寺塔），高塔凌云、塔影映池，成为姑苏古城延续近千八百年的天际地标与古典园林远借之母本。',
+    accent: '#635147',
+  },
+  {
+    era: '南北朝',
+    span: '公元 420–589（南朝齐梁名刹）',
+    headline: '禅林初开 · 钟声古柏',
+    aesthetic:
+      '南朝齐梁兴建兴福禅寺、寒山寺与保圣寺，「曲径通幽处，禅房花木深」与枫桥夜泊钟声、古刹经幢古木，开启江南寺观山林园林先声。',
+    accent: '#4E6B73',
+  },
+  {
     era: '宋',
-    span: '公元 960–1279（含唐宋前古刹名胜遗脉）',
+    span: '公元 960–1279',
     headline: '写意山水 · 借景自然',
     aesthetic:
       '宋代文人崇尚清空疏朗的山水画境，以沧浪亭「未入园门先见水」为肇端，开创苏州古典园林以复廊借景、顺应自然之先河。',
@@ -76,6 +92,8 @@ function parseSortableYear(foundedYear: string, era: GardenEra): number {
   const match = foundedYear.match(/\d{3,4}/);
   if (match) return Number(match[0]);
   const defaults: Record<GardenEra, number> = {
+    三国: 238,
+    南北朝: 502,
     宋: 1050,
     元: 1345,
     明: 1550,
@@ -131,10 +149,10 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
             <span className="seal-stamp px-2 py-0.5 text-xs">长卷</span>
             <div>
               <h3 className="font-serif-sc text-base font-bold text-[#181F26]">
-                姑苏造园千年时空长卷（北宋 1044 — 当代）
+                姑苏造园千年时空长卷（三国赤乌 238 — 当代）
               </h3>
               <p className="text-xs text-[#6E787B]">
-                纵览六大历史时期苏州园林审美演进脉络，共呈现 {gardens.length} 座名录园林
+                纵览八大历史时期苏州园林审美演进脉络，共呈现 {gardens.length} 座名录园林
               </p>
             </div>
           </div>
@@ -191,7 +209,7 @@ export const GardenTimeline: React.FC<GardenTimelineProps> = ({
                 }`}
                 style={{ backgroundColor: ch.accent }}
               >
-                {ch.era}
+                {ch.era === '南北朝' ? '南朝' : ch.era}
               </div>
 
               {/* Era Narrative Banner */}

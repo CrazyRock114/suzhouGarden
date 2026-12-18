@@ -1323,9 +1323,12 @@ export const GardenStudioView: React.FC = () => {
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#181F26]">
       {/* Hidden JSON File Input for Top Bar Import */}
       <input
+        id="studio-import-blueprint-file"
+        name="studio-import-blueprint-file"
         ref={importFileRef}
         type="file"
         accept=".json,application/json"
+        aria-label="导入园林蓝图 JSON 文件"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -1355,10 +1358,13 @@ export const GardenStudioView: React.FC = () => {
 
           <div className="flex min-w-0 items-center gap-1.5">
             <input
+              id="studio-garden-name"
+              name="studio-garden-name"
               type="text"
               value={blueprint.name}
               maxLength={28}
               aria-label="当前园林名称"
+              title="编辑当前园林名称"
               onChange={(e) =>
                 commitBlueprint(
                   (curr) => ({ ...curr, name: e.target.value }),
@@ -1627,14 +1633,19 @@ export const GardenStudioView: React.FC = () => {
             {/* Vertical Layer Explosion Slider */}
             <div className="rounded-xl border border-[#2E3A42]/12 bg-[#F6F2E9] p-3">
               <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-serif-sc font-semibold text-[#181F26]">
+                <label
+                  htmlFor="studio-deconstruct-layer-explosion"
+                  className="font-serif-sc font-semibold text-[#181F26]"
+                >
                   六层纵深爆炸度
-                </span>
+                </label>
                 <span className="font-mono font-bold text-[#A9382C]">
                   {Math.round(studioDeconstruct.layerExplosion * 100)}%
                 </span>
               </div>
               <input
+                id="studio-deconstruct-layer-explosion"
+                name="studio-deconstruct-layer-explosion"
                 type="range"
                 min={0}
                 max={1}
@@ -1647,6 +1658,8 @@ export const GardenStudioView: React.FC = () => {
                     layerExplosion: parseFloat(e.target.value),
                   }))
                 }
+                aria-label="自造园林六层纵深爆炸度"
+                title="调节自造园林六层纵深爆炸度"
                 className="garden-slider w-full"
               />
               <div className="mt-2.5 flex gap-1.5">
@@ -1740,6 +1753,8 @@ export const GardenStudioView: React.FC = () => {
                     {visible && (
                       <div className="mt-1.5 flex items-center gap-2">
                         <input
+                          id={`studio-deconstruct-opacity-${layerMeta.id}`}
+                          name={`studio-deconstruct-opacity-${layerMeta.id}`}
                           type="range"
                           min={0.15}
                           max={1}
@@ -1755,6 +1770,8 @@ export const GardenStudioView: React.FC = () => {
                               },
                             }));
                           }}
+                          aria-label={`${layerMeta.label}图层透明度`}
+                          title={`调节${layerMeta.label}图层透明度`}
                           className="garden-slider flex-1"
                         />
                         <span className="w-8 text-right font-mono text-[10px] text-[#6E787B]">
@@ -1781,7 +1798,9 @@ export const GardenStudioView: React.FC = () => {
                   </div>
                   <div>
                     <div className="mb-1 flex justify-between text-[10px] text-[#6E787B]">
-                      <span>单体构件拆开度</span>
+                      <label htmlFor="studio-deconstruct-building-explode">
+                        单体构件拆开度
+                      </label>
                       <span className="font-mono font-bold text-[#A9382C]">
                         {Math.round(
                           studioDeconstruct.buildingDissection.explode * 100,
@@ -1790,6 +1809,8 @@ export const GardenStudioView: React.FC = () => {
                       </span>
                     </div>
                     <input
+                      id="studio-deconstruct-building-explode"
+                      name="studio-deconstruct-building-explode"
                       type="range"
                       min={0}
                       max={1}
@@ -1804,6 +1825,8 @@ export const GardenStudioView: React.FC = () => {
                           },
                         }))
                       }
+                      aria-label="单体建筑构件拆开度"
+                      title="调节单体建筑构件拆开度"
                       className="garden-slider w-full"
                     />
                   </div>

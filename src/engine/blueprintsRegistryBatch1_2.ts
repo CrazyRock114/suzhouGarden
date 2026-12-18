@@ -425,6 +425,9 @@ function buildTianxiangXiaozhu(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', 8.4, 5.2, '桂影荷池', 1.08],
     ['tree_osmanthus', 10.2, 14.8, '百年金桂', 1.18],
     ['tree_magnolia', -14.8, -1.5, '古广玉兰', 1.15],
+    ['tree_maple', -5.4, -3.2, '西庭红枫', 1.16],
+    ['tree_plum', -5.6, 5.4, '西院红梅', 1.12],
+    ['tree_plum', -8.2, 0.8, '月门红梅', 1.14],
     ['tree_willow', 13.2, -11.5, '池北垂柳', 1.12],
     ['tree_maple', 2.4, -14.6, '池北红枫', 1.12],
     ['tree_plum', 15.8, 15.2, '东园蜡梅', 1.06],
@@ -506,8 +509,8 @@ function buildTianxiangXiaozhu(garden: GardenRecord): GardenBlueprint {
       subtitle: '中西框景 · 西宅东园交融',
       description: '自东园月洞门望入或回望，荷池石舫、百兽园山亭与西宅青砖洋楼层叠入画。',
       poeticQuote: '一门隔尘嚣，桂影落石船。',
-      cameraPos: [3.2, 1.65, 2.4],
-      lookAt: [-10.2, 3.2, -4.2],
+      cameraPos: [0.55, 1.48, 3.1],
+      lookAt: [-10.2, 2.3, -0.6],
       mode: 'framing',
     },
     {
@@ -671,7 +674,9 @@ function buildBeisiTa(garden: GardenRecord): GardenBlueprint {
     seededRandom(hashString(garden.id)),
   );
   addSeasonalComplements(b, [
-    ['tree_plum', -11.6, -10.6, '梅圃老红梅', 1.22],
+    ['tree_plum', -13.2, -11.4, '梅圃老红梅', 1.22],
+    ['tree_plum', -7.4, -2.8, '梅圃丹红梅', 1.18],
+    ['tree_maple', -5.4, 2.2, '塔前古秋枫', 1.22],
     ['tree_plum', -7.8, -18.8, '梅圃绿萼梅', 1.16],
     ['tree_plum', 14.8, -18.6, '塔影老蜡梅', 1.12],
     ['tree_plum', 10.6, -11.2, '梅圃探春红梅', 1.08],
@@ -688,6 +693,7 @@ function buildBeisiTa(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', 10.2, -14.8, '梅圃睡莲', 1.12],
   ]);
 
+  b.add('lantern_stone', -6.8, -5.0, { scale: 0.98 });
   b.add('lantern_stone', -4.2, 9.8, { scale: 1.05 });
   b.add('lantern_stone', 4.2, 9.8, { scale: 1.05 });
   b.add('lantern_stone', -4.5, -1.2, { scale: 1.0 });
@@ -758,11 +764,11 @@ function buildBeisiTa(garden: GardenRecord): GardenBlueprint {
     },
     {
       name: '梅圃漏窗借塔',
-      subtitle: '山门轴线框瞻千年古塔',
-      description: '透过南侧山门月洞望向高耸九层古塔与苍翠古松银杏。',
+      subtitle: '梅圃月门借景千年古塔与红梅',
+      description: '立于北侧梅圃月洞门前南望，丹红老梅、金黄古银杏与九层报恩寺塔凌空入框，夜灯温润映照禅庭。',
       poeticQuote: '一窗收千载，塔影落梅梢。',
-      cameraPos: [0, 1.65, 24.8],
-      lookAt: [0, 6.0, 4.8],
+      cameraPos: [-10.0, 1.5, -10.75],
+      lookAt: [-2.8, 3.6, 4.8],
       mode: 'framing',
     },
     {
@@ -1118,7 +1124,9 @@ function buildCanliYuan(garden: GardenRecord): GardenBlueprint {
     ['bamboo_grove', -10.8, -10.6, '凤尾修竹', 0.9],
     ['bamboo_grove', 10.6, 10.4, '东南翠竹', 0.88],
     ['tree_maple', 2.8, -9.2, '池畔鸡爪槭', 0.92],
+    ['tree_maple', -3.6, 4.6, '砚池丹枫', 0.96],
     ['tree_plum', -5.4, 10.4, '岁寒老蜡梅', 0.88],
+    ['tree_plum', 3.4, 8.2, '门内红梅', 0.9],
     ['tree_pine', 10.2, -9.8, '崖上古松', 0.88],
     ['tree_osmanthus', -10.4, 10.2, '庭隅老桂', 0.86],
     ['plant_banana', 2.4, -6.2, '山馆芭蕉', 0.84],
@@ -1188,8 +1196,8 @@ function buildCanliYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '画家山水立轴框景',
       description: '立于南门洞视轴，砚石微池、太湖峰石与崖巅括苍亭三层递进成画。',
       poeticQuote: '一窗收残粒，咫尺见括苍。',
-      cameraPos: [0, 1.65, 14.8],
-      lookAt: [1.5, 2.3, -3.5],
+      cameraPos: [0, 1.48, 14.65],
+      lookAt: [1.2, 2.1, -3.5],
       mode: 'framing',
     },
     {
@@ -1336,6 +1344,8 @@ function buildSuiYuan(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', -3.6, -2.4, '池心红莲', 1.12],
     ['lotus_pond', 3.4, 2.2, '荫庐荷影', 1.08],
     ['tree_maple', -7.8, -13.8, '两百年古银杏', 1.25],
+    ['tree_maple', -3.0, 11.4, '南庭红枫', 1.16],
+    ['tree_plum', 3.2, 11.8, '月门红梅', 1.14],
     ['tree_pine', 14.2, 4.6, '古香樟', 1.24],
     ['tree_willow', -9.2, -5.8, '西岸垂柳', 1.14],
     ['tree_magnolia', 6.4, -14.2, '报春白玉兰', 1.12],
@@ -1414,7 +1424,7 @@ function buildSuiYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '南墙月洞框遂园山水',
       description: '自南门月洞门望向临池水榭、九曲桥与北岸荫庐花厅。',
       poeticQuote: '曲桥凌碧镜，疏影入荫庐。',
-      cameraPos: [0, 1.65, 20.5],
+      cameraPos: [0, 1.48, 19.25],
       lookAt: [0, 2.0, -3.5],
       mode: 'framing',
     },
@@ -1568,6 +1578,8 @@ function buildTayingYuan(garden: GardenRecord): GardenBlueprint {
     ['tree_willow', 15.2, -7.8, '船埠柳丝', 1.14],
     ['tree_willow', -10.8, -16.6, '北岸烟柳', 1.12],
     ['tree_maple', -14.6, -4.6, '西坡红枫', 1.16],
+    ['tree_maple', 14.2, 3.0, '东埠红枫', 1.16],
+    ['tree_plum', 14.4, -3.2, '塔影红梅', 1.14],
     ['tree_plum', 3.4, -16.6, '北岸矮梅', 1.02],
     ['tree_osmanthus', 8.2, 15.2, '南庭古桂', 1.15],
     ['tree_magnolia', 15.8, 8.2, '水埠白玉兰', 1.12],
@@ -1648,8 +1660,8 @@ function buildTayingYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '东月门框取塔影明镜池',
       description: '自山塘东门月洞外西望，山塘水榭、开阔明镜池与清影四面厅尽入圆框，北侧低垣远迎虎丘塔影。',
       poeticQuote: '七里山塘棹，归舟入画园。',
-      cameraPos: [22.8, 1.65, 0],
-      lookAt: [-12.0, 2.4, -1.5],
+      cameraPos: [22.25, 1.48, 0],
+      lookAt: [-12.0, 2.2, -1.2],
       mode: 'framing',
     },
     {
@@ -2097,8 +2109,8 @@ function buildMuYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门圆洞框小楼与石池',
       description: '立于南墙月洞门外向内凝望，锦鲤池拱桥、太湖石峰与民国主洋楼层叠入画。',
       poeticQuote: '花窗滤旧梦，枫影照清池。',
-      cameraPos: [2.32, 1.65, 17.2],
-      lookAt: [0.5, 3.0, -4.5],
+      cameraPos: [0, 1.48, 16.25],
+      lookAt: [0.5, 2.2, -4.5],
       mode: 'framing',
     },
     {
@@ -2258,6 +2270,8 @@ function buildWujiaHuayuan(garden: GardenRecord): GardenBlueprint {
     ['tree_willow', -9.6, 4.2, '西岸垂柳', 1.12],
     ['tree_osmanthus', 4.8, -11.4, '洋楼老金桂', 1.15],
     ['tree_magnolia', 13.2, -1.8, '庭前白玉兰', 1.12],
+    ['tree_maple', 6.2, -3.4, '东庭丹枫', 1.14],
+    ['tree_plum', 6.4, 3.4, '旧庐红梅', 1.1],
     ['tree_maple', -1.8, -11.2, '西园红枫', 1.1],
     ['tree_plum', -13.6, 12.2, '茶梅红梅', 1.05],
     ['plant_banana', -3.2, 11.4, '花厅芭蕉', 1.02],
@@ -2333,8 +2347,8 @@ function buildWujiaHuayuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '跨界月洞框景',
       description: '立于西园清池东畔望穿花墙月洞门，东侧吴氏青砖洋楼与玉兰古木恰入画框。',
       poeticQuote: '一门分今古，石影伴红砖。',
-      cameraPos: [-2.4, 1.65, 1.0],
-      lookAt: [8.8, 3.2, -4.6],
+      cameraPos: [-0.55, 1.48, 1.0],
+      lookAt: [9.2, 2.3, 0.2],
       mode: 'framing',
     },
     {
@@ -2689,6 +2703,8 @@ function buildXingfuChansi(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', 7.4, 3.6, '空心白莲池', 1.16],
     ['lotus_pond', 10.2, 0.8, '潭心清涟', 1.06],
     ['tree_maple', -0.2, -1.6, '破龙涧古枫香', 1.24],
+    ['tree_maple', -4.2, 15.6, '山门丹枫', 1.14],
+    ['tree_plum', 3.8, 15.2, '曲径红梅', 1.12],
     ['tree_maple', -14.0, -3.5, '大殿古银杏', 1.3],
     ['tree_willow', 12.2, 0.4, '空心潭垂柳', 1.16],
     ['bamboo_grove', 14.8, 9.8, '后禅院幽篁', 1.24],
@@ -2773,8 +2789,8 @@ function buildXingfuChansi(garden: GardenRecord): GardenBlueprint {
       subtitle: '曲径通幽框景',
       description: '立于南门月洞望向破龙涧古径、枫竹山谷与大雄宝殿，还原常建唐诗原境。',
       poeticQuote: '潭影空人心，花木深禅院。',
-      cameraPos: [0, 1.65, 23.0],
-      lookAt: [-2.0, 2.6, -2.5],
+      cameraPos: [0, 1.48, 22.25],
+      lookAt: [-1.5, 2.2, -2.5],
       mode: 'framing',
     },
     {
@@ -2929,6 +2945,8 @@ function buildSongmeiXiaopu(garden: GardenRecord): GardenBlueprint {
     ['tree_pine', -10.5, -11.2, '北坡老松', 1.22],
     ['tree_plum', 1.8, -5.2, '东坡红梅', 1.18],
     ['tree_plum', -5.8, 2.8, '绿萼老梅', 1.15],
+    ['tree_plum', -11.6, -2.8, '柴扉红梅', 1.14],
+    ['tree_maple', -12.0, 2.6, '西坡秋枫', 1.12],
     ['tree_plum', 5.2, -1.5, '临水探梅', 1.12],
     ['tree_willow', 16.4, 10.8, '乡桥垂柳', 1.18],
     ['bamboo_grove', -17.6, 12.8, '慈竹丛', 1.2],
@@ -3007,8 +3025,8 @@ function buildSongmeiXiaopu(garden: GardenRecord): GardenBlueprint {
       subtitle: '西门框景 · 岁寒三友',
       description: '立于西墙月洞门前望入，王家山苍劲黑松与老梅坡及岁寒亭入画。',
       poeticQuote: '一窗收岁寒，松老梅先春。',
-      cameraPos: [-22.6, 1.65, 0],
-      lookAt: [-3.8, 3.2, -3.0],
+      cameraPos: [-22.2, 1.48, 0],
+      lookAt: [-3.8, 2.3, -2.2],
       mode: 'framing',
     },
     {
@@ -3167,6 +3185,8 @@ function buildFangtaYuan(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', -5.6, 7.6, '南池夏荷', 1.2],
     ['lotus_pond', 6.2, 8.2, '塔影荷湾', 1.18],
     ['tree_maple', 7.8, -6.4, '古城三宝·明代古银杏', 1.4],
+    ['tree_maple', -3.2, 15.6, '南池红枫', 1.2],
+    ['tree_plum', 3.4, 15.4, '塔影红梅', 1.16],
     ['tree_maple', -1.8, -17.6, '塔北霜枫', 1.18],
     ['tree_willow', -11.4, 8.8, '池西垂柳', 1.2],
     ['tree_willow', 11.4, 8.8, '池东垂柳', 1.2],
@@ -3248,8 +3268,8 @@ function buildFangtaYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门圆框宋塔九曲桥',
       description: '自南门月洞望入，九曲石桥横卧碧池，崇教兴福寺方塔与古银杏昂然矗立。',
       poeticQuote: '一窗涵宋韵，塔影照千年。',
-      cameraPos: [0, 1.65, 25.0],
-      lookAt: [0, 5.5, -5.5],
+      cameraPos: [0, 1.48, 23.75],
+      lookAt: [0, 2.9, -5.5],
       mode: 'framing',
     },
     {
@@ -3611,6 +3631,8 @@ function buildShijiantangChujingyuan(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', 6.8, -5.2, '微池荷叶', 0.72],
     ['lotus_pond', 7.2, -0.4, '池心游鱼', 0.7],
     ['tree_maple', 6.8, 4.6, '峭壁红枫', 1.04],
+    ['tree_maple', -3.2, 7.6, '门内秋枫', 0.98],
+    ['tree_plum', 3.2, 8.2, '锄经红梅', 0.96],
     ['tree_plum', 9.2, -5.8, '临池老蜡梅', 0.96],
     ['bamboo_grove', -10.6, -3.5, '凤尾竹', 1.02],
     ['bamboo_grove', 10.6, 6.2, '迎月修竹', 0.98],
@@ -3682,8 +3704,8 @@ function buildShijiantangChujingyuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '门洞框景 · 袖珍七要素',
       description: '站在“锄经园”精雕门洞前向内望去，曲廊幽径、峻峭石壁与花厅尽收一框。',
       poeticQuote: '一门藏世界，寸土见江南。',
-      cameraPos: [0, 1.65, 14.8],
-      lookAt: [-1.0, 2.1, -4.5],
+      cameraPos: [0, 1.48, 14.65],
+      lookAt: [-0.8, 2.0, -4.5],
       mode: 'framing',
     },
     {
@@ -3842,22 +3864,24 @@ function buildGengleTang(garden: GardenRecord): GardenBlueprint {
   addSeasonalComplements(b, [
     ['lotus_pond', -5.2, -3.8, '北池红莲', 1.16],
     ['lotus_pond', -4.8, 4.4, '南湾芙蕖', 1.12],
+    ['lotus_pond', -1.2, 2.0, '月门前池莲', 1.15],
     ['tree_pine', -6.8, 10.6, '古松轩百年老松', 1.3],
     ['tree_willow', -10.8, -4.4, '墨香池柳', 1.16],
     ['tree_plum', 1.6, -11.6, '池北老蜡梅', 1.12],
     ['tree_osmanthus', -9.2, -16.2, '后园老桂', 1.15],
     ['tree_maple', -13.6, 4.8, '环秀阁霜枫', 1.15],
-    ['tree_magnolia', 1.8, -3.5, '古紫藤', 1.1],
+    ['tree_maple', 3.4, 3.2, '临池丹枫', 1.14],
+    ['tree_magnolia', 3.4, -3.8, '古紫藤', 1.12],
     ['bamboo_grove', -16.8, -5.6, '墨香修竹', 1.18],
     ['bamboo_grove', 16.8, 13.6, '东宅翠竹', 1.14],
     ['plant_banana', 1.8, 12.6, '古松芭蕉', 1.04],
   ]);
 
-  b.add('lantern_stone', 2.4, 1.4);
+  b.add('lantern_stone', 2.4, -2.6);
   b.add('lantern_stone', -8.6, -4.2);
   b.add('lantern_stone', -4.6, -8.8);
   b.add('lantern_stone', -4.6, 8.8);
-  b.add('lantern_stone', 7.8, -0.4);
+  b.add('lantern_stone', 12.2, -1.8);
   b.add('stone_table', 1.6, 14.8);
   b.add('stone_table', 12.6, -1.2);
 
@@ -3921,10 +3945,10 @@ function buildGengleTang(garden: GardenRecord): GardenBlueprint {
     {
       name: '鸳鸯厅窗观荷池',
       subtitle: '月洞门框双阁荷影',
-      description: '自耕乐堂西侧月洞门框取西园荷池青石桥、环秀阁与古松苍影。',
+      description: '自耕乐堂西侧月洞门框取西园荷池青石桥、环秀阁与丹枫池莲。',
       poeticQuote: '一轩分两界，满窗荷气清。',
-      cameraPos: [8.4, 1.65, -0.4],
-      lookAt: [-8.5, 2.5, 2.0],
+      cameraPos: [7.55, 1.48, -0.4],
+      lookAt: [-7.8, 2.1, 1.2],
       mode: 'framing',
     },
     {
@@ -4359,8 +4383,8 @@ function buildLeishiBieshu(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门圆洞框别墅池亭',
       description: '立于庙堂巷南墙月洞门外，药圃方池与西侧雷氏青砖洋楼层叠入框。',
       poeticQuote: '济世药香传百代，清幽花木护重楼。',
-      cameraPos: [0, 1.65, 19.2],
-      lookAt: [-5.5, 3.0, -2.0],
+      cameraPos: [0, 1.48, 17.75],
+      lookAt: [-5.2, 2.4, -2.0],
       mode: 'framing',
     },
     {
@@ -4567,8 +4591,8 @@ function buildMoYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门框水墨方砚',
       description: '立于南墙月洞门外向北望去，端溪砚池、太湖石笔架三峰与润墨轩入画。',
       poeticQuote: '池作端溪砚，石为太湖毫。',
-      cameraPos: [2.32, 1.65, 17.2],
-      lookAt: [1.0, 2.2, -3.5],
+      cameraPos: [0, 1.48, 16.25],
+      lookAt: [0.8, 2.1, -3.5],
       mode: 'framing',
     },
     {
@@ -4623,7 +4647,7 @@ function buildGushiHuayuan(garden: GardenRecord): GardenBlueprint {
     coupletUpper: '传经世泽垂青史',
     coupletLower: '申巷清风拂画堂',
     rotation: 180,
-    scale: 0.98,
+    scale: 0.9,
     timberFinish: 'chestnut',
     visualVariant: 'courtyard_hall',
   });
@@ -4700,6 +4724,8 @@ function buildGushiHuayuan(garden: GardenRecord): GardenBlueprint {
     ['bamboo_grove', -12.2, -6.8, '西廊翠竹', 1.12],
     ['bamboo_grove', 12.2, -4.5, '东墙修竹', 1.1],
     ['tree_maple', 11.8, -11.8, '东北鸡爪槭', 1.05],
+    ['tree_maple', -3.2, 1.4, '清池红枫', 1.04],
+    ['tree_plum', 3.4, -7.2, '曲池红梅', 1.02],
     ['plant_banana', -6.2, 7.6, '正厅芭蕉', 0.98],
     ['tree_pine', 6.5, 7.6, '前院罗汉松', 1.05],
   ]);
@@ -4771,8 +4797,8 @@ function buildGushiHuayuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '内院月洞门框景',
       description: '自申庄砖雕门洞望入，L形清池拱桥、太湖立峰与申庄清韵亭入框成画。',
       poeticQuote: '半廊收瘦石，一窗锁幽芳。',
-      cameraPos: [0, 1.65, 8.5],
-      lookAt: [6.5, 2.4, -7.5],
+      cameraPos: [0, 1.48, 7.05],
+      lookAt: [3.2, 2.1, -6.8],
       mode: 'framing',
     },
     {
@@ -4977,8 +5003,8 @@ function buildShuangtayingYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门圆洞框取镜池双塔',
       description: '立于南墙月洞门外越过庭院与低矮北垣花窗望向罗汉院双塔方位。',
       poeticQuote: '千载双峰浮碧水，一轩明月照清波。',
-      cameraPos: [2.32, 1.65, 16.8],
-      lookAt: [1.2, 3.8, -10.0],
+      cameraPos: [4.2, 1.56, 16.15],
+      lookAt: [4.2, 2.8, -10.0],
       mode: 'framing',
     },
     {
@@ -5034,7 +5060,7 @@ function buildZhanshiHuayuan(garden: GardenRecord): GardenBlueprint {
     coupletUpper: '明德传家承徽韵',
     coupletLower: '闾邱深巷挹姑苏',
     rotation: 180,
-    scale: 1.0,
+    scale: 0.9,
     timberFinish: 'chestnut',
     visualVariant: 'courtyard_hall',
     architecturalNote: d.structDesc(0, '木构端庄厚实，体现徽苏商儒世家持重之风。'),
@@ -5128,6 +5154,7 @@ function buildZhanshiHuayuan(garden: GardenRecord): GardenBlueprint {
     ['bamboo_grove', -12.0, 2.2, '西壁修竹', 1.12],
     ['bamboo_grove', 12.2, -2.5, '东墙翠竹', 1.1],
     ['tree_maple', 12.0, -11.8, '东北红枫', 1.06],
+    ['tree_maple', -3.0, 1.4, '藏春丹枫', 1.04],
     ['tree_plum', 9.8, 4.2, '塘畔蜡梅', 1.02],
   ]);
 
@@ -5197,8 +5224,8 @@ function buildZhanshiHuayuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '备弄圆洞框藏春池',
       description: '立于备弄圆洞园门前北望，青石小桥、黄石湖峰与百年罗汉松入框成画。',
       poeticQuote: '一洞穿深巷，满园藏好春。',
-      cameraPos: [0, 1.65, 8.5],
-      lookAt: [5.5, 2.2, -4.5],
+      cameraPos: [0, 1.48, 7.05],
+      lookAt: [3.2, 2.0, -5.2],
       mode: 'framing',
     },
     {
@@ -5344,6 +5371,8 @@ function buildTangyinGuju(garden: GardenRecord): GardenBlueprint {
     ['tree_plum', 10.6, -5.6, '桃池春色·东', 1.16],
     ['tree_plum', 12.2, 6.2, '仙馆碧桃', 1.15],
     ['tree_plum', 11.8, 12.6, '南岸红桃', 1.12],
+    ['tree_plum', -4.2, 12.8, '月门红桃', 1.16],
+    ['tree_maple', 3.6, 13.4, '桃坞丹枫', 1.14],
     ['tree_magnolia', 2.2, -10.4, '梦墨春兰', 1.12],
     ['tree_willow', -11.4, -6.2, '池西垂柳', 1.16],
     ['tree_willow', 11.8, 1.2, '池东垂柳', 1.14],
@@ -5423,8 +5452,8 @@ function buildTangyinGuju(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门月洞框双荷梦墨堂',
       description: '立于南墙月洞门外向北望去，双荷花池石拱桥、绯红桃林与梦墨堂层叠入框。',
       poeticQuote: '窗外桃花坞，池边梦墨人。',
-      cameraPos: [2.3, 1.65, 21.5],
-      lookAt: [-1.0, 2.2, -4.5],
+      cameraPos: [0, 1.48, 20.75],
+      lookAt: [-0.6, 2.1, -4.5],
       mode: 'framing',
     },
     {
@@ -5571,6 +5600,8 @@ function buildYuZhuang(garden: GardenRecord): GardenBlueprint {
     ['tree_plum', 1.2, 11.6, '范村遗梅', 1.08],
     ['tree_osmanthus', -0.4, -9.6, '觉庵丹桂', 1.12],
     ['tree_maple', 8.4, -14.4, '碑廊红枫', 1.1],
+    ['tree_maple', 9.2, 3.6, '东庭丹枫', 1.12],
+    ['tree_plum', 9.6, -4.6, '池畔红梅', 1.08],
     ['tree_pine', 11.4, -2.2, '内院古松', 1.12],
     ['bamboo_grove', 14.2, -11.4, '碑廊修竹', 1.12],
     ['plant_banana', 3.4, 12.2, '金石斋芭蕉', 1.0],
@@ -5643,8 +5674,8 @@ function buildYuZhuang(garden: GardenRecord): GardenBlueprint {
       subtitle: '东门穿园借石湖框景',
       description: '自东墙渔庄月洞门西望，内池青石拱桥与觉庵主厅之后即是浩渺石湖烟波。',
       poeticQuote: '窗纳千顷碧，塔浮一湖烟。',
-      cameraPos: [18.5, 1.65, 0],
-      lookAt: [-6.5, 2.4, -2.5],
+      cameraPos: [17.75, 1.48, 0],
+      lookAt: [-6.5, 2.2, -1.8],
       mode: 'framing',
     },
     {
@@ -5813,6 +5844,7 @@ function buildGusongYuan(garden: GardenRecord): GardenBlueprint {
     ['lotus_pond', -9.4, -2.5, '松池夏荷', 1.2],
     ['lotus_pond', -2.8, 7.6, '曲桥莲影', 1.15],
     ['tree_maple', -13.8, 4.5, '池西霜枫', 1.18],
+    ['tree_maple', -5.6, -6.2, '古松霜枫', 1.16],
     ['tree_willow', -12.6, 5.8, '曲池垂柳', 1.16],
     ['tree_osmanthus', 2.2, 14.2, '水榭金桂', 1.15],
     ['tree_plum', -0.5, -12.2, '北院红梅', 1.12],
@@ -5822,11 +5854,11 @@ function buildGusongYuan(garden: GardenRecord): GardenBlueprint {
     ['plant_banana', 1.8, 11.4, '水榭芭蕉', 1.05],
   ]);
 
-  b.add('lantern_stone', 2.5, -4.5);
+  b.add('lantern_stone', 1.8, -4.8);
   b.add('lantern_stone', -5.8, 10.6);
   b.add('lantern_stone', -10.8, 5.2);
   b.add('lantern_stone', -3.4, 2.2);
-  b.add('lantern_stone', 8.4, -2.4);
+  b.add('lantern_stone', 13.4, 4.6);
   b.add('lantern_stone', -8.8, -11.8);
   b.add('stone_table', 1.5, -1.5);
   b.add('stone_table', 12.2, 3.2);
@@ -5893,8 +5925,8 @@ function buildGusongYuan(garden: GardenRecord): GardenBlueprint {
       subtitle: '古松园月门框古松',
       description: '自前宅隔墙“古松园”月洞门望去，五百年古罗汉松虬枝与碧池双层复廊入画。',
       poeticQuote: '登廊平松盖，一窗涵五百春。',
-      cameraPos: [8.4, 1.65, -2.4],
-      lookAt: [-5.5, 3.2, -1.5],
+      cameraPos: [7.55, 1.48, -2.4],
+      lookAt: [-5.5, 2.35, -1.5],
       mode: 'framing',
     },
     {
@@ -6331,6 +6363,8 @@ function buildHanshanBieye(garden: GardenRecord): GardenBlueprint {
     ['tree_pine', -16.8, -15.2, '法螺古松', 1.24],
     ['tree_maple', -4.2, -6.2, '瀑畔古枫香', 1.26],
     ['tree_maple', 12.2, 2.2, '天平麓红枫', 1.22],
+    ['tree_maple', -3.4, 15.6, '潭畔红枫', 1.2],
+    ['tree_plum', 3.4, 15.6, '寒山红梅', 1.16],
     ['tree_willow', -12.6, 4.6, '寒泉垂柳', 1.12],
     ['bamboo_grove', -15.8, -9.5, '峡谷野竹', 1.24],
     ['bamboo_grove', 18.8, -7.8, '东崖翠竹', 1.2],
@@ -6407,8 +6441,8 @@ function buildHanshanBieye(garden: GardenRecord): GardenBlueprint {
       subtitle: '南门月洞框千尺雪瀑',
       description: '自南门月洞门北望，寒泉碧潭、石拱桥听雪阁与千尺雪黄石悬崖宏阔入画。',
       poeticQuote: '一阁听飞雪，寒山万古清。',
-      cameraPos: [0, 1.65, 25.0],
-      lookAt: [-2.5, 3.8, -9.5],
+      cameraPos: [0, 1.48, 23.75],
+      lookAt: [-2.2, 2.6, -9.5],
       mode: 'framing',
     },
     {
@@ -6559,6 +6593,8 @@ function buildShifoSi(garden: GardenRecord): GardenBlueprint {
     ['bamboo_grove', -16.8, 6.8, '黄墙竹影', 1.18],
     ['bamboo_grove', 16.8, -5.8, '茶磨翠竹', 1.16],
     ['tree_maple', 8.4, -5.8, '寺前古银杏', 1.28],
+    ['tree_maple', -4.2, 13.8, '放生池红枫', 1.16],
+    ['tree_plum', 4.4, 13.8, '禅门红梅', 1.14],
     ['tree_willow', -9.2, 8.6, '镜湖垂柳', 1.16],
     ['tree_osmanthus', -9.2, 13.4, '山门丹桂', 1.14],
     ['tree_plum', 10.4, 12.6, '冬红山茶梅', 1.1],
@@ -6634,8 +6670,8 @@ function buildShifoSi(garden: GardenRecord): GardenBlueprint {
       subtitle: '山门月洞框石佛山寺',
       description: '立于南门月洞前北望，半月放生池中轴石拱桥与依茶磨山崖而起之石佛大殿尽收一框。',
       poeticQuote: '黄墙竹影静，山石鉴禅心。',
-      cameraPos: [2.3, 1.65, 21.5],
-      lookAt: [-0.4, 3.4, -4.6],
+      cameraPos: [0, 1.48, 20.75],
+      lookAt: [-0.4, 2.4, -4.6],
       mode: 'framing',
     },
     {

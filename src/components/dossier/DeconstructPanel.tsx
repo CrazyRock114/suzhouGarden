@@ -161,6 +161,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
               onClick={onClose}
               className="rounded-lg border border-[#2E3A42]/16 bg-[#FBF9F4] p-1 text-[#2E3A42] hover:bg-[#181F26] hover:text-white lg:hidden"
               aria-label="关闭拆解面板"
+              title="关闭拆解面板"
             >
               <X className="h-4 w-4" />
             </button>
@@ -172,23 +173,29 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
         {/* 1. Six-Layer Vertical Explosion */}
         <section className="rounded-xl border border-[#2E3A42]/14 bg-[#FBF9F4] p-3.5">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-serif-sc text-xs font-bold text-[#181F26]">
+            <label
+              htmlFor="deconstruct-layer-explosion"
+              className="flex items-center gap-1.5 font-serif-sc text-xs font-bold text-[#181F26]"
+            >
               <Layers className="h-3.5 w-3.5 text-[#A9382C]" />
               六层空间竖向爆裂展开
-            </span>
+            </label>
             <span className="rounded bg-[#A9382C]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#A9382C]">
               {Math.round(deconstruct.layerExplosion * 100)}%
             </span>
           </div>
 
           <input
+            id="deconstruct-layer-explosion"
+            name="deconstruct-layer-explosion"
             type="range"
             min={0}
             max={100}
             value={Math.round(deconstruct.layerExplosion * 100)}
             onChange={(e) => onSetLayerExplosion(Number(e.target.value) / 100)}
             className="garden-slider mt-3 w-full"
-            aria-label="六层竖向爆裂程度"
+            aria-label="六层空间竖向爆裂展开程度"
+            title="调节六层空间竖向爆裂展开程度"
           />
 
           <div className="mt-2.5 grid grid-cols-3 gap-1.5">
@@ -259,6 +266,8 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleLayerVisibility(layer.id)}
+                      aria-label={visible ? `隐藏${layer.label}图层` : `显示${layer.label}图层`}
+                      aria-pressed={visible}
                       className={`rounded-md p-1.5 transition-colors ${
                         visible
                           ? 'bg-[#181F26] text-[#F6F2E9]'
@@ -276,8 +285,15 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
 
                   {visible && (
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="text-[10px] text-[#6E787B]">透明</span>
+                      <label
+                        htmlFor={`deconstruct-opacity-${layer.id}`}
+                        className="text-[10px] text-[#6E787B]"
+                      >
+                        透明
+                      </label>
                       <input
+                        id={`deconstruct-opacity-${layer.id}`}
+                        name={`deconstruct-opacity-${layer.id}`}
                         type="range"
                         min={15}
                         max={100}
@@ -286,7 +302,8 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                           onSetLayerOpacity(layer.id, Number(e.target.value) / 100)
                         }
                         className="garden-slider flex-1"
-                        aria-label={`${layer.label}透明度`}
+                        aria-label={`${layer.label}图层透明度`}
+                        title={`调节${layer.label}图层透明度`}
                       />
                       <span className="w-8 text-right font-mono text-[10px] text-[#2E3A42]">
                         {Math.round(opacity * 100)}%
@@ -324,6 +341,10 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
           {/* Building Quick Picker */}
           <div className="mt-2.5">
             <select
+              id="deconstruct-building-select"
+              name="deconstruct-building-select"
+              aria-label="选择园内构筑进行单体解剖"
+              title="选择园内构筑进行单体解剖"
               value={deconstruct.selectedElementId ?? ''}
               onChange={(e) => onSelectElement(e.target.value || null)}
               className="w-full rounded-lg border border-[#2E3A42]/18 bg-[#F6F2E9] px-2.5 py-2 text-xs text-[#181F26] outline-none focus:border-[#A9382C]"
@@ -367,12 +388,19 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
               {/* Single-Building Explode Slider */}
               <div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#2E3A42]">单体构件拉升分解</span>
+                  <label
+                    htmlFor="deconstruct-building-explode"
+                    className="text-[#2E3A42]"
+                  >
+                    单体构件拉升分解
+                  </label>
                   <span className="font-mono font-semibold text-[#A9382C]">
                     {Math.round(deconstruct.buildingDissection.explode * 100)}%
                   </span>
                 </div>
                 <input
+                  id="deconstruct-building-explode"
+                  name="deconstruct-building-explode"
                   type="range"
                   min={0}
                   max={100}
@@ -383,7 +411,8 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
                     })
                   }
                   className="garden-slider mt-1.5 w-full"
-                  aria-label="单体构件拉升分解"
+                  aria-label="单体建筑构件拉升分解程度"
+                  title="调节单体建筑构件拉升分解程度"
                 />
               </div>
 

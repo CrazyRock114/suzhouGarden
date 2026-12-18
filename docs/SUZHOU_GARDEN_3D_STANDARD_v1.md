@@ -1,17 +1,17 @@
-# 苏州园林程序化三维缩尺营造工作规范与验收标准 v1.2
+# 苏州园林程序化三维缩尺营造工作规范与验收标准 v1.3
 
-> **文档编号**：SZGM-3D-STD-v1.2  
-> **基准样板**：拙政园 (`zhuozhengyuan` · R7.1 基准样板 `828d0b5` · R8 百八园盲审升级 · R9 客观保真与透明化升级)  
+> **文档编号**：SZGM-3D-STD-v1.3  
+> **基准样板**：拙政园 (`zhuozhengyuan` · R7.1 基准样板 `828d0b5` · R8 百八园盲审 · R9–R12 性能/世遗定制/旧化 PBR 升级 · R13–R14 全天候物理光影与纯构件覆验升级)  
 > **适用范围**：「苏州园林博览馆」全部 **108 座**《苏州园林名录》（第一至四批）官方园林的程序化三维缩尺蓝图、交互式三维建筑/假山/花木渲染管线，以及 DIY 造园工坊基础模板  
-> **执行载体**：[`src/engine/blueprintBuilder.ts`](../src/engine/blueprintBuilder.ts)（自动规范化器 `enforceGoldStandard` + 合规审计器 `auditGardenAgainstStandard`，代码内规范版本号 `GOLD_STANDARD_VERSION = '1.1'`）、[`scripts/audit-fidelity.mjs`](../scripts/audit-fidelity.mjs)（`npm run audit:fidelity` 外部客观保真审计脚本）、[`src/engine/architectureModels.ts`](../src/engine/architectureModels.ts)、[`src/engine/volumetricRockery.ts`](../src/engine/volumetricRockery.ts)、[`src/engine/realisticFlora.ts`](../src/engine/realisticFlora.ts)、[`src/engine/GardenSceneEngine.ts`](../src/engine/GardenSceneEngine.ts)
+> **执行载体**：[`src/engine/blueprintBuilder.ts`](../src/engine/blueprintBuilder.ts)（自动规范化器 `enforceGoldStandard` + 合规审计器 `auditGardenAgainstStandard`，代码内规范版本号 `GOLD_STANDARD_VERSION = '1.1'`）、[`scripts/audit-fidelity.mjs`](../scripts/audit-fidelity.mjs)（`npm run audit:fidelity` 静态合规与纯构件覆盖审计脚本）、[`scripts/audit-matrix-probe.mjs`](../scripts/audit-matrix-probe.mjs)（`npm run audit:matrix` 全天候 64 状态 WebGL 探针回归脚本）、[`src/engine/architectureModels.ts`](../src/engine/architectureModels.ts)、[`src/engine/volumetricRockery.ts`](../src/engine/volumetricRockery.ts)、[`src/engine/realisticFlora.ts`](../src/engine/realisticFlora.ts)、[`src/engine/GardenSceneEngine.ts`](../src/engine/GardenSceneEngine.ts)
 
 ---
 
 ## 0. 总则、诚实定位与体系架构
 
-> **诚实定位声明（v1.2 修订）**：  
-> 本规范 **S1–S8** 为「**程序化三维缩尺营造工程规范与内部空间自洽验收标准**」，面向基于香山帮传统营造法式的 35 类参数化古典构件缩尺建模体系，旨在确保全库 108 座园林在空间逻辑、桥梁落岸、零穿模、机位无遮挡、匾联文化归属与 WebGL 渲染稳健性上达到博物馆展陈级工程品质。  
-> **S1–S8 绝不构成 1:1 激光点云测绘、倾斜摄影实景或照片级数字孪生（Photogrammetry / Digital Twin）宣称**；关于模型占地缩尺比、真实历史数据一致性、世界遗产九园官方核心景点覆盖率及真实高分屏性能指标，由本版新增的 **S9 外部客观保真与性能硬指标** 独立量化，并通过 `npm run audit:fidelity` 全量公开复核。
+> **诚实定位声明（v1.2–v1.3）**：  
+> 本规范 **S1–S8** 为「**程序化三维缩尺营造工程规范与内部空间自洽验收标准**」，面向基于香山帮传统营造法式的 35 类参数化古典构件与 9 类定制地标单体缩尺建模体系，旨在确保全库 108 座园林在空间逻辑、桥梁落岸、零穿模、机位无遮挡、匾联文化归属与 WebGL 渲染稳健性上达到博物馆展陈级工程品质。  
+> **S1–S8 绝不构成 1:1 激光点云测绘、倾斜摄影实景或照片级数字孪生（Photogrammetry / Digital Twin）宣称**；关于模型占地缩尺比、真实历史数据一致性、世界遗产九园纯三维构件级官方核心景点覆盖率、真实高分屏性能指标及全天候 64 状态光影物理一致性，由 **S9 外部客观保真、性能与全天候物理硬指标** 独立量化，并通过 `npm run audit:fidelity` 与 `npm run audit:matrix` 双 CLI 全量公开复核。
 
 ### 0.1 蓝图构建与合规护栏流水线
 
@@ -28,7 +28,7 @@
   └─ 7. attachDossierCouplets()             [S7]       自动挂接园林志正宗匾额与楹联（当代几何馆除外）
 ```
 
-> **零漂移原则**：`enforceGoldStandard()` 具备严格幂等性与无侵入性——凡已满足本规范的精工样板（如 R7.1 拙政园），规范化器不得对其地形格网、构件坐标、高程或机位产生任何漂移（`0` 字节差异）。
+> **零漂移原则**：`enforceGoldStandard()` 具备严格幂等性与无侵入性——凡已满足本规范的精工样板，规范化器不得对其地形格网、构件坐标、高程或机位产生任何漂移（`0` 字节差异）。
 
 ### 0.2 坐标系与旋转约定
 
@@ -99,12 +99,13 @@
 
 1. **厅堂与书轩 (`hall_main` / `hall_mandarin` / `study` / `waterside_lounge`)**：
    - 青石须弥座/台明 + 阶梯踏跺 + 垂带石栏；遵循香山帮奇数开间法式（三开间 / 五开间），正立面居中「明间」敞开对应踏跺台阶，严禁中柱或裙板挡门；
-   - 圆柱磉墩 + 斗栱/雀替 (`addQueti`) + 月梁 (`addCrescentBeam`) + 立体木框格心挂落 (`addFramedGualuo`)；
+   - 圆柱磉墩 + 斗栱/雀替 (`addQueti`) + 月梁 (`addCrescentBeam`) + 立体木框格心挂落 (`addFramedGualuo`) + 厅堂内部条案/宫灯/山水画屏暖光内景；
    - 正立面隔扇门窗 + 两侧山墙支摘窗 + 屋顶歇山/硬山/卷棚曲面瓦垄 + 翘角吻兽 + 山花博风板/悬鱼/苏式马头墙；
-   - 府第、会馆、祠堂与古宅类园林按真实形制启用 `courtyard_hall` 大气院落厅堂变体，重檐承重台座稳固嵌接下檐屋脊，二层木柱直接落坐木质平座/承重梁（严禁二层出现悬空于瓦面之上的灰石柱础）。
-2. **楼阁与石舫 (`tower` / `stone_boat`)**：
+   - 府第、会馆、祠堂与古宅类园林按真实形制启用 `courtyard_hall` / `carved_atrium_hall` / `nanmu_hall` / `blue_glass_mandarin` 等专属变体，重檐承重台座稳固嵌接下檐屋脊，二层木柱直接落坐木质平座/承重梁（严禁二层出现悬空于瓦面之上的灰石柱础）。
+2. **楼阁、石舫与定制地标 (`tower` / `stone_boat` / 9 类专属地标变体)**：
    - 楼阁二层须具备完整悬挑平座阳台、周圈鹅颈/寻杖栏杆、落地木柱座、重檐飞角与二层隔扇花窗（如见山楼、明瑟楼、冠云楼）；
-   - 石舫须具备船尾泊岸、船首探水之立体石雕船体、前敞亭、中花厅、后二层澄观楼与挂落花灯（如拙政园香洲）。
+   - 石舫须具备船尾泊岸、船首探水之立体石雕船体、前敞亭、中花厅、后二层澄观楼与挂落花灯（如拙政园香洲）；
+   - 定制地标涵盖四柱三间石牌坊 (`stone_paifang`)、民国青砖拱廊洋楼 (`republican_villa`)、古紫藤花架 (`wisteria_arbor`)、雕花楼倒挂花篮厅堂 (`carved_atrium_hall`)、江南古塔 (`suzhou_pagoda`) 等。
 3. **体积假山 (`volumetricRockery.ts`)**：
    - 全部太湖石峰、洞壑、黄石假山、须弥座基座及散置石须深锚入地 `y <= -0.18m`，杜绝洞腿、外挑石脚或基座边角在斜坡/铺装上悬空；
    - 太湖石峰与洞壑采用 3D Surface-Nets 等值面体积雕琢工艺，呈现「瘦、皱、漏、透」多孔溶蚀造型与自然温润风化银灰石灰岩 PBR 材质（抑制正午强光粉白过曝）；
@@ -160,9 +161,9 @@
 
 ### 5.1 机位配置与层次构图
 
-1. **数量与类型门槛**：每座园林必须提供 **`>= 3` 个**策划机位（推荐 3–6 个），涵盖：
+1. **数量与类型门槛**：每座园林必须提供 **`>= 3` 个**策划机位（推荐 4–8 个），涵盖：
    - **主轴全景/临池对景** (`viewpoint`)：清晰呈现「前景驳岸/荷柳 — 中景拱桥/水亭 — 后景厅堂/游廊/假山 — 远景姑苏屋脊/借景古塔」四层景深；
-   - **经典洞门/花窗框景** (`framing`)：至少包含 1 个近人眼高（`y ≈ 1.45–1.75m`）透过满月门、海棠门或花窗框收主景的经典构图；
+   - **经典洞门/花窗框景** (`framing`)：至少包含 1 个近人眼高（`y ≈ 1.45–1.75m`）透过满月门、海棠门或花窗框收主景的经典构图，且控制适当退距使园内活景（含四季落叶乔木或荷塘）占据有效画幅，避免粉墙占满视野导致四季变化微弱；
    - **特色地标近观或制高俯瞰** (`viewpoint`)：如拱桥低角度满月倒影特写、石舫水廊或楼阁全景鸟瞰。
 2. **零遮挡视锥约束**：
    - 相机高度须高于地表 `max(0.55m, groundY + 0.45m)`；
@@ -187,7 +188,7 @@
 1. **古城民居天际线（城市园林）**：非山地园林在围墙外 `7.6m–20.2m` 处无缝生成双排错落姑苏粉墙黛瓦民居集群（单层 `3.25–3.80m`、二层 `4.35–5.30m`、带步步高升苏式马头墙与里弄粉墙，低于 `20m+` 远景古塔且留出约 10% 庭院林隙与外河水道缺口）。苏博北粉墙外侧保持纯净翠林，维持贝聿铭「以壁为纸」构图。
 2. **山林绿岭与古镇地理边界（杜绝现代摩天楼穿帮）**：天平山、虎丘、灵岩山、穹窿山等山地园林园外以连绵苍翠丘陵林冠自然衔接；苏州工业园区「东方之门 / 金鸡湖现代天际线」**严格限定于姑苏区/工业园区 `<= 10km` 城市视线范围内**，严禁出现在吴江、同里、常熟、太仓、昆山、张家港、周庄、甪直、木渎、东山、西山等古镇与山水园林背景中。
 3. **外延地裙零漏光**：园外地坪裙边 (`outerApronMesh`) 紧贴围墙底脚向外平滑延展并融入江南淡霭雾效，做到 `0` 墙脚漏光、`0` 水池底部穿帮。
-4. **六层垂直拆解联动**：当用户开启建筑/园林 6 层垂直爆炸拆解或隐藏植物层时，`backdropForestGroup`（含古城民居与围墙外林冠）自动洁净隐藏，不干扰内部空间结构剖析。
+4. **六层垂直拆解联动**：当用户开启建筑/园林 6 层垂直爆炸拆解或隐藏植物层时，`backdropForestGroup`（含古城民居与围墙外林冠）与 `borrowedSceneryGroup` 自动洁净隐藏，不干扰内部空间结构剖析。
 
 ---
 
@@ -211,61 +212,94 @@
 
 1. **编译、类型与打包零告警**：
    - `npx tsc --noEmit` 必须 `0` 错误；
-   - `npm run build`（Vite 生产构建，`chunkSizeWarningLimit: 500`）必须 **`0` 错误、`0` 条 chunk 超限警告**（所有 JS 分块严格 `< 500 kB`，引擎按架构/假山/花木/纹理/核心/蓝图职责分块均 `< 450 kB`）。
+   - `npm run build`（Vite 生产构建，`chunkSizeWarningLimit: 500`）必须 **`0` 错误、`0` 条 chunk 超限警告、`0` 条空分块提示**（所有 JS 分块严格 `< 500 kB`，引擎按架构/假山/花木/纹理/核心/蓝图职责分块均 `< 450 kB`）。
 2. **渲染零报错**：运行时 `gl.getError() === 0`，Console 零未捕获异常与 shader 编译警告。
-3. **显存与资源零泄漏**：在四季/晨昏/雨雪天气连续切换及造园工坊笔刷涂绘压力测试下，几何体增量 `geoDelta === 0`、纹理增量 `texDelta === 0`（共享几何体与材质缓存通过统一清理器彻底释放）。
-4. **渲染合批**：园外古城民居按材质合并为 4 个静态 Draw Call、园外林冠与树干采用 `InstancedMesh` 批处理、每株精细树木骨架合并为 1 Draw Call、平面水镜反射贴图复用持久 RenderTarget。
+3. **显存与资源零泄漏**：在跨园连续切换、四季/晨昏/雨雪天气连续切换及造园工坊笔刷涂绘压力测试下，几何体、纹理与 FBO 增量均保持 `delta === 0`（共享几何体与材质缓存通过统一清理器彻底释放）。
+4. **渲染合批与错峰阴影缓存**：通过静态分层合批（layer batching）、错峰 CSM 阴影缓存、Reflector 剔除远景与微构件、首页 `previewMode` 与离屏 `IntersectionObserver` 暂停，保障高分屏实时流畅帧率。
 
 ---
 
-## S9. 外部客观保真、数据一致与无障碍硬指标（v1.2 新增）
+## S9. 外部客观保真、数据一致、性能与全天候物理硬指标（v1.2–v1.3）
 
-为避免「仅靠内部自检指标自证其善」的评价盲区，v1.2 新增 **S9 外部客观保真与工程质量硬指标**，全部由外部权威数据源与自动化命令行审计独立约束：
+为避免「仅靠内部自检指标自证其善」的评价盲区，S9 通过外部权威数据源、客观保真 CLI（`npm run audit:fidelity`）与全天候 WebGL 像素探针 CLI（`npm run audit:matrix`）进行独立硬门禁约束：
 
 ### 9.1 官方基础数据一致性
 
-1. **权威口径对齐**：全部 108 座园林的批次、区县、官方占地面积（`areaSqm`）、创建年代（`era`）及档案文字，均严格对照苏州市园林和绿化管理局官方《苏州园林名录》（第一至四批）与权威地方志逐项核校；正文叙事严禁与结构化 `areaSqm` / `era` 矛盾或夸大虚构。
-2. **勘误与审计可追溯**：全部基础数据核校明细、参考图源归属及 R8 百八园盲审分级记录均公开留档于 [`docs/DATA_SOURCES_AND_AUDIT.md`](./DATA_SOURCES_AND_AUDIT.md)，供任何第三方审阅复核。
+1. **权威口径对齐**：全部 108 座园林的批次、区县、官方占地面积（`areaSqm`）、创建年代（`era`，完整覆盖 `三国 / 南北朝 / 宋 / 元 / 明 / 清 / 民国 / 现代`）及档案文字，均严格对照苏州市园林和绿化管理局官方《苏州园林名录》（第一至四批）与权威地方志逐项核校；正文叙事严禁与结构化 `areaSqm` / `era` 矛盾或夸大虚构。
+2. **勘误与审计可追溯**：全部基础数据核校明细、参考图源归属及百八园盲审分级记录均公开留档于 [`docs/DATA_SOURCES_AND_AUDIT.md`](./DATA_SOURCES_AND_AUDIT.md)，供第三方审阅复核。
 
 ### 9.2 模型占地缩尺比与真实边界透明化
 
 1. **客观计算公式**：每座园林 3D 蓝图的物理模型占地面积定义为：
    $$\mathrm{modelAreaSqm} = (\mathrm{gridSize} \times \mathrm{cellSize})^2, \quad \mathrm{scaleRatioPct} = \frac{\mathrm{modelAreaSqm}}{\mathrm{areaSqm}} \times 100\%$$
-   （如拙政园 `34 × 1.5m = 51m`，模型占地 `2,601㎡` / 官方 `45,790㎡` ≈ `5.7%`；袖珍园林如残粒园、芥舟园模型格网大于实园面积，标注为 `1:1+ 展陈格网`）。
+   （例如：拙政园 `44×44` 三园扩建，边长 `66m`，模型占地 `4,356㎡` / 官方 `45,790㎡` ≈ `9.51%`；留园 `38×38` 四区扩建，模型占地 `3,249㎡` / 官方 `20,390㎡` ≈ `15.93%`；全库 108 园模型总占地 `169,218㎡` / 官方总面积 `1,244,762㎡` ≈ `13.59%`；袖珍园林如残粒园、芥舟园模型格网大于实园面积，标注为 `1:1+ 展陈格网`）。
 2. **UI 与 CLI 双重显式披露**：在 3D 沉浸页、八维图志页及 `npm run audit:fidelity` 输出中必须显式展示模型占地与官方实园面积的缩尺关系，不得隐瞒缩尺事实或宣传为 1:1 实景扫描。
 
-### 9.3 世遗九园官方核心景点覆盖率追踪
+### 9.3 世遗九园纯三维构件级官方景点覆盖率
 
-1. **权威景点基线**：以 [`src/data/officialLandmarks.ts`](../src/data/officialLandmarks.ts) 中依据苏州市发改委/园林局公开文件整理的 **世界文化遗产九大名园官方核心景点清单**（含拙政园东/中/西三部 23 处核心景点，以及留园、网师园、环秀山庄、沧浪亭、狮子林、艺圃、耦园、退思园权威名录）为外部对照基线。
-2. **自动化覆盖审计**：`npm run audit:fidelity` 自动比对每座世遗园林蓝图内的构筑名称、匾额题字、经典机位与官方清单的匹配度，如实输出「已匹配景点」与「尚未涵盖景点」及覆盖百分比，作为后续蓝图精修的客观依据。
+1. **权威景点基线**：以 [`src/data/officialLandmarks.ts`](../src/data/officialLandmarks.ts) 中依据苏州市发改委/园林局公开文件整理的 **世界文化遗产九大名园 118 处官方核心景点清单**（含拙政园东/中/西三部 23 处核心景点，及留园 16、网师园 13、环秀山庄 8、沧浪亭 11、狮子林 13、艺圃 10、耦园 12、退思园 12）为外部对照基线。
+2. **纯三维构件级强校验（v1.3 升级）**：`npm run audit:fidelity` 严格区分 **`elementMatched`（命中真实 3D 构件 `bp.elements` 的 `name` / `plaqueText` / `label`）** 与 **`viewpointOnly`（仅在机位标题/副标题提及而无对应 3D 实体）**；在 `--strict` 模式下强制要求 **`viewpointOnlyCount === 0`**，确保世遗九园达到 **118 / 118（100%）纯三维构件级客观覆盖**，杜绝以机位命名充当实景构筑。
 
 ### 9.4 真实高分屏（Retina `@2x`）性能预算与无障碍门禁
 
 | 硬指标类别 | 量化目标 / 门禁 | 验证手段 |
 |---|---|---|
-| TypeScript & Vite 构建 | `0` TS 错误、`0` Vite 告警（全部分块 `< 500 kB`） | `npx tsc --noEmit && npm run build` |
-| 108 园内部规范自洽 | `108 / 108 PASS`（`vp1WallBlockedIssues === 0` 等全部 S1–S7 门禁） | `npm run audit:fidelity -- --strict` |
-| 桌面端 / 移动端无障碍（含 `390×844`） | 全页面无名按钮数 `=== 0`（每个图标/响应式按钮均具备中文 `aria-label` 与 `title`）、零水平溢出 | Playwright Accessibility Tree & Viewport 检查 |
-| 真实 Retina `@2x` WebGL 渲染预算 | 单帧 `draw calls < 600`、`triangles < 1,000,000`；分别如实报告默认模式与 `高画质`（SSAO + Bloom）帧率 | `renderer.info.render` 遥测与真机/高 DPI 压测 |
+| TypeScript & Vite 构建 | `0` TS 错误、`0` Vite `>500 kB` 告警、`0` 空分块 | `npx tsc --noEmit && npm run build` |
+| 108 园内部规范与纯构件覆盖 | `108 / 108 PASS`、`vp1WallBlockedIssues === 0`、`viewpointOnlyCount === 0` | `npm run audit:fidelity -- --strict` |
+| 桌面端 / 移动端无障碍（含 `390×844`） | 全页面无名按钮 `=== 0`、无标签滑块/表单控件 `=== 0`、零水平溢出（`scrollWidth <= clientWidth`） | Playwright Accessibility Tree & Viewport 检查 |
+| 真实 Retina `@2x` WebGL 渲染预算 | 单帧 `draw calls < 600`（默认与高画质模式均满足）、`triangles < 1,000,000`（含高画质 `1024px` 平面反射 + SSAO/Bloom） | `renderer.info.render` 遥测与 `@2x` 真机/Headless 压测 |
+
+### 9.5 全天候光影物理一致性门禁（v1.3 新增）
+
+面向 **4 季节（春/夏/秋/冬）× 4 天气（晴/烟岚/烟雨/微雪）× 4 时段（晨/午/夕/夜游）= 64 氛围组合**，通过 [`scripts/audit-matrix-probe.mjs`](../scripts/audit-matrix-probe.mjs)（`npm run audit:matrix`）执行真实 Chrome WebGL CDP 320×149 探针采图与 8×8 RGB 分块指纹量化校验，须满足以下物理与可读性硬门禁：
+
+| 物理一致性指标 | 量化门禁 | 工程约束说明 |
+|---|---|---|
+| 状态交互与 WebGL 完整性 | `statesFail === 0`、`glError === 0` | 每状态 `aria-pressed === "true"` × 3、`gl.getError() === 0`、帧绘制增量 `> 0`、非空非纯色帧 |
+| 夜游最暗方向性 (`nightDarkerThanAllPct`) | **`100%`**（437/437 全满足 `夜游 < 午` 且 `夜游 < 夕`） | 控制近墙石灯点光峰值（`<= 7.2`）与衰减半径，杜绝石灯照亮近处粉墙反超黄昏 |
+| 烟雨降亮方向性 (`rainDarkerThanSunnyPct`) | **`100%`**（437/437 全满足 `烟雨 < 晴`） | 黄昏烟雨配置专属低照度暗灰天穹与雾色，杜绝「夕+烟雨」反超晴日 |
+| 微雪增亮方向性 (`snowBrighterThanSunnyPct`) | **`100%`**（437/437 全满足 `微雪 > 晴`） | 屋檐/地面雪被与冷白漫射天光一致提亮 |
+| 烟岚多散射提亮 (`mistBrighterThanSunnyPct`) | **`>= 95%`**（目标逼近 100%） | 烟岚态同步提升半球漫射与补光模拟近距雾纱多散射，消除近距框景墙「烟岚反暗于晴」 |
+| 夜间可读性底线 (`lumaUnder20Count`) | **`=== 0`** | 提升夜间环境漫射与月光保底（含夜间烟雨），确保背光漏窗/门洞暗部清晰可辨（`luma >= 20`） |
+| 四季光色与植被响应 (`zeroDiffSeasonPairs` / `weakSeasonVpsUnder1`) | `zeroDiffSeasonPairs === 0`；消除零响应与极弱框景机位 | `applyAtmosphereVisuals()` 注入真实四季太阳高度、天光/地反射色温与月色差异，并优化框景退距与园内落叶/荷塘景深 |
+| 晨 vs 午分离度 (`dawnNoonMinStep`) | 跨全天气保持清晰正步长 | 晨间采用低仰角暖玫瑰金曙光（独立雾/雨底色），与正午高仰角明净冷白日光明确区分 |
 
 ---
 
-## 10. 一键自动化合规与客观保真审计工具
+## 10. 一键自动化合规、客观保真与全天候矩阵审计工具
 
-除 [`src/engine/blueprintBuilder.ts`](../src/engine/blueprintBuilder.ts) 导出的纯函数 `auditGardenAgainstStandard(bp: GardenBlueprint): StandardAuditReport` 外，项目现提供零额外依赖的可复现 CLI 审计工具 [`scripts/audit-fidelity.mjs`](../scripts/audit-fidelity.mjs)：
+项目内置两套零额外依赖的可复现 CLI 审计工具，可在 CI 或本地任意环境独立复核全部规范指标：
+
+### 10.1 静态规范与纯三维构件保真审计（`scripts/audit-fidelity.mjs`）
 
 ```bash
-# 输出完整的 Markdown + JSON 摘要报告（108 园规范门禁 + 缩尺占地比统计 + 世遗九园官方景点覆盖率）
+# 输出完整的 Markdown + JSON 摘要报告（108 园 S1–S7 门禁 + 缩尺占地比 + 世遗九园纯三维构件景点覆盖率）
 npm run audit:fidelity
 
-# 输出纯机器可读 JSON（便于 CI 存档或第三方自动化核验）
+# 输出纯机器可读 JSON
 npm run audit:fidelity -- --json
 
-# 严格门禁模式（任一园林未通过 S1–S7 规范时返回非零退出码）
+# 严格门禁模式（任一园林未通过 S1–S7 或存在 viewpointOnlyCount > 0 时返回非零退出码）
 npm run audit:fidelity -- --strict
 ```
 
-### 10.1 `StandardAuditReport` 验收指标矩阵
+### 10.2 全天候 64 状态 WebGL 像素探针回归（`scripts/audit-matrix-probe.mjs`）
+
+```bash
+# 默认快速回归：扫描 24 个核心世遗与历史离群机位（1,536 个实时 WebGL 状态，约 2 分钟，自动托管 dist/）
+npm run audit:matrix
+
+# 开启 S9.5 严格物理一致性门禁（任一核心门禁未达标时返回非零退出码）
+npm run audit:matrix -- --strict
+
+# 连接指定运行中服务或筛选特定园林
+npm run audit:matrix -- --url=http://localhost:4173 --gardens=拙政园,北寺塔,古松园
+
+# 全量 108 园 437 机位（27,968 状态）完整矩阵验收
+npm run audit:matrix -- --all --json --out=matrix-report.json
+```
+
+### 10.3 `StandardAuditReport` 验收指标矩阵
 
 | 字段名 | 所属规范 | 合格门槛 | 语义说明 |
 |---|---|---|---|
@@ -289,4 +323,4 @@ npm run audit:fidelity -- --strict
 
 ---
 
-*本标准 v1.2 自 R9 版本起生效，作为「苏州园林博览馆」全量 108 座园林程序化缩尺蓝图、外部客观保真核算与 WebGL 渲染质量持续演进的统一规范。*
+*本标准 v1.3 自 R14 版本起生效，作为「苏州园林博览馆」全量 108 座园林程序化缩尺蓝图、纯三维构件覆盖、全天候光影物理一致性与 WebGL 性能持续演进的统一规范。*
