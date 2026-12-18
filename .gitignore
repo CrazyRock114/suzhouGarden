@@ -37,3 +37,5 @@ Thumbs.db
 .vite/
 coverage/
 *.tsbuildinfo
+knowledge/_private/*
+!knowledge/_private/README.md
