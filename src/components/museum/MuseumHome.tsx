@@ -347,8 +347,8 @@ export const MuseumHome: React.FC = () => {
               </span>
               <span className="text-[#F6F2E9]/30">·</span>
               <span>
-                <strong className="font-serif-sc text-base text-[#F1D59B]">35</strong>{' '}
-                种苏作营造构件
+                <strong className="font-serif-sc text-base text-[#F1D59B]">35+9</strong>{' '}
+                类苏作与定制构件
               </span>
               <span className="text-[#F6F2E9]/30">·</span>
               <span>四时八维博物图志</span>
@@ -600,7 +600,7 @@ export const MuseumHome: React.FC = () => {
               {
                 seal: '造',
                 title: 'DIY 改建与从头造园',
-                desc: '可一键克隆全部 108 座苏州名园进行个性化改建，或从素墙空地挖池叠山、装配 35 类苏作构件、题写匾额，实时获取《园冶》评分。',
+                desc: '可一键克隆全部 108 座苏州名园进行个性化改建，或从素墙空地挖池叠山、装配 35 类参数化构件与 9 类定制地标、题写匾额，实时获取《园冶》评分。',
                 accent: '#B88B4A',
                 icon: Hammer,
                 cta: '进入造园工坊',
@@ -645,7 +645,7 @@ export const MuseumHome: React.FC = () => {
                   <button
                     type="button"
                     onClick={pillar.onClick}
-                    className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#181F26] transition-colors group-hover:text-[#A9382C]"
+                    className="mt-5 inline-flex min-h-6 items-center gap-1.5 text-xs font-semibold text-[#181F26] transition-colors group-hover:text-[#A9382C]"
                   >
                     {pillar.cta}
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />

@@ -389,12 +389,19 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
             <div className="space-y-6">
               {/* Garden Name */}
               <div>
-                <label className="mb-1.5 block font-serif-sc text-xs font-semibold text-[#2E3A42]">
+                <label
+                  htmlFor="studio-template-garden-name"
+                  className="mb-1.5 block font-serif-sc text-xs font-semibold text-[#2E3A42]"
+                >
                   一、拟定园名
                 </label>
                 <div className="flex gap-2">
                   <input
+                    id="studio-template-garden-name"
+                    name="studio-template-garden-name"
                     type="text"
+                    aria-label="拟定园名"
+                    title="输入您的专属园林雅号"
                     value={customName}
                     maxLength={24}
                     onChange={(e) => setCustomName(e.target.value)}
@@ -522,7 +529,11 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6E787B]" />
                   <input
+                    id="studio-template-garden-search"
+                    name="studio-template-garden-search"
                     type="text"
+                    aria-label="搜索全部 108 座苏州园林底图"
+                    title="按园名、拼音、区域或空间格局搜索全部 108 座苏州园林"
                     value={gardenQuery}
                     onChange={(e) => setGardenQuery(e.target.value)}
                     placeholder="按园名、拼音、区域或空间格局搜索全部 108 座苏州园林…"
@@ -532,6 +543,8 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setGardenQuery('')}
+                      aria-label="清空园林搜索"
+                      title="清空园林搜索"
                       className="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#6E787B] hover:text-[#181F26]"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -662,9 +675,12 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
                 </div>
                 <div>
                   <input
+                    id="studio-template-import-json"
+                    name="studio-template-import-json"
                     ref={fileInputRef}
                     type="file"
                     accept=".json,application/json"
+                    aria-label="导入外部园林蓝图 JSON 文件"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];

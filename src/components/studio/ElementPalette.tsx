@@ -452,7 +452,11 @@ export const ElementPalette: React.FC<ElementPaletteProps> = ({
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E787B]" />
             <input
+              id="studio-palette-search"
+              name="studio-palette-search"
               type="text"
+              aria-label="搜索苏作构件库"
+              title="搜亭台、月洞门、太湖石、花木"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜亭台、月洞门、太湖石、花木…"

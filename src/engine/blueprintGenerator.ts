@@ -553,7 +553,7 @@ function buildZhuozhengyuan(garden: GardenRecord): GardenBlueprint {
   b.add('lantern_stone', -12.6, 9.2, { scale: 0.98 });
   b.add('lantern_stone', -12.6, -12.6, { scale: 1.0 });
   b.add('lantern_stone', -2.2, -14.8, { scale: 0.96 });
-  b.add('lantern_stone', 14.4, 15.6, { scale: 0.98 });
+  b.add('lantern_stone', 17.6, 17.6, { scale: 0.98 });
   b.add('lantern_stone', 21.8, 18.8, { scale: 0.98 });
   b.add('lantern_stone', -21.8, 13.4, { scale: 0.98 });
   b.add('lantern_stone', -2.8, 28.4, { scale: 1.0 });
@@ -1260,7 +1260,7 @@ function buildWangshiyuan(garden: GardenRecord): GardenBlueprint {
   b.add('lantern_stone', 6.8, -1.5, { scale: 0.92 });
   b.add('lantern_stone', -1.8, 7.6, { scale: 0.92 });
   b.add('lantern_stone', 4.4, -7.8, { scale: 0.9 });
-  b.add('lantern_stone', -11.2, -9.2, { scale: 0.9 });
+  b.add('lantern_stone', -13.8, -11.4, { scale: 0.9 });
   b.add('lantern_stone', 10.6, 12.2, { scale: 0.9 });
   b.add('stone_table', -12.2, -10.8, { scale: 0.88 });
   b.add('stone_table', 12.6, -13.6, { scale: 0.88 });
@@ -3827,7 +3827,7 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.add('corridor_straight', -5.0, -12.4, { name: '诗碑长廊西', plaqueText: '枫桥夜泊碑', rotation: 0, scale: 1.04 });
     b.add('corridor_straight', 0.0, -12.4, { name: '诗碑长廊中', rotation: 0, scale: 1.04 });
     b.add('corridor_straight', 5.0, -12.4, { name: '诗碑长廊东', rotation: 0, scale: 1.04 });
-    b.add('wall_lattice', 3.8, -10.6, { name: '碑廊万字漏窗', rotation: 0, latticePattern: 'swastika' });
+    b.add('wall_lattice', 4.6, -10.6, { name: '碑廊万字漏窗', rotation: 0, latticePattern: 'swastika' });
     b.add('corridor_straight', -10.2, -9.2, { name: '运河西廊北', rotation: 90, scale: 0.82 });
 
     // East Courtyard: Single Iconic Soaring Tang-Style 5-Story 普明宝塔 standing in full unobstructed silhouette beside 大雄宝殿!
@@ -3871,10 +3871,10 @@ function buildSpecialClassic(garden: GardenRecord): GardenBlueprint | null {
     b.paintPath([[-12.4, 0], [-8.0, 0], [-8.0, 14.2], [15.2, 14.0], [7.8, 3.6], [12.2, -10.8], [-10.2, -12.4], [-10.2, -9.2]], 'path', 0.95);
 
     b.addSightline('运河照壁望唐塔', '对景', [-19.4, 4.0, 15.2], [0.8, 2.9, -0.2], '自京杭古运河西堤隔解脱石桥与寒山寺照壁斜望朱漆大雄宝殿，五层唐风普明宝塔于殿侧全幅凌空独立。');
-    b.addSightline('碑廊花窗窥钟楼', '框景', [4.05, 1.66, -14.55], [1.6, 2.02, 14.2], '自碑廊万字漏窗框取南院六角钟楼、花篮厅与江枫。');
+    b.addSightline('碑廊花窗窥钟楼', '框景', [4.6, 1.66, -11.35], [4.2, 2.25, 14.2], '自碑廊万字漏窗框取南院六角钟楼、花篮厅与江枫。');
 
     b.addViewpoint({ name: '运河照壁望唐塔', subtitle: '古运河枫桥 · 大雄宝殿与普明宝塔并峙全景', description: '立于京杭古运河西南石堤东望，解脱石桥卧波映水，寒山寺照壁与朱漆大雄宝殿轩昂居中，五层唐风普明宝塔于殿右晴空全幅独立挺拔。', poeticQuote: '姑苏城外寒山寺，夜半钟声到客船。', cameraPos: [-19.4, 4.0, 15.2], lookAt: [0.8, 2.9, -0.2], mode: 'viewpoint' });
-    b.addViewpoint({ name: '碑廊花窗窥钟楼', subtitle: '诗碑长廊框景视角', description: '自碑廊万字漏窗望向南院六角钟楼、禅庭湖石与江枫。', poeticQuote: '月落乌啼霜满天，江枫渔火对愁眠。', cameraPos: [4.05, 1.66, -14.55], lookAt: [1.6, 2.02, 14.2], mode: 'framing' });
+    b.addViewpoint({ name: '碑廊花窗窥钟楼', subtitle: '诗碑长廊框景视角', description: '自碑廊万字漏窗望向南院六角钟楼、禅庭湖石与江枫。', poeticQuote: '月落乌啼霜满天，江枫渔火对愁眠。', cameraPos: [4.6, 1.66, -11.35], lookAt: [4.2, 2.25, 14.2], mode: 'framing' });
     b.addViewpoint({ name: '钟楼禅庭仰望普明塔', subtitle: '千年钟声 · 唐塔冲霄', description: '立于南院钟楼北侧禅庭全幅仰望朱檐重叠的五层普明宝塔与金色塔刹。', cameraPos: [-4.0, 2.05, 10.0], lookAt: [13.4, 7.8, 3.6], mode: 'viewpoint' });
     b.addViewpoint({ name: '塔院高瞰禅林秋色', subtitle: '普明宝塔俯瞰古寺全貌', description: '高览寒山寺粉墙黛瓦、红枫古柏、寒拾殿与普明宝塔。', cameraPos: [15.5, 14.2, -13.5], lookAt: [-1.0, 2.5, 0.5], mode: 'viewpoint' });
     return b.build(`bp_${garden.id}`, garden.name, garden.id);

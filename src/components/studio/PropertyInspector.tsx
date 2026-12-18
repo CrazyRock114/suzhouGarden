@@ -274,11 +274,18 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-[11px] text-[#6E787B]">
+                <label
+                  htmlFor="studio-inspector-element-name"
+                  className="mb-1 block text-[11px] text-[#6E787B]"
+                >
                   构件称谓
                 </label>
                 <input
+                  id="studio-inspector-element-name"
+                  name="studio-inspector-element-name"
                   type="text"
+                  aria-label="构件称谓"
+                  title="编辑选中构件称谓"
                   value={selectedElement.name}
                   maxLength={24}
                   onChange={(e) =>
@@ -294,7 +301,10 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               {supportsPlaque && (
                 <div className="rounded-lg border border-[#B88B4A]/35 bg-[#B88B4A]/7 p-2.5">
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="font-serif-sc text-[11px] font-semibold text-[#7A5620]">
+                    <label
+                      htmlFor="studio-inspector-plaque-text"
+                      className="font-serif-sc text-[11px] font-semibold text-[#7A5620]"
+                    >
                       自定义檐下匾额题字
                     </label>
                     <span className="text-[9px] text-[#8C652D]">
@@ -302,7 +312,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     </span>
                   </div>
                   <input
+                    id="studio-inspector-plaque-text"
+                    name="studio-inspector-plaque-text"
                     type="text"
+                    aria-label="自定义檐下匾额题字"
+                    title="输入或选择建筑檐下匾额题字"
                     value={selectedElement.plaqueText ?? ''}
                     maxLength={8}
                     placeholder="如：远香堂、听雨轩、月到风来…"
@@ -346,13 +360,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <div className="mb-1 flex items-center justify-between text-[10px] text-[#6E787B]">
-                    <span>东西坐标 X</span>
+                    <label htmlFor="studio-inspector-pos-x">东西坐标 X</label>
                     <span className="font-mono text-[#181F26]">
                       {selectedElement.x.toFixed(1)}m
                     </span>
                   </div>
                   <input
+                    id="studio-inspector-pos-x"
+                    name="studio-inspector-pos-x"
                     type="range"
+                    aria-label="东西坐标 X"
+                    title="调节构件东西坐标 X"
                     min={-halfExtent}
                     max={halfExtent}
                     step={0.5}
@@ -367,13 +385,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                 </div>
                 <div>
                   <div className="mb-1 flex items-center justify-between text-[10px] text-[#6E787B]">
-                    <span>南北坐标 Z</span>
+                    <label htmlFor="studio-inspector-pos-z">南北坐标 Z</label>
                     <span className="font-mono text-[#181F26]">
                       {selectedElement.z.toFixed(1)}m
                     </span>
                   </div>
                   <input
+                    id="studio-inspector-pos-z"
+                    name="studio-inspector-pos-z"
                     type="range"
+                    aria-label="南北坐标 Z"
+                    title="调节构件南北坐标 Z"
                     min={-halfExtent}
                     max={halfExtent}
                     step={0.5}
@@ -391,7 +413,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               {/* Elevation Y */}
               <div>
                 <div className="mb-1 flex items-center justify-between text-[10px] text-[#6E787B]">
-                  <span>高程偏移 Y（山地/临水调节）</span>
+                  <label htmlFor="studio-inspector-pos-y">高程偏移 Y（山地/临水调节）</label>
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[#181F26]">
                       {(selectedElement.yOffset ?? 0).toFixed(2)}m
@@ -410,7 +432,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                   </div>
                 </div>
                 <input
+                  id="studio-inspector-pos-y"
+                  name="studio-inspector-pos-y"
                   type="range"
+                  aria-label="高程偏移 Y（山地/临水调节）"
+                  title="调节构件高程偏移 Y"
                   min={-1.2}
                   max={5.5}
                   step={0.1}
@@ -427,13 +453,17 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               {/* Rotation */}
               <div>
                 <div className="mb-1 flex items-center justify-between text-[10px] text-[#6E787B]">
-                  <span>朝向角度</span>
+                  <label htmlFor="studio-inspector-rotation">朝向角度</label>
                   <span className="font-mono font-semibold text-[#181F26]">
                     {rotationDeg}°
                   </span>
                 </div>
                 <input
+                  id="studio-inspector-rotation"
+                  name="studio-inspector-rotation"
                   type="range"
+                  aria-label="朝向角度"
+                  title="调节构件朝向角度"
                   min={0}
                   max={355}
                   step={5}
@@ -470,7 +500,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
               {/* Scale */}
               <div>
                 <div className="mb-1 flex items-center justify-between text-[10px] text-[#6E787B]">
-                  <span>体量缩放比例</span>
+                  <label htmlFor="studio-inspector-scale">体量缩放比例</label>
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono font-semibold text-[#181F26]">
                       {selectedElement.scale.toFixed(2)}×
@@ -490,7 +520,11 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                   </div>
                 </div>
                 <input
+                  id="studio-inspector-scale"
+                  name="studio-inspector-scale"
                   type="range"
+                  aria-label="体量缩放比例"
+                  title="调节构件体量缩放比例"
                   min={0.45}
                   max={2.1}
                   step={0.05}

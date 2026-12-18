@@ -7,9 +7,10 @@
  * and system Chrome/Chromium via Chrome DevTools Protocol (CDP).
  *
  * Usage:
- *   node scripts/audit-matrix-probe.mjs                           # Default 24 curated outlier + UNESCO-9 VPs (1,536 states)
+ *   node scripts/audit-matrix-probe.mjs                           # Default 38 curated outlier + UNESCO-9 VPs (2,432 states)
  *   node scripts/audit-matrix-probe.mjs --strict                  # Fail non-zero if any S9.5 physical gate fails
  *   node scripts/audit-matrix-probe.mjs --all                     # Full 108 gardens × all viewpoints (27,968 states)
+ *   node scripts/audit-matrix-probe.mjs --all --shard=0/4         # Parallel shard 0 of 4 over all 108 gardens
  *   node scripts/audit-matrix-probe.mjs --url=http://localhost:4173
  *   node scripts/audit-matrix-probe.mjs --gardens=拙政园,北寺塔
  *   node scripts/audit-matrix-probe.mjs --limit=2                 # Smoke-test first N viewpoints
@@ -34,29 +35,43 @@ const WEATHERS = ['晴', '烟岚', '烟雨', '微雪'];
 const TIMES = ['晨', '午', '夕', '夜游'];
 
 /**
- * Curated 24 targeted viewpoints (1,536 live states) spanning UNESCO-9 flagship views
- * AND every historical outlier category from the 27,968-state full-matrix audit:
- * - sunset+rain reversal (拙政园/v5)
- * - night>dusk reversal (古松园/v1)
- * - darkest night & worst mist reversal (北寺塔/v1, 东山雕花楼/v2, 师俭园/v2)
- * - 4 zero-diff seasonal fingerprint VPs (耕乐堂/v1, 环翠山庄/v2, 惠和堂/v2, 怀古堂/v2)
- * - weakest framing & non-framing seasonal VPs (小筑春深/v2,v3, 揖秀园/v2, 静思园/v1,
+ * Curated 38 targeted viewpoints (2,432 live states) spanning UNESCO-9 flagship views
+ * AND every R3 + R4 outlier category from the 27,968-state full-matrix audits:
+ * - R4 residual luma<20 night views (寒山寺/v1, 沧浪亭/v1, 顾炎武故居/v1, 醉石山庄/v3) & near-20 views (拂水山庄/v3, 拙政园/v7, 西溪环翠/v3)
+ * - R4 brightest / white-wall overexposure & snow-vs-mist balance (南石皮记/v2, 聚沙园/v1, 狮子林/v0, 赵园/v2, 墨客园/v2)
+ * - R4 tightest pairMin < 1.0 & smallest dusk-night margin (玉涵堂/v1, 南半园/v1, 网师园/v1)
+ * - R3 sunset+rain reversal (拙政园/v5), night>dusk reversal (古松园/v1), darkest night & worst mist reversal (北寺塔/v1, 东山雕花楼/v2, 师俭园/v2)
+ * - R3 4 zero-diff seasonal fingerprint VPs (耕乐堂/v1, 环翠山庄/v2, 惠和堂/v2, 怀古堂/v2)
+ * - R3 weakest framing & non-framing seasonal VPs (小筑春深/v2,v3, 揖秀园/v2, 静思园/v1,
  *   怡园/v1,v2, 南园/v2, 忠王府/v1,v2, 狮子林/v1, 拙政园/v4)
  * - UNESCO-9 & high-sensitivity anchors (拙政园/v0, 留园/v0,v1, 双塔影园/v0)
  */
 const CURATED_TARGETS = [
-  { garden: '拙政园', vps: [0, 4, 5] },
+  { garden: '拙政园', vps: [0, 4, 5, 7] },
   { garden: '留园', vps: [0, 1] },
-  { garden: '狮子林', vps: [1] },
+  { garden: '网师园', vps: [1] },
+  { garden: '沧浪亭', vps: [1] },
+  { garden: '狮子林', vps: [0, 1] },
+  { garden: '寒山寺', vps: [1] },
   { garden: '怡园', vps: [1, 2] },
+  { garden: '南半园', vps: [1] },
+  { garden: '赵园', vps: [2] },
   { garden: '南园', vps: [2] },
   { garden: '静思园', vps: [1] },
   { garden: '北寺塔', vps: [1] },
   { garden: '古松园', vps: [1] },
   { garden: '耕乐堂', vps: [1] },
+  { garden: '聚沙园', vps: [1] },
+  { garden: '拂水山庄', vps: [3] },
+  { garden: '顾炎武故居', vps: [1] },
   { garden: '环翠山庄', vps: [2] },
+  { garden: '西溪环翠', vps: [3] },
+  { garden: '南石皮记', vps: [2] },
+  { garden: '玉涵堂', vps: [1] },
   { garden: '小筑春深', vps: [2, 3] },
+  { garden: '醉石山庄', vps: [3] },
   { garden: '忠王府', vps: [1, 2] },
+  { garden: '墨客园', vps: [2] },
   { garden: '揖秀园', vps: [2] },
   { garden: '惠和堂', vps: [2] },
   { garden: '怀古堂', vps: [2] },
@@ -69,6 +84,8 @@ function parseCliArgs(argv) {
   const opts = {
     url: null,
     all: false,
+    shardIndex: null,
+    shardTotal: null,
     gardens: null,
     limit: null,
     json: false,
@@ -81,7 +98,15 @@ function parseCliArgs(argv) {
     if (arg === '--all') opts.all = true;
     else if (arg === '--json') opts.json = true;
     else if (arg === '--strict') opts.strict = true;
-    else if (arg.startsWith('--url=')) opts.url = arg.slice(6).replace(/\/+$/, '');
+    else if (arg.startsWith('--shard=')) {
+      const [iStr, nStr] = arg.slice(8).split('/');
+      const si = Number.parseInt(iStr, 10);
+      const sn = Number.parseInt(nStr, 10);
+      if (Number.isFinite(si) && Number.isFinite(sn) && sn > 0 && si >= 0 && si < sn) {
+        opts.shardIndex = si;
+        opts.shardTotal = sn;
+      }
+    } else if (arg.startsWith('--url=')) opts.url = arg.slice(6).replace(/\/+$/, '');
     else if (arg.startsWith('--gardens=')) {
       opts.gardens = arg
         .slice(10)
@@ -718,8 +743,26 @@ function analyzeVpStates(gardenName, vi, vpName, states) {
   }
 
   const sSens = sDiffCount > 0 ? round2(sDiffSum / sDiffCount) : 0;
+
+  // All-pairs minimum fingerprint diff (64*63/2 = 2,016 pairs)
+  let minPairDiff = Infinity;
+  let minPairRef = null;
+  for (let i = 0; i < states.length; i++) {
+    for (let j = i + 1; j < states.length; j++) {
+      const d = blockDiff(states[i].blocks, states[j].blocks);
+      if (d < minPairDiff) {
+        minPairDiff = d;
+        minPairRef = `${states[i].s}${states[i].w}${states[i].t} vs ${states[j].s}${states[j].w}${states[j].t}`;
+      }
+    }
+  }
+
   const lumaUnder20 = states.filter((st) => st.luma < 20);
+  const lumaOver160 = states.filter((st) => st.luma >= 160);
   const minLumaState = states.reduce((best, st) => (st.luma < best.luma ? st : best), states[0]);
+  const maxLumaState = states.reduce((best, st) => (st.luma > best.luma ? st : best), states[0]);
+  const snowBrighterThanMist = lumaSnow > lumaMist;
+  const noonBrighterThanMorning = lumaNoon > lumaMorning;
 
   return {
     garden: gardenName,
@@ -740,8 +783,11 @@ function analyzeVpStates(gardenName, vi, vpName, states) {
       snow: round1(lumaSnow),
       min: minLumaState.luma,
       minCtx: `${minLumaState.s}·${minLumaState.w}·${minLumaState.t}`,
+      max: maxLumaState.luma,
+      maxCtx: `${maxLumaState.s}·${maxLumaState.w}·${maxLumaState.t}`,
     },
     lumaUnder20Count: lumaUnder20.length,
+    lumaOver160Count: lumaOver160.length,
     nightDarkerThanAll,
     nightDarkerThanNoonBy2,
     rainDarkerThanSunny,
@@ -750,8 +796,12 @@ function analyzeVpStates(gardenName, vi, vpName, states) {
     mistBrighterThanSunnyBy2,
     snowBrighterThanSunny,
     snowBrighterThanSunnyBy2,
+    snowBrighterThanMist,
+    noonBrighterThanMorning,
     sSens,
     minSeasonPairDiff: round2(minSeasonPairDiff === Infinity ? 0 : minSeasonPairDiff),
+    minPairDiff: round2(minPairDiff === Infinity ? 0 : minPairDiff),
+    minPairRef,
     zeroDiffSeasonPairs,
     dawnNoonMinStep: round2(dawnNoonMinStep === Infinity ? 0 : dawnNoonMinStep),
     dawnNoonMinCtx,
@@ -854,15 +904,23 @@ async function main() {
     } else {
       targetPlan = CURATED_TARGETS.map((c) => ({ ...c }));
     }
+    if (opts.shardTotal !== null && opts.shardIndex !== null) {
+      targetPlan = targetPlan.filter((_, idx) => idx % opts.shardTotal === opts.shardIndex);
+    }
 
     const vpReports = [];
     let totalStatesOk = 0;
     let totalStatesFail = 0;
     let totalGlError = 0;
     let totalLumaUnder20 = 0;
+    let totalLumaOver160 = 0;
     let totalZeroDiffSeasonPairs = 0;
     let globalMinLuma = Infinity;
     let globalMinLumaRef = null;
+    let globalMaxLuma = -Infinity;
+    let globalMaxLumaRef = null;
+    let globalMinPairDiff = Infinity;
+    let globalMinPairRef = null;
     let globalDawnNoonMinStep = Infinity;
     let globalDawnNoonMinRef = null;
     const allHashes = new Set();
@@ -904,11 +962,20 @@ async function main() {
         totalStatesFail += vpReport.statesFail;
         totalGlError += vpReport.glError;
         totalLumaUnder20 += vpReport.lumaUnder20Count;
+        totalLumaOver160 += vpReport.lumaOver160Count;
         totalZeroDiffSeasonPairs += vpReport.zeroDiffSeasonPairs;
 
         if (vpReport.luma.min < globalMinLuma) {
           globalMinLuma = vpReport.luma.min;
           globalMinLumaRef = `${item.garden}/v${vi} (${vpName}) ${vpReport.luma.minCtx}`;
+        }
+        if (vpReport.luma.max > globalMaxLuma) {
+          globalMaxLuma = vpReport.luma.max;
+          globalMaxLumaRef = `${item.garden}/v${vi} (${vpName}) ${vpReport.luma.maxCtx}`;
+        }
+        if (vpReport.minPairDiff < globalMinPairDiff) {
+          globalMinPairDiff = vpReport.minPairDiff;
+          globalMinPairRef = `${item.garden}/v${vi} (${vpName}) ${vpReport.minPairRef}`;
         }
         if (vpReport.dawnNoonMinStep < globalDawnNoonMinStep) {
           globalDawnNoonMinStep = vpReport.dawnNoonMinStep;
@@ -918,7 +985,7 @@ async function main() {
         vpsCompleted++;
         if (!opts.json) {
           process.stderr.write(
-            `[matrix ${vpsCompleted}] ${item.garden}/v${vi} (${vpName}) ok=${vpReport.statesOk}/64 minLuma=${vpReport.luma.min} sSens=${vpReport.sSens} mist-clr=${round1(vpReport.luma.mist - vpReport.luma.clear)} rain-clr=${round1(vpReport.luma.rain - vpReport.luma.clear)} night-dusk=${round1(vpReport.luma.night - vpReport.luma.sunset)}\n`,
+            `[matrix ${vpsCompleted}] ${item.garden}/v${vi} (${vpName}) ok=${vpReport.statesOk}/64 min=${vpReport.luma.min} max=${vpReport.luma.max} sSens=${vpReport.sSens} pMin=${vpReport.minPairDiff} mist-clr=${round1(vpReport.luma.mist - vpReport.luma.clear)} snow-mist=${round1(vpReport.luma.snow - vpReport.luma.mist)} noon-morn=${round1(vpReport.luma.noon - vpReport.luma.morning)} night-dusk=${round1(vpReport.luma.night - vpReport.luma.sunset)}\n`,
           );
         }
       }
@@ -926,14 +993,24 @@ async function main() {
 
     const vpCount = Math.max(1, vpReports.length);
     const nightDarkerCount = vpReports.filter((r) => r.nightDarkerThanAll).length;
-    const rainDarkerCount = vpReports.filter((r) => r.rainDarkerThanSunny).length;
-    const mistBrighterCount = vpReports.filter((r) => r.mistBrighterThanSunny).length;
-    const snowBrighterCount = vpReports.filter((r) => r.snowBrighterThanSunny).length;
+    const rainDarkerCount = vpReports.filter((r) => r.rainDarkerThanSunnyBy2).length;
+    const mistBrighterCount = vpReports.filter((r) => r.mistBrighterThanSunnyBy2).length;
+    const snowBrighterCount = vpReports.filter((r) => r.snowBrighterThanSunnyBy2).length;
+    const snowOverMistCount = vpReports.filter((r) => r.snowBrighterThanMist).length;
+    const noonOverMorningCount = vpReports.filter((r) => r.noonBrighterThanMorning).length;
     const weakSeasonVpsUnder1 = vpReports.filter((r) => r.sSens < 1.0).length;
+    const pairMinUnder1Count = vpReports.filter((r) => r.minPairDiff < 1.0).length;
+    const avgOf = (fn) => round2(vpReports.reduce((s, r) => s + fn(r), 0) / vpCount);
 
     const summary = {
       generatedAt: new Date().toISOString(),
-      mode: opts.all ? 'all-108' : opts.gardens ? 'custom-gardens' : 'curated-24',
+      mode: opts.all
+        ? opts.shardTotal
+          ? `all-108-shard-${opts.shardIndex}of${opts.shardTotal}`
+          : 'all-108'
+        : opts.gardens
+          ? 'custom-gardens'
+          : `curated-${vpReports.length}`,
       targetUrl: baseUrl,
       durationSec: round1((Date.now() - startedAt) / 1000),
       viewpointsAudited: vpReports.length,
@@ -944,14 +1021,35 @@ async function main() {
       pageErrorsCount: pageErrors.length,
       uniqueProbeHashes: allHashes.size,
       lumaUnder20Count: totalLumaUnder20,
+      lumaOver160Count: totalLumaOver160,
       minLuma: globalMinLuma === Infinity ? 0 : globalMinLuma,
       minLumaRef: globalMinLumaRef,
+      maxLuma: globalMaxLuma === -Infinity ? 0 : globalMaxLuma,
+      maxLumaRef: globalMaxLumaRef,
+      lumaByTime: {
+        morning: avgOf((r) => r.luma.morning),
+        noon: avgOf((r) => r.luma.noon),
+        sunset: avgOf((r) => r.luma.sunset),
+        night: avgOf((r) => r.luma.night),
+      },
+      lumaByWeather: {
+        clear: avgOf((r) => r.luma.clear),
+        mist: avgOf((r) => r.luma.mist),
+        rain: avgOf((r) => r.luma.rain),
+        snow: avgOf((r) => r.luma.snow),
+      },
       nightDarkerThanAllPct: round1((nightDarkerCount / vpCount) * 100),
       rainDarkerThanSunnyPct: round1((rainDarkerCount / vpCount) * 100),
       mistBrighterThanSunnyPct: round1((mistBrighterCount / vpCount) * 100),
       snowBrighterThanSunnyPct: round1((snowBrighterCount / vpCount) * 100),
+      snowBrighterThanMistPct: round1((snowOverMistCount / vpCount) * 100),
+      noonBrighterThanMorningPct: round1((noonOverMorningCount / vpCount) * 100),
+      avgNoonMinusMorning: avgOf((r) => r.luma.noon - r.luma.morning),
       zeroDiffSeasonPairs: totalZeroDiffSeasonPairs,
       weakSeasonVpsUnder1,
+      pairMinUnder1Count,
+      minPairDiff: globalMinPairDiff === Infinity ? 0 : globalMinPairDiff,
+      minPairRef: globalMinPairRef,
       avgSeasonSensitivity: round2(
         vpReports.reduce((s, r) => s + r.sSens, 0) / vpCount,
       ),
@@ -962,20 +1060,32 @@ async function main() {
           .filter((r) => !r.nightDarkerThanAll)
           .map((r) => `${r.garden}/v${r.vi} (night ${r.luma.night} vs sunset ${r.luma.sunset})`),
         rainNotDarker: vpReports
-          .filter((r) => !r.rainDarkerThanSunny)
+          .filter((r) => !r.rainDarkerThanSunnyBy2)
           .map((r) => `${r.garden}/v${r.vi} (rain ${r.luma.rain} vs clear ${r.luma.clear})`),
         mistNotBrighter: vpReports
-          .filter((r) => !r.mistBrighterThanSunny)
+          .filter((r) => !r.mistBrighterThanSunnyBy2)
           .map((r) => `${r.garden}/v${r.vi} (mist ${r.luma.mist} vs clear ${r.luma.clear})`),
         snowNotBrighter: vpReports
-          .filter((r) => !r.snowBrighterThanSunny)
+          .filter((r) => !r.snowBrighterThanSunnyBy2)
           .map((r) => `${r.garden}/v${r.vi} (snow ${r.luma.snow} vs clear ${r.luma.clear})`),
+        mistOverSnow: vpReports
+          .filter((r) => !r.snowBrighterThanMist)
+          .map((r) => `${r.garden}/v${r.vi} (mist ${r.luma.mist} vs snow ${r.luma.snow})`),
+        morningOverNoon: vpReports
+          .filter((r) => !r.noonBrighterThanMorning)
+          .map((r) => `${r.garden}/v${r.vi} (morning ${r.luma.morning} vs noon ${r.luma.noon})`),
         weakSeasonVps: vpReports
           .filter((r) => r.sSens < 1.0)
           .map((r) => `${r.garden}/v${r.vi} (${r.vpName}: sSens=${r.sSens})`),
+        tightPairMinVps: vpReports
+          .filter((r) => r.minPairDiff < 1.0)
+          .map((r) => `${r.garden}/v${r.vi} (${r.minPairDiff} @ ${r.minPairRef})`),
         darkVpsUnder20: vpReports
           .filter((r) => r.lumaUnder20Count > 0)
           .map((r) => `${r.garden}/v${r.vi} (${r.lumaUnder20Count} states, min=${r.luma.min} @ ${r.luma.minCtx})`),
+        overExposedVps160: vpReports
+          .filter((r) => r.lumaOver160Count > 0)
+          .map((r) => `${r.garden}/v${r.vi} (${r.lumaOver160Count} states, max=${r.luma.max} @ ${r.luma.maxCtx})`),
       },
       viewpoints: vpReports,
       pageErrors,
@@ -998,27 +1108,35 @@ async function main() {
         `- **状态完整性**：\`statesOk=${summary.statesOk}\`, \`statesFail=${summary.statesFail}\`, \`glError=${summary.glError}\`, \`pageErrors=${summary.pageErrorsCount}\`, 唯一探针哈希 ${summary.uniqueProbeHashes}/${summary.totalStates}`,
       );
       lines.push(
-        `- **夜间可读性**：\`lumaUnder20Count=${summary.lumaUnder20Count}\`（最低 luma **${summary.minLuma}** @ ${summary.minLumaRef}）`,
+        `- **亮度范围与底线**：\`lumaUnder20Count=${summary.lumaUnder20Count}\`（最低 **${summary.minLuma}** @ ${summary.minLumaRef}）| \`lumaOver160Count=${summary.lumaOver160Count}\`（最高 **${summary.maxLuma}** @ ${summary.maxLumaRef}）`,
+      );
+      lines.push(
+        `- **维度均值**：时段 午 **${summary.lumaByTime.noon}** / 晨 **${summary.lumaByTime.morning}** / 夕 **${summary.lumaByTime.sunset}** / 夜 **${summary.lumaByTime.night}** | 天气 雪 **${summary.lumaByWeather.snow}** / 岚 **${summary.lumaByWeather.mist}** / 晴 **${summary.lumaByWeather.clear}** / 雨 **${summary.lumaByWeather.rain}**`,
       );
       lines.push(
         `- **物理方向性命中率**：` +
           `夜游最暗 **${summary.nightDarkerThanAllPct}%** | ` +
-          `烟雨<晴 **${summary.rainDarkerThanSunnyPct}%** | ` +
-          `烟岚>晴 **${summary.mistBrighterThanSunnyPct}%** | ` +
-          `微雪>晴 **${summary.snowBrighterThanSunnyPct}%**`,
+          `烟雨<晴(-2) **${summary.rainDarkerThanSunnyPct}%** | ` +
+          `烟岚>晴(+2) **${summary.mistBrighterThanSunnyPct}%** | ` +
+          `微雪>晴(+2) **${summary.snowBrighterThanSunnyPct}%** | ` +
+          `微雪>烟岚 **${summary.snowBrighterThanMistPct}%** | ` +
+          `午>晨 **${summary.noonBrighterThanMorningPct}%** (均差 ${summary.avgNoonMinusMorning >= 0 ? `+${summary.avgNoonMinusMorning}` : summary.avgNoonMinusMorning})`,
       );
       lines.push(
-        `- **四季与晨午响应**：\`zeroDiffSeasonPairs=${summary.zeroDiffSeasonPairs}\`, \`weakSeasonVpsUnder1=${summary.weakSeasonVpsUnder1}\`（均季节敏感度 **${summary.avgSeasonSensitivity}**）, \`dawnNoonMinStep=${summary.dawnNoonMinStep}\` (@ ${summary.dawnNoonMinRef})`,
+        `- **四季与状态分离度**：\`zeroDiffSeasonPairs=${summary.zeroDiffSeasonPairs}\`, \`weakSeasonVpsUnder1=${summary.weakSeasonVpsUnder1}\`（均 sSens **${summary.avgSeasonSensitivity}**）, \`pairMinUnder1=${summary.pairMinUnder1Count}\`（min **${summary.minPairDiff}** @ ${summary.minPairRef}）, \`dawnNoonMinStep=${summary.dawnNoonMinStep}\` (@ ${summary.dawnNoonMinRef})`,
       );
       lines.push('');
-      lines.push('| 园林/机位 | 机位名 | ok | 最低亮度 | 晴→烟岚 | 晴→烟雨 | 夕→夜游 | sSens | 0.00对 | 晨→午最小 |');
-      lines.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+      lines.push('| 园林/机位 | 机位名 | ok | min/max | 岚-晴 | 雪-岚 | 雨-晴 | 午-晨 | 夜-夕 | sSens | pairMin | 晨→午最小 |');
+      lines.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
       for (const r of vpReports) {
+        const fmtD = (v) => (v >= 0 ? `+${v}` : `${v}`);
         const dMist = round1(r.luma.mist - r.luma.clear);
+        const dSnowMist = round1(r.luma.snow - r.luma.mist);
         const dRain = round1(r.luma.rain - r.luma.clear);
+        const dNoonMorn = round1(r.luma.noon - r.luma.morning);
         const dNight = round1(r.luma.night - r.luma.sunset);
         lines.push(
-          `| ${r.garden}/v${r.vi} | ${r.vpName} | ${r.statesOk}/64 | ${r.luma.min} | ${dMist >= 0 ? `+${dMist}` : dMist} | ${dRain >= 0 ? `+${dRain}` : dRain} | ${dNight >= 0 ? `+${dNight}` : dNight} | ${r.sSens} | ${r.zeroDiffSeasonPairs} | ${r.dawnNoonMinStep} |`,
+          `| ${r.garden}/v${r.vi} | ${r.vpName} | ${r.statesOk}/64 | ${r.luma.min}/${r.luma.max} | ${fmtD(dMist)} | ${fmtD(dSnowMist)} | ${fmtD(dRain)} | ${fmtD(dNoonMorn)} | ${fmtD(dNight)} | ${r.sSens} | ${r.minPairDiff} | ${r.dawnNoonMinStep} |`,
         );
       }
       lines.push('');
@@ -1031,13 +1149,22 @@ async function main() {
             statesFail: summary.statesFail,
             glError: summary.glError,
             lumaUnder20Count: summary.lumaUnder20Count,
+            lumaOver160Count: summary.lumaOver160Count,
             minLuma: summary.minLuma,
+            maxLuma: summary.maxLuma,
+            lumaByTime: summary.lumaByTime,
+            lumaByWeather: summary.lumaByWeather,
             nightDarkerThanAllPct: summary.nightDarkerThanAllPct,
             rainDarkerThanSunnyPct: summary.rainDarkerThanSunnyPct,
             mistBrighterThanSunnyPct: summary.mistBrighterThanSunnyPct,
             snowBrighterThanSunnyPct: summary.snowBrighterThanSunnyPct,
+            snowBrighterThanMistPct: summary.snowBrighterThanMistPct,
+            noonBrighterThanMorningPct: summary.noonBrighterThanMorningPct,
+            avgNoonMinusMorning: summary.avgNoonMinusMorning,
             zeroDiffSeasonPairs: summary.zeroDiffSeasonPairs,
             weakSeasonVpsUnder1: summary.weakSeasonVpsUnder1,
+            pairMinUnder1Count: summary.pairMinUnder1Count,
+            minPairDiff: summary.minPairDiff,
             avgSeasonSensitivity: summary.avgSeasonSensitivity,
             dawnNoonMinStep: summary.dawnNoonMinStep,
             exceptions: summary.exceptions,
@@ -1057,11 +1184,19 @@ async function main() {
       if (summary.glError > 0) strictFailures.push(`glError=${summary.glError}`);
       if (summary.pageErrorsCount > 0) strictFailures.push(`pageErrors=${summary.pageErrorsCount}`);
       if (summary.lumaUnder20Count > 0) strictFailures.push(`lumaUnder20Count=${summary.lumaUnder20Count}`);
+      if (summary.lumaOver160Count > 0) strictFailures.push(`lumaOver160Count=${summary.lumaOver160Count}`);
       if (summary.nightDarkerThanAllPct < 100) strictFailures.push(`nightDarkerThanAllPct=${summary.nightDarkerThanAllPct}%`);
       if (summary.rainDarkerThanSunnyPct < 100) strictFailures.push(`rainDarkerThanSunnyPct=${summary.rainDarkerThanSunnyPct}%`);
       if (summary.snowBrighterThanSunnyPct < 100) strictFailures.push(`snowBrighterThanSunnyPct=${summary.snowBrighterThanSunnyPct}%`);
-      if (summary.mistBrighterThanSunnyPct < 95) strictFailures.push(`mistBrighterThanSunnyPct=${summary.mistBrighterThanSunnyPct}%`);
+      if (summary.mistBrighterThanSunnyPct < 100) strictFailures.push(`mistBrighterThanSunnyPct=${summary.mistBrighterThanSunnyPct}%`);
+      if (summary.lumaByWeather.snow <= summary.lumaByWeather.mist) {
+        strictFailures.push(`snowMean(${summary.lumaByWeather.snow})<=mistMean(${summary.lumaByWeather.mist})`);
+      }
+      if (summary.avgNoonMinusMorning < 2.0) {
+        strictFailures.push(`avgNoonMinusMorning=${summary.avgNoonMinusMorning}<2.0`);
+      }
       if (summary.zeroDiffSeasonPairs > 0) strictFailures.push(`zeroDiffSeasonPairs=${summary.zeroDiffSeasonPairs}`);
+      if (summary.pairMinUnder1Count > 0) strictFailures.push(`pairMinUnder1Count=${summary.pairMinUnder1Count}`);
       if (strictFailures.length > 0) {
         if (!opts.json) {
           console.error(`[audit:matrix --strict] FAILED: ${strictFailures.join(', ')}`);

@@ -1287,17 +1287,19 @@ function buildFromSpec(garden: GardenRecord, spec: Batch34Spec): GardenBlueprint
       perimeterGate &&
       (Math.abs(cam[0]) > half - 0.5 || Math.abs(cam[2]) > half - 0.5)
     ) {
-      // Position camera 2.35m outside exact perimeter moon/begonia-gate center at aperture eye height (~1.46m)
-      // so the full arch & brick surround frame cleanly while the living seasonal garden fills ~48–55% of the view.
+      // Position camera outside exact perimeter moon/begonia-gate center at aperture eye height (~1.46m)
+      // so the full arch & brick surround frame cleanly while the living seasonal garden fills ~48–60% of the view.
+      // Minimalist white subo_geometric octagonal portals sit closer (1.32m) so stark white plaster never dominates.
+      const frameDist = spec.wallVariant === 'subo_geometric' ? 1.32 : 2.35;
       const frameEyeY = Math.min(1.5, Math.max(1.42, v.cam[1]));
       if (gateSide === 'south' && cam[2] > half - 0.5) {
-        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + 2.35) * 100) / 100];
+        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + frameDist) * 100) / 100];
       } else if (gateSide === 'north' && cam[2] < -(half - 0.5)) {
-        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z - 2.35) * 100) / 100];
+        cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z - frameDist) * 100) / 100];
       } else if (gateSide === 'west' && cam[0] < -(half - 0.5)) {
-        cam = [Math.round((perimeterGate.x - 2.35) * 100) / 100, frameEyeY, perimeterGate.z];
+        cam = [Math.round((perimeterGate.x - frameDist) * 100) / 100, frameEyeY, perimeterGate.z];
       } else if (gateSide === 'east' && cam[0] > half - 0.5) {
-        cam = [Math.round((perimeterGate.x + 2.35) * 100) / 100, frameEyeY, perimeterGate.z];
+        cam = [Math.round((perimeterGate.x + frameDist) * 100) / 100, frameEyeY, perimeterGate.z];
       }
       // Keep look.y gentle so camera gazes through the aperture into the seasonal garden rather than pitching over coping
       look[1] = Math.min(look[1], 2.1);

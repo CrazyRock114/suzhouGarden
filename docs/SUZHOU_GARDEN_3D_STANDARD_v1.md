@@ -246,23 +246,23 @@
 |---|---|---|
 | TypeScript & Vite 构建 | `0` TS 错误、`0` Vite `>500 kB` 告警、`0` 空分块 | `npx tsc --noEmit && npm run build` |
 | 108 园内部规范与纯构件覆盖 | `108 / 108 PASS`、`vp1WallBlockedIssues === 0`、`viewpointOnlyCount === 0` | `npm run audit:fidelity -- --strict` |
-| 桌面端 / 移动端无障碍（含 `390×844`） | 全页面无名按钮 `=== 0`、无标签滑块/表单控件 `=== 0`、零水平溢出（`scrollWidth <= clientWidth`） | Playwright Accessibility Tree & Viewport 检查 |
-| 真实 Retina `@2x` WebGL 渲染预算 | 单帧 `draw calls < 600`（默认与高画质模式均满足）、`triangles < 1,000,000`（含高画质 `1024px` 平面反射 + SSAO/Bloom） | `renderer.info.render` 遥测与 `@2x` 真机/Headless 压测 |
+| 桌面端 / 移动端无障碍（含 `390×844`） | 全页面无名按钮 `=== 0`、无 `id/name/aria-label` 表单控件 `=== 0`（全仓 28 个控件含 12 个 range 滑块全覆盖）、零水平溢出（`scrollWidth <= clientWidth`）、移动端核心交互按钮触控尺寸 `>= 24px` | 浏览器 DOM / Accessibility Tree & Viewport 检查 |
+| WebGL 渲染预算（默认 `1.5x` / 高画质 Retina `@2x`） | 单帧 `draw calls < 600`（默认与高画质模式均满足）、`triangles < 1,000,000`（含高画质 `@2x` + `1024px` 平面反射 + SSAO/Bloom） | `renderer.info.render` / WebGL 拦截遥测压测 |
 
-### 9.5 全天候光影物理一致性门禁（v1.3 新增）
+### 9.5 全天候光影物理一致性门禁（v1.3–R15 升级）
 
-面向 **4 季节（春/夏/秋/冬）× 4 天气（晴/烟岚/烟雨/微雪）× 4 时段（晨/午/夕/夜游）= 64 氛围组合**，通过 [`scripts/audit-matrix-probe.mjs`](../scripts/audit-matrix-probe.mjs)（`npm run audit:matrix`）执行真实 Chrome WebGL CDP 320×149 探针采图与 8×8 RGB 分块指纹量化校验，须满足以下物理与可读性硬门禁：
+面向 **4 季节（春/夏/秋/冬）× 4 天气（晴/烟岚/烟雨/微雪）× 4 时段（晨/午/夕/夜游）= 64 氛围组合**，通过 [`scripts/audit-matrix-probe.mjs`](../scripts/audit-matrix-probe.mjs)（`npm run audit:matrix`）执行真实 Chrome WebGL CDP 探针采图与 8×8 RGB 分块指纹量化校验，须满足以下物理与可读性硬门禁：
 
 | 物理一致性指标 | 量化门禁 | 工程约束说明 |
 |---|---|---|
 | 状态交互与 WebGL 完整性 | `statesFail === 0`、`glError === 0` | 每状态 `aria-pressed === "true"` × 3、`gl.getError() === 0`、帧绘制增量 `> 0`、非空非纯色帧 |
-| 夜游最暗方向性 (`nightDarkerThanAllPct`) | **`100%`**（437/437 全满足 `夜游 < 午` 且 `夜游 < 夕`） | 控制近墙石灯点光峰值（`<= 7.2`）与衰减半径，杜绝石灯照亮近处粉墙反超黄昏 |
-| 烟雨降亮方向性 (`rainDarkerThanSunnyPct`) | **`100%`**（437/437 全满足 `烟雨 < 晴`） | 黄昏烟雨配置专属低照度暗灰天穹与雾色，杜绝「夕+烟雨」反超晴日 |
-| 微雪增亮方向性 (`snowBrighterThanSunnyPct`) | **`100%`**（437/437 全满足 `微雪 > 晴`） | 屋檐/地面雪被与冷白漫射天光一致提亮 |
-| 烟岚多散射提亮 (`mistBrighterThanSunnyPct`) | **`>= 95%`**（目标逼近 100%） | 烟岚态同步提升半球漫射与补光模拟近距雾纱多散射，消除近距框景墙「烟岚反暗于晴」 |
-| 夜间可读性底线 (`lumaUnder20Count`) | **`=== 0`** | 提升夜间环境漫射与月光保底（含夜间烟雨），确保背光漏窗/门洞暗部清晰可辨（`luma >= 20`） |
-| 四季光色与植被响应 (`zeroDiffSeasonPairs` / `weakSeasonVpsUnder1`) | `zeroDiffSeasonPairs === 0`；消除零响应与极弱框景机位 | `applyAtmosphereVisuals()` 注入真实四季太阳高度、天光/地反射色温与月色差异，并优化框景退距与园内落叶/荷塘景深 |
-| 晨 vs 午分离度 (`dawnNoonMinStep`) | 跨全天气保持清晰正步长 | 晨间采用低仰角暖玫瑰金曙光（独立雾/雨底色），与正午高仰角明净冷白日光明确区分 |
+| 夜游最暗方向性 (`nightDarkerThanAllPct`) | **`100%`**（437/437 全满足 `夜游 < 午` 且 `夜游 < 夕`） | 控制近墙石灯点光峰值（`<= 4.5`）并避让框景外墙，杜绝石灯照亮近处粉墙反超黄昏 |
+| 烟雨降亮方向性 (`rainDarkerThanSunnyPct`) | **`100%`**（437/437 全满足 `烟雨 < 晴 − 2`） | 黄昏烟雨配置专属低照度暗灰天穹与雾色，杜绝「夕+烟雨」反超晴日 |
+| 微雪增亮方向性 (`snowBrighterThanSunnyPct`) | **`100%`**（437/437 全满足 `微雪 > 晴 + 2`） | 屋檐/地面雪被与冷白漫射天光一致提亮 |
+| 烟岚多散射提亮与雪雾顺序 (`mistBrighterThanSunnyPct`) | **`100%`** 满足 `烟岚 > 晴 + 2`，且全局均值 `微雪 > 烟岚 > 晴 > 烟雨` | 平衡近景漫射补光与远距雾密度，消除「烟岚反暗于晴」同时避免烟岚过亮反超微雪 |
+| 亮度上下限 (`lumaUnder20Count` / `lumaOver160Count`) | **`lumaUnder20Count === 0`** 且 **`lumaOver160Count === 0`** | 提升夜间与夜雨暗部环境保底（全量 `luma >= 20`），并控制极简白墙框景防过曝（全量 `luma < 160`） |
+| 四季光色与全状态对分离度 (`zeroDiffSeasonPairs` / `pairMinUnder1Count`) | `zeroDiffSeasonPairs === 0`、`weakSeasonVpsUnder1 === 0`、`pairMinUnder1Count === 0` | `applyAtmosphereVisuals()` 注入真实四季太阳高度、天光/地反射色温与四季月色差异，消除极弱框景与近同状态对 |
+| 晨 vs 午双维度区分 (`noonBrighterThanMorningPct` / `dawnNoonMinStep`) | 跨全天气保持 `午 > 晨` 亮度区分（均差 `>= +2`）与色温区分（晨 `R−B > 0` / 午 `R−B < 0`） | 晨间采用柔和低仰角暖玫瑰金曙光，与正午高仰角明净冷白强日光建立清晰亮度与色温双分离 |
 
 ---
 
@@ -286,7 +286,7 @@ npm run audit:fidelity -- --strict
 ### 10.2 全天候 64 状态 WebGL 像素探针回归（`scripts/audit-matrix-probe.mjs`）
 
 ```bash
-# 默认快速回归：扫描 24 个核心世遗与历史离群机位（1,536 个实时 WebGL 状态，约 2 分钟，自动托管 dist/）
+# 默认快速回归：扫描 39 个核心世遗与历史边界离群机位（2,496 个实时 WebGL 状态，约 5 分钟，自动托管 dist/）
 npm run audit:matrix
 
 # 开启 S9.5 严格物理一致性门禁（任一核心门禁未达标时返回非零退出码）
@@ -295,8 +295,9 @@ npm run audit:matrix -- --strict
 # 连接指定运行中服务或筛选特定园林
 npm run audit:matrix -- --url=http://localhost:4173 --gardens=拙政园,北寺塔,古松园
 
-# 全量 108 园 437 机位（27,968 状态）完整矩阵验收
+# 全量 108 园 437 机位（27,968 状态）完整矩阵验收（支持 --shard=i/n 并行分片加速）
 npm run audit:matrix -- --all --json --out=matrix-report.json
+npm run audit:matrix -- --all --shard=0/3 --out=shard0.json
 ```
 
 ### 10.3 `StandardAuditReport` 验收指标矩阵

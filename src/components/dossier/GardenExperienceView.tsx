@@ -565,7 +565,11 @@ export const GardenExperienceView: React.FC = () => {
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6E787B]" />
                     <input
+                      id="immerse-garden-switcher-search"
+                      name="immerse-garden-switcher-search"
                       type="text"
+                      aria-label="搜索并切换全部 108 座苏州园林"
+                      title="输入园名、拼音或区县快速切换园林"
                       value={switcherQuery}
                       onChange={(e) => setSwitcherQuery(e.target.value)}
                       placeholder="秒切全部 108 座苏州园林（园名/拼音/区县）……"
@@ -850,7 +854,7 @@ export const GardenExperienceView: React.FC = () => {
                         title={`切换季节：${s.label}`}
                         aria-pressed={atmosphere.season === s.id}
                         onClick={() => setSeason(s.id)}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                        className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                           atmosphere.season === s.id
                             ? 'bg-[#4D6E59] text-[#F6F2E9]'
                             : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
@@ -875,7 +879,7 @@ export const GardenExperienceView: React.FC = () => {
                           title={`切换时段：${t.label}`}
                           aria-pressed={atmosphere.timeOfDay === t.id}
                           onClick={() => setTimeOfDay(t.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                          className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                             atmosphere.timeOfDay === t.id
                               ? 'bg-[#B88B4A] text-[#181F26]'
                               : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
@@ -902,7 +906,7 @@ export const GardenExperienceView: React.FC = () => {
                           title={`切换天气：${w.label}`}
                           aria-pressed={atmosphere.weather === w.id}
                           onClick={() => setWeather(w.id)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                          className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
                             atmosphere.weather === w.id
                               ? 'bg-[#5C7F84] text-[#F6F2E9]'
                               : 'text-[#F6F2E9]/75 hover:bg-[#F6F2E9]/12'
@@ -923,7 +927,7 @@ export const GardenExperienceView: React.FC = () => {
                     onClick={handleToggleSound}
                     aria-label={soundEnabled ? '关闭古琴水声声景' : '开启古琴水声声景'}
                     aria-pressed={soundEnabled}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       soundEnabled
                         ? 'bg-[#A9382C] text-[#F6F2E9]'
                         : 'text-[#F6F2E9]/80 hover:bg-[#F6F2E9]/12'
@@ -947,7 +951,7 @@ export const GardenExperienceView: React.FC = () => {
                     aria-label={highQuality ? '关闭高画质后处理' : '开启高画质后处理'}
                     aria-pressed={highQuality}
                     title="高画质后处理（SSAO 接触阴影 + 夜景辉光）"
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       highQuality
                         ? 'bg-[#E5B977] font-semibold text-[#181F26]'
                         : 'text-[#F6F2E9]/80 hover:bg-[#F6F2E9]/12'
@@ -1151,7 +1155,7 @@ export const GardenExperienceView: React.FC = () => {
                         key={vp.id}
                         type="button"
                         onClick={() => handleSelectViewpoint(idx)}
-                        className={`shrink-0 rounded-full px-3 py-1 text-[11px] transition-all ${
+                        className={`inline-flex min-h-6 shrink-0 items-center rounded-full px-3 py-1 text-[11px] transition-all ${
                           active
                             ? 'bg-[#E5B977] font-semibold text-[#181F26]'
                             : 'bg-white/8 text-[#F6F2E9]/82 hover:bg-white/16'

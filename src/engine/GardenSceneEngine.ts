@@ -5332,47 +5332,47 @@ export class GardenSceneEngine {
     const blendHex = (baseHex: number, targetHex: number, alpha: number): number =>
       blendColorA.setHex(baseHex).lerp(blendColorB.setHex(targetHex), alpha).getHex();
 
-    // 1. Base Time-of-Day Physical Lighting (crisp overhead noon vs warm rose-gold low-angle dawn,
-    // golden-amber dusk, and readable moonlit night with opposite-side sky rim fill!)
-    let zenithHex = 0x5c96d4;
-    let horizonHex = 0xdcebf4;
-    let groundHex = 0x687c64;
-    let fogDensity = 0.0028;
-    let sunHex = 0xfffdf8;
+    // 1. Base Time-of-Day Physical Lighting (crisp overhead bright noon > warm rose-gold low-angle
+    // dawn > golden-amber dusk > readable moonlit night with opposite-side sky rim fill!)
+    let zenithHex = 0x5692d4;
+    let horizonHex = 0xdcecf6;
+    let groundHex = 0x6a8066;
+    let fogDensity = 0.0026;
+    let sunHex = 0xfffef8;
     let sunGlowHex = 0xfffef2;
-    let sunGlowStrength = 0.58;
-    let sunIntensity = 3.2;
-    let sunPos: [number, number, number] = [20, 46, 16];
-    let hemiSky = 0xd8ecfa;
-    let hemiGround = 0x425244;
-    let hemiInt = 0.58;
-    let fillHex = 0xb0d2f0;
-    let fillInt = 0.24;
+    let sunGlowStrength = 0.6;
+    let sunIntensity = 3.35;
+    let sunPos: [number, number, number] = [20, 48, 16];
+    let hemiSky = 0xdcf0fc;
+    let hemiGround = 0x465848;
+    let hemiInt = 0.63;
+    let fillHex = 0xb4d6f4;
+    let fillInt = 0.27;
     let fillPos: [number, number, number] = [-24, 18, -20];
     let nightLightInt = 0;
-    let exposure = 0.9;
-    let envIntensity = 0.56;
-    let mistFactor = 0.15;
+    let exposure = 0.95;
+    let envIntensity = 0.58;
+    let mistFactor = 0.14;
 
     if (isMorning) {
-      zenithHex = 0x7c9ec8;
-      horizonHex = 0xf4e4d6;
-      groundHex = 0x787662;
+      zenithHex = 0x7694bc;
+      horizonHex = 0xecd9c9;
+      groundHex = 0x706c5a;
       fogDensity = 0.0038;
-      sunHex = 0xffcf96;
-      sunGlowHex = 0xffd6a0;
-      sunGlowStrength = 0.98;
-      sunIntensity = 2.72;
+      sunHex = 0xffca8c;
+      sunGlowHex = 0xffd298;
+      sunGlowStrength = 0.96;
+      sunIntensity = 2.66;
       sunPos = [44, 15, 22];
-      hemiSky = 0xf2e4d8;
-      hemiGround = 0x5c5546;
-      hemiInt = 0.64;
-      fillHex = 0xd4d2e0;
-      fillInt = 0.3;
+      hemiSky = 0xecdac8;
+      hemiGround = 0x564f42;
+      hemiInt = 0.56;
+      fillHex = 0xcfcad8;
+      fillInt = 0.24;
       fillPos = [-30, 18, -18];
-      exposure = 0.96;
-      envIntensity = 0.62;
-      mistFactor = 0.28;
+      exposure = 0.89;
+      envIntensity = 0.52;
+      mistFactor = 0.26;
     } else if (isSunset) {
       zenithHex = 0x4b6288;
       horizonHex = 0xe3af8d;
@@ -5385,281 +5385,285 @@ export class GardenSceneEngine {
       sunPos = [-36, 15, 18];
       hemiSky = 0xe8bc9e;
       hemiGround = 0x443934;
-      hemiInt = 0.54;
+      hemiInt = 0.56;
       fillHex = 0x8ea0c0;
-      fillInt = 0.24;
+      fillInt = 0.25;
       fillPos = [28, 18, -18];
-      nightLightInt = 2.8;
-      exposure = 0.95;
-      envIntensity = 0.56;
-      mistFactor = 0.26;
+      nightLightInt = 2.4;
+      exposure = 0.94;
+      envIntensity = 0.54;
+      mistFactor = 0.25;
     } else if (isNight) {
-      zenithHex = 0x111f38;
-      horizonHex = 0x243b5c;
-      groundHex = 0x1a273a;
-      fogDensity = 0.0048;
-      sunHex = 0x94beeb;
-      sunGlowHex = 0xa4caf2;
-      sunGlowStrength = 0.48;
-      sunIntensity = 0.96;
+      zenithHex = 0x142542;
+      horizonHex = 0x2a456a;
+      groundHex = 0x23344a;
+      fogDensity = 0.0046;
+      sunHex = 0x9ec8f4;
+      sunGlowHex = 0xaed4f8;
+      sunGlowStrength = 0.46;
+      sunIntensity = 0.98;
       sunPos = [-22, 32, -18];
-      hemiSky = 0x324d72;
-      hemiGround = 0x253548;
-      hemiInt = 0.64;
-      fillHex = 0x5276a4;
-      fillInt = 0.36;
+      hemiSky = 0x40628c;
+      hemiGround = 0x364f68;
+      hemiInt = 0.74;
+      fillHex = 0x5e88b8;
+      fillInt = 0.4;
       // Place fill light opposite moonlight so back-lit framing walls & lattices stay readable!
       fillPos = [24, 18, 20];
-      nightLightInt = 7.2;
-      exposure = 1.22;
-      envIntensity = 0.5;
+      nightLightInt = 4.5;
+      exposure = 1.16;
+      envIntensity = 0.56;
       mistFactor = 0.24;
     }
 
-    // 2. Time-of-Day-Aware Weather Modifiers (distinct morning vs noon mist/rain/snow,
-    // moody dusk rain, physical mist multi-scattering boost, and night readability floor)
+    // 2. Time-of-Day-Aware Weather Modifiers:
+    // Preserves physical ordering snow > mist > clear > rain AND noon > morning > sunset > night
+    // while keeping every night & night-rain state readable (luma >= 20) without mist/snow overexposure.
     if (isRain) {
       if (isNight) {
-        zenithHex = 0x0f1c32;
-        horizonHex = 0x213652;
-        groundHex = 0x182536;
-        fogDensity += 0.0046;
-        sunIntensity = Math.max(0.72, sunIntensity * 0.75);
-        sunGlowStrength *= 0.24;
-        hemiInt = Math.max(0.6, hemiInt * 0.94);
-        fillInt = Math.max(0.34, fillInt * 0.94);
-        envIntensity = Math.max(0.46, envIntensity * 0.92);
-        mistFactor = 0.48;
+        zenithHex = 0x152744;
+        horizonHex = 0x2d4a6c;
+        groundHex = 0x263a52;
+        fogDensity += 0.0044;
+        sunIntensity = Math.max(0.84, sunIntensity * 0.86);
+        sunGlowStrength *= 0.26;
+        hemiInt = Math.max(0.79, hemiInt * 1.07);
+        fillInt = Math.max(0.44, fillInt * 1.1);
+        envIntensity = Math.max(0.6, envIntensity * 1.07);
+        mistFactor = 0.46;
         exposure = 1.22;
       } else if (isSunset) {
         zenithHex = 0x354254;
-        horizonHex = 0x5c6674;
-        groundHex = 0x30353a;
-        sunHex = 0xc9a590;
+        horizonHex = 0x5e6876;
+        groundHex = 0x30363b;
+        sunHex = 0xcaa692;
         sunGlowHex = 0xb89684;
-        hemiSky = 0x727c88;
-        hemiGround = 0x2e3238;
-        fillHex = 0x5c6878;
-        fogDensity += 0.0056;
-        sunIntensity *= 0.4;
+        hemiSky = 0x747e8a;
+        hemiGround = 0x2f343a;
+        fillHex = 0x5e6a7a;
+        fogDensity += 0.0054;
+        sunIntensity *= 0.42;
         sunGlowStrength *= 0.16;
-        hemiInt *= 0.76;
-        fillInt *= 0.78;
-        envIntensity *= 0.62;
-        mistFactor = 0.56;
-        exposure = 0.84;
+        hemiInt *= 0.8;
+        fillInt *= 0.82;
+        envIntensity *= 0.66;
+        mistFactor = 0.54;
+        exposure = 0.86;
       } else if (isMorning) {
-        zenithHex = 0x6f747d;
-        horizonHex = 0xaca4a2;
-        groundHex = 0x4d4c48;
-        sunHex = 0xe8d6c8;
-        sunGlowHex = 0xd8c8be;
-        hemiSky = 0xb8aea8;
-        hemiGround = 0x484440;
-        fillHex = 0x9c9696;
-        fogDensity += 0.0058;
+        zenithHex = 0x646870;
+        horizonHex = 0x9c9491;
+        groundHex = 0x464441;
+        sunHex = 0xdeccbc;
+        sunGlowHex = 0xd0beb4;
+        hemiSky = 0xa89e98;
+        hemiGround = 0x423e3a;
+        fillHex = 0x908a8a;
+        fogDensity += 0.0056;
         sunIntensity *= 0.44;
         sunGlowStrength *= 0.18;
         hemiInt *= 0.82;
-        fillInt *= 0.85;
-        envIntensity *= 0.64;
-        mistFactor = 0.56;
-        exposure = 0.88;
-      } else {
-        zenithHex = 0x5c7280;
-        horizonHex = 0x94aab8;
-        groundHex = 0x445254;
-        sunHex = 0xd6e4ee;
-        sunGlowHex = 0xc8d8e4;
-        hemiSky = 0x9eb2c0;
-        hemiGround = 0x3c484c;
-        fillHex = 0x8298aa;
-        fogDensity += 0.0058;
-        sunIntensity *= 0.44;
-        sunGlowStrength *= 0.18;
-        hemiInt *= 0.8;
         fillInt *= 0.84;
         envIntensity *= 0.64;
-        mistFactor = 0.56;
-        exposure = 0.85;
+        mistFactor = 0.54;
+        exposure = 0.82;
+      } else {
+        zenithHex = 0x647b8a;
+        horizonHex = 0xa0b6c4;
+        groundHex = 0x4c5a5e;
+        sunHex = 0xdeecf6;
+        sunGlowHex = 0xd2e2ee;
+        hemiSky = 0xaabec9;
+        hemiGround = 0x445156;
+        fillHex = 0x8da4b6;
+        fogDensity += 0.0054;
+        sunIntensity *= 0.48;
+        sunGlowStrength *= 0.2;
+        hemiInt *= 0.86;
+        fillInt *= 0.88;
+        envIntensity *= 0.68;
+        mistFactor = 0.54;
+        exposure = 0.88;
       }
     } else if (isMist) {
-      // Physical omnidirectional mist sky-scatter brightens close-up walls & shaded framing apertures
+      // Soft luminous Jiangnan mist scatter: balanced close-up ambient lift (+4..+22 over clear)
+      // with moderate distance fog so mist stays reliably brighter than clear on EVERY wall/facade
+      // while remaining softer than snow across open vistas and never blowing out white plaster.
       if (isNight) {
-        zenithHex = 0x162438;
-        horizonHex = 0x263b54;
-        groundHex = 0x1b2836;
-        hemiSky = 0x3c5470;
-        hemiGround = 0x263544;
-        fillHex = 0x4e6c8c;
-        fogDensity += 0.0125;
-        sunIntensity *= 0.76;
-        sunGlowStrength *= 0.48;
-        hemiInt *= 1.38;
-        fillInt *= 1.45;
-        envIntensity *= 1.12;
-        mistFactor = 0.82;
-        exposure = 1.18;
+        zenithHex = 0x16273e;
+        horizonHex = 0x29415c;
+        groundHex = 0x203042;
+        hemiSky = 0x446282;
+        hemiGround = 0x354b5e;
+        fillHex = 0x5c80a4;
+        fogDensity += 0.0046;
+        sunIntensity *= 0.84;
+        sunGlowStrength *= 0.46;
+        hemiInt *= 1.16;
+        fillInt *= 1.22;
+        envIntensity *= 1.06;
+        mistFactor = 0.64;
+        exposure = 1.14;
       } else if (isSunset) {
-        zenithHex = 0x9aa4b2;
-        horizonHex = 0xdcc6ba;
-        groundHex = 0x8e8078;
-        hemiSky = 0xe0ccc2;
-        hemiGround = 0x9a8c84;
-        fillHex = 0xd6c2b8;
-        fogDensity += 0.0145;
-        sunIntensity *= 0.7;
-        sunGlowStrength *= 0.44;
-        hemiInt *= 1.65;
-        fillInt *= 1.8;
-        envIntensity *= 1.05;
-        mistFactor = 0.82;
-        exposure = 1.01;
+        zenithHex = 0x8c96a4;
+        horizonHex = 0xcab5a9;
+        groundHex = 0x7e726a;
+        hemiSky = 0xd6c2b8;
+        hemiGround = 0x867a72;
+        fillHex = 0xcab6ac;
+        fogDensity += 0.0044;
+        sunIntensity *= 0.78;
+        sunGlowStrength *= 0.42;
+        hemiInt *= 1.32;
+        fillInt *= 1.38;
+        envIntensity *= 1.04;
+        mistFactor = 0.64;
+        exposure = 0.92;
       } else if (isMorning) {
-        zenithHex = 0xc8c0bc;
-        horizonHex = 0xeee0d6;
-        groundHex = 0x9c968c;
-        hemiSky = 0xf0e4dc;
-        hemiGround = 0xa69e96;
-        fillHex = 0xe8dcd4;
-        fogDensity += 0.0145;
-        sunIntensity *= 0.7;
-        sunGlowStrength *= 0.44;
-        hemiInt *= 1.65;
-        fillInt *= 1.8;
-        envIntensity *= 1.05;
-        mistFactor = 0.82;
-        exposure = 1.02;
+        zenithHex = 0xb0a9a6;
+        horizonHex = 0xd4c7be;
+        groundHex = 0x847e76;
+        hemiSky = 0xe0d4cc;
+        hemiGround = 0x88827a;
+        fillHex = 0xd6cac2;
+        fogDensity += 0.0044;
+        sunIntensity *= 0.78;
+        sunGlowStrength *= 0.42;
+        hemiInt *= 1.32;
+        fillInt *= 1.38;
+        envIntensity *= 1.04;
+        mistFactor = 0.64;
+        exposure = 0.87;
       } else {
-        zenithHex = 0xa8c2d2;
-        horizonHex = 0xd8eaf0;
-        groundHex = 0x92a2a4;
-        hemiSky = 0xe6f0f2;
-        hemiGround = 0x9eaead;
-        fillHex = 0xd4e6ee;
-        fogDensity += 0.0145;
-        sunIntensity *= 0.7;
+        zenithHex = 0x98b2c4;
+        horizonHex = 0xc4dae2;
+        groundHex = 0x809092;
+        hemiSky = 0xd8e8ee;
+        hemiGround = 0x889698;
+        fillHex = 0xc8dce6;
+        fogDensity += 0.0044;
+        sunIntensity *= 0.8;
         sunGlowStrength *= 0.44;
-        hemiInt *= 1.65;
-        fillInt *= 1.8;
-        envIntensity *= 1.05;
-        mistFactor = 0.82;
-        exposure = 1.0;
+        hemiInt *= 1.3;
+        fillInt *= 1.36;
+        envIntensity *= 1.04;
+        mistFactor = 0.64;
+        exposure = 0.91;
       }
     } else if (hasSnow) {
+      // Bright snow-blanket albedo bounce + crisp winter sky reflection (brightest weather, < 160 cap!)
       if (isNight) {
-        zenithHex = 0x122036;
-        horizonHex = 0x233854;
-        groundHex = 0x263444;
-        hemiSky = 0x385274;
-        hemiGround = 0x304052;
-        fillHex = 0x54729a;
-        fogDensity += 0.0046;
-        sunIntensity *= 0.96;
-        hemiInt *= 1.14;
-        fillInt *= 1.18;
+        zenithHex = 0x162640;
+        horizonHex = 0x2b4262;
+        groundHex = 0x2c3c50;
+        hemiSky = 0x426088;
+        hemiGround = 0x384b62;
+        fillHex = 0x6284b0;
+        fogDensity += 0.005;
+        sunIntensity *= 1.0;
+        hemiInt *= 1.18;
+        fillInt *= 1.22;
         envIntensity *= 1.08;
-        mistFactor = 0.36;
-        exposure = 1.17;
+        mistFactor = 0.38;
+        exposure = 1.15;
       } else if (isSunset) {
-        zenithHex = 0x898a9e;
-        horizonHex = 0xdcc4ba;
-        groundHex = 0xc5bec2;
-        hemiSky = 0xe4cec4;
-        hemiGround = 0xa49aa0;
-        fillHex = 0xc4b8c8;
-        fogDensity += 0.0054;
-        sunIntensity *= 0.8;
-        sunGlowStrength *= 0.62;
-        hemiInt *= 1.16;
-        fillInt *= 1.22;
-        envIntensity *= 0.92;
-        mistFactor = 0.38;
-        exposure = 0.94;
-      } else if (isMorning) {
-        zenithHex = 0xa8b2c4;
-        horizonHex = 0xefe4dc;
-        groundHex = 0xcac6c2;
-        hemiSky = 0xeee2da;
-        hemiGround = 0xb4aea8;
-        fillHex = 0xd8d0cc;
-        fogDensity += 0.0054;
-        sunIntensity *= 0.8;
-        sunGlowStrength *= 0.62;
-        hemiInt *= 1.16;
-        fillInt *= 1.22;
-        envIntensity *= 0.92;
-        mistFactor = 0.38;
-        exposure = 0.95;
-      } else {
-        zenithHex = 0x98b4ce;
-        horizonHex = 0xdce8f4;
-        groundHex = 0xc2ccd6;
-        hemiSky = 0xdceaf6;
-        hemiGround = 0xb2c0cc;
-        fillHex = 0xc4d8ea;
-        fogDensity += 0.0054;
-        sunIntensity *= 0.78;
+        zenithHex = 0x9294a8;
+        horizonHex = 0xe2cac0;
+        groundHex = 0xccc4c8;
+        hemiSky = 0xe8d4ca;
+        hemiGround = 0xb2a8ae;
+        fillHex = 0xd0c2d2;
+        fogDensity += 0.0064;
+        sunIntensity *= 0.84;
         sunGlowStrength *= 0.6;
-        hemiInt *= 1.16;
-        fillInt *= 1.22;
-        envIntensity *= 0.92;
-        mistFactor = 0.38;
-        exposure = 0.91;
+        hemiInt *= 1.32;
+        fillInt *= 1.36;
+        envIntensity *= 1.02;
+        mistFactor = 0.42;
+        exposure = 0.93;
+      } else if (isMorning) {
+        zenithHex = 0xacb4c8;
+        horizonHex = 0xebe0d8;
+        groundHex = 0xccc6c4;
+        hemiSky = 0xebe0d8;
+        hemiGround = 0xb8b2ac;
+        fillHex = 0xd8cec8;
+        fogDensity += 0.0064;
+        sunIntensity *= 0.82;
+        sunGlowStrength *= 0.58;
+        hemiInt *= 1.3;
+        fillInt *= 1.34;
+        envIntensity *= 1.0;
+        mistFactor = 0.42;
+        exposure = 0.86;
+      } else {
+        zenithHex = 0xa0b9d6;
+        horizonHex = 0xdce8f2;
+        groundHex = 0xc2ced8;
+        hemiSky = 0xdeeaf4;
+        hemiGround = 0xb2beca;
+        fillHex = 0xc4d8e8;
+        fogDensity += 0.0064;
+        sunIntensity *= 0.8;
+        sunGlowStrength *= 0.56;
+        hemiInt *= 1.26;
+        fillInt *= 1.3;
+        envIntensity *= 0.98;
+        mistFactor = 0.42;
+        exposure = 0.89;
       }
     }
 
     // 3. Authentic Physical Seasonal Solar, Sky, Bounce & Moonlight Calibration
-    // Applied subtly across ALL 4 times of day & ALL 4 weathers so close-up walls & evergreen courts
-    // reflect genuine Suzhou seasonal solar elevation, sky color temperature & moonlight hue.
+    // Applied across ALL 4 times of day & ALL 4 weathers so close-up walls, corridors & evergreen
+    // courts reflect genuine Suzhou seasonal solar elevation, sky color temperature & moonlight hue.
     if (isNight) {
-      const nightScale = isRain ? 0.66 : isMist ? 0.72 : hasSnow ? 0.76 : 0.86;
+      const nightScale = isRain ? 0.8 : isMist ? 0.78 : hasSnow ? 0.82 : 0.88;
       if (season === 'spring') {
         sunPos = [-20, 32, -16];
-        sunHex = blendHex(sunHex, 0x8ec0e4, nightScale);
-        sunGlowHex = blendHex(sunGlowHex, 0xa0d0ee, nightScale);
-        hemiSky = blendHex(hemiSky, 0x325272, nightScale);
-        hemiGround = blendHex(hemiGround, 0x233a38, nightScale);
-        fillHex = blendHex(fillHex, 0x4c7a94, nightScale);
-        zenithHex = blendHex(zenithHex, 0x13263e, nightScale * 0.76);
-        horizonHex = blendHex(horizonHex, 0x26425e, nightScale * 0.76);
+        sunHex = blendHex(sunHex, 0xa8e4d0, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xbaefdd, nightScale);
+        hemiSky = blendHex(hemiSky, 0x456f6b, nightScale);
+        hemiGround = blendHex(hemiGround, 0x37594e, nightScale);
+        fillHex = blendHex(fillHex, 0x68a496, nightScale);
+        zenithHex = blendHex(zenithHex, 0x172e43, nightScale * 0.78);
+        horizonHex = blendHex(horizonHex, 0x30505e, nightScale * 0.78);
       } else if (season === 'summer') {
         sunPos = [-16, 39, -14];
-        sunHex = blendHex(sunHex, 0x86aef4, nightScale);
-        sunGlowHex = blendHex(sunGlowHex, 0x98befe, nightScale);
-        hemiSky = blendHex(hemiSky, 0x2c487c, nightScale);
-        hemiGround = blendHex(hemiGround, 0x1f314c, nightScale);
-        fillHex = blendHex(fillHex, 0x4468ac, nightScale);
-        zenithHex = blendHex(zenithHex, 0x102042, nightScale * 0.76);
-        horizonHex = blendHex(horizonHex, 0x223a64, nightScale * 0.76);
+        sunHex = blendHex(sunHex, 0x98c4ff, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xacd2ff, nightScale);
+        hemiSky = blendHex(hemiSky, 0x3c5e9d, nightScale);
+        hemiGround = blendHex(hemiGround, 0x2f4972, nightScale);
+        fillHex = blendHex(fillHex, 0x5c86d0, nightScale);
+        zenithHex = blendHex(zenithHex, 0x152a52, nightScale * 0.78);
+        horizonHex = blendHex(horizonHex, 0x2c4b7c, nightScale * 0.78);
       } else if (season === 'autumn') {
         sunPos = [-28, 26, -18];
-        sunHex = blendHex(sunHex, 0xd0c6a2, nightScale);
-        sunGlowHex = blendHex(sunGlowHex, 0xe0d6b0, nightScale);
-        hemiSky = blendHex(hemiSky, 0x45475c, nightScale);
-        hemiGround = blendHex(hemiGround, 0x302c25, nightScale);
-        fillHex = blendHex(fillHex, 0x726a5a, nightScale);
-        zenithHex = blendHex(zenithHex, 0x1b2136, nightScale * 0.76);
-        horizonHex = blendHex(horizonHex, 0x30374e, nightScale * 0.76);
+        sunHex = blendHex(sunHex, 0xded4a8, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xece2b6, nightScale);
+        hemiSky = blendHex(hemiSky, 0x54556a, nightScale);
+        hemiGround = blendHex(hemiGround, 0x3f392f, nightScale);
+        fillHex = blendHex(fillHex, 0x847a68, nightScale);
+        zenithHex = blendHex(zenithHex, 0x1f263c, nightScale * 0.78);
+        horizonHex = blendHex(horizonHex, 0x394158, nightScale * 0.78);
       } else {
         sunPos = [-26, 23, -22];
-        sunHex = blendHex(sunHex, 0xacd0fc, nightScale);
-        sunGlowHex = blendHex(sunGlowHex, 0xc0e0ff, nightScale);
-        hemiSky = blendHex(hemiSky, 0x3a5678, nightScale);
-        hemiGround = blendHex(hemiGround, 0x28384c, nightScale);
-        fillHex = blendHex(fillHex, 0x6086b4, nightScale);
-        zenithHex = blendHex(zenithHex, 0x142640, nightScale * 0.76);
-        horizonHex = blendHex(horizonHex, 0x284060, nightScale * 0.76);
+        sunHex = blendHex(sunHex, 0xbcdcff, nightScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xcce7ff, nightScale);
+        hemiSky = blendHex(hemiSky, 0x49688d, nightScale);
+        hemiGround = blendHex(hemiGround, 0x374a62, nightScale);
+        fillHex = blendHex(fillHex, 0x7298c6, nightScale);
+        zenithHex = blendHex(zenithHex, 0x192e4c, nightScale * 0.78);
+        horizonHex = blendHex(horizonHex, 0x334f71, nightScale * 0.78);
         exposure *= 1.03;
       }
       if (isRain) {
-        sunIntensity = Math.max(0.72, sunIntensity);
-        hemiInt = Math.max(0.6, hemiInt);
-        fillInt = Math.max(0.34, fillInt);
-        envIntensity = Math.max(0.46, envIntensity);
+        sunIntensity = Math.max(0.84, sunIntensity);
+        hemiInt = Math.max(0.79, hemiInt);
+        fillInt = Math.max(0.44, fillInt);
+        envIntensity = Math.max(0.6, envIntensity);
       }
     } else {
-      const wScale = isRain ? 0.72 : isMist ? 0.75 : hasSnow ? 0.78 : 1.0;
+      const wScale = isRain ? 0.8 : isMist ? 0.82 : hasSnow ? 0.88 : 1.0;
       if (season === 'spring') {
         sunPos = [sunPos[0] + 2, Math.max(10, sunPos[1]), sunPos[2] + 2];
         sunHex = blendHex(sunHex, 0xffebd2, 0.36 * wScale);
@@ -5672,13 +5676,13 @@ export class GardenSceneEngine {
         exposure *= 1.015;
       } else if (season === 'summer') {
         sunPos = [sunPos[0] - 4, sunPos[1] + 8, sunPos[2] - 2];
-        sunHex = blendHex(sunHex, 0xf6fbff, 0.42 * wScale);
-        sunGlowHex = blendHex(sunGlowHex, 0xf6fbff, 0.36 * wScale);
+        sunHex = blendHex(sunHex, 0xfffce6, 0.42 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xfffce8, 0.36 * wScale);
         zenithHex = blendHex(zenithHex, 0x3b7fd0, 0.3 * wScale);
-        horizonHex = blendHex(horizonHex, 0xd6eaf6, 0.26 * wScale);
-        hemiSky = blendHex(hemiSky, 0xd4ecff, 0.3 * wScale);
-        hemiGround = blendHex(hemiGround, 0x325836, 0.38 * wScale);
-        fillHex = blendHex(fillHex, 0xa8d4f4, 0.3 * wScale);
+        horizonHex = blendHex(horizonHex, 0xd8eef4, 0.28 * wScale);
+        hemiSky = blendHex(hemiSky, 0xd0eef6, 0.32 * wScale);
+        hemiGround = blendHex(hemiGround, 0x2f6c34, 0.42 * wScale);
+        fillHex = blendHex(fillHex, 0x9edac8, 0.34 * wScale);
         sunIntensity *= 1.05;
       } else if (season === 'autumn') {
         sunPos = [sunPos[0] + 4, Math.max(9, sunPos[1] - 6), sunPos[2] + 5];
@@ -5691,13 +5695,13 @@ export class GardenSceneEngine {
         fillHex = blendHex(fillHex, 0xe4ceb0, 0.3 * wScale);
       } else {
         sunPos = [sunPos[0] - 3, Math.max(8, sunPos[1] - 9), sunPos[2] + 7];
-        sunHex = blendHex(sunHex, 0xd8ebff, 0.46 * wScale);
-        sunGlowHex = blendHex(sunGlowHex, 0xdceeff, 0.4 * wScale);
-        zenithHex = blendHex(zenithHex, 0x6e8eb2, 0.3 * wScale);
-        horizonHex = blendHex(horizonHex, 0xd4e2f2, 0.32 * wScale);
-        hemiSky = blendHex(hemiSky, 0xcce0f6, 0.34 * wScale);
-        hemiGround = blendHex(hemiGround, 0x48586c, 0.4 * wScale);
-        fillHex = blendHex(fillHex, 0x9ec0e6, 0.34 * wScale);
+        sunHex = blendHex(sunHex, 0xc8deff, 0.48 * wScale);
+        sunGlowHex = blendHex(sunGlowHex, 0xd0e4ff, 0.42 * wScale);
+        zenithHex = blendHex(zenithHex, 0x6a84b0, 0.32 * wScale);
+        horizonHex = blendHex(horizonHex, 0xcfdcf2, 0.34 * wScale);
+        hemiSky = blendHex(hemiSky, 0xb8cef4, 0.36 * wScale);
+        hemiGround = blendHex(hemiGround, 0x4c5270, 0.44 * wScale);
+        fillHex = blendHex(fillHex, 0x98ace2, 0.38 * wScale);
         sunIntensity *= 0.96;
       }
     }
