@@ -301,6 +301,9 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studio-template-modal-title"
         className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#2E3A42]/20 bg-[#FBF9F4] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -309,7 +312,10 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
           <div className="flex items-center gap-3">
             <span className="seal-stamp h-9 w-9 text-sm">起造</span>
             <div>
-              <h2 className="font-serif-sc text-lg font-bold tracking-wide text-[#181F26]">
+              <h2
+                id="studio-template-modal-title"
+                className="font-serif-sc text-lg font-bold tracking-wide text-[#181F26]"
+              >
                 造园工坊 · 选址谋篇与底图切换
               </h2>
               <p className="text-xs text-[#6E787B]">

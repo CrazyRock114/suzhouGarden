@@ -1289,8 +1289,8 @@ function buildFromSpec(garden: GardenRecord, spec: Batch34Spec): GardenBlueprint
     ) {
       // Position camera outside exact perimeter moon/begonia-gate center at aperture eye height (~1.46m)
       // so the full arch & brick surround frame cleanly while the living seasonal garden fills ~48–60% of the view.
-      // Minimalist white subo_geometric octagonal portals sit closer (1.32m) so stark white plaster never dominates.
-      const frameDist = spec.wallVariant === 'subo_geometric' ? 1.32 : 2.35;
+      // Minimalist white subo_geometric octagonal portals sit closer (1.16m) so stark white plaster never dominates.
+      const frameDist = spec.wallVariant === 'subo_geometric' ? 1.16 : 2.35;
       const frameEyeY = Math.min(1.5, Math.max(1.42, v.cam[1]));
       if (gateSide === 'south' && cam[2] > half - 0.5) {
         cam = [perimeterGate.x, frameEyeY, Math.round((perimeterGate.z + frameDist) * 100) / 100];
@@ -5276,8 +5276,8 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ornaments: [
       ['lantern_stone', -0.38, 0.2],
       ['lantern_stone', -0.38, -0.2],
-      ['lantern_stone', 0.0, 0.16],
-      ['lantern_stone', 0.0, -0.16],
+      ['lantern_stone', -0.18, 0.36],
+      ['lantern_stone', -0.18, -0.36],
       ['lantern_stone', 0.26, 0.12],
       ['stone_table', 0.54, -0.32, '寒谷品茗石桌'],
       ['stone_table', -0.38, 0.0, '天井青石几'],
@@ -5477,7 +5477,7 @@ const GARDEN_SPECS: Record<string, Batch34Spec> = {
     ],
     ornaments: [
       ['lantern_stone', -0.36, 0.28],
-      ['lantern_stone', -0.24, -0.18],
+      ['lantern_stone', -0.44, -0.36],
       ['lantern_stone', 0.1, -0.06],
       ['lantern_stone', 0.56, 0.26],
       ['stone_table', 0.2, -0.44, '竹影品茶石桌'],

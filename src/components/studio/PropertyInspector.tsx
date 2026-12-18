@@ -240,7 +240,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectElement(null)}
-                  className="rounded-md px-1.5 py-1 text-[10px] text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26]"
+                  className="inline-flex min-h-6 items-center rounded-md px-2 py-1 text-[10px] text-[#6E787B] hover:bg-[#EFE9DC] hover:text-[#181F26]"
                 >
                   取消选中
                 </button>
@@ -337,7 +337,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                             plaqueText: text,
                           })
                         }
-                        className="rounded border border-[#B88B4A]/30 bg-[#FBF9F4] px-1.5 py-0.5 font-serif-sc text-[10px] text-[#5C4422] transition-colors hover:border-[#A9382C] hover:text-[#A9382C]"
+                        className="inline-flex min-h-6 items-center rounded border border-[#B88B4A]/30 bg-[#FBF9F4] px-1.5 py-0.5 font-serif-sc text-[10px] text-[#5C4422] transition-colors hover:border-[#A9382C] hover:text-[#A9382C]"
                       >
                         {text}
                       </button>
@@ -424,7 +424,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onClick={() =>
                           onUpdateElement(selectedElement.id, { yOffset: 0 })
                         }
-                        className="text-[10px] text-[#A9382C] hover:underline"
+                        className="inline-flex min-h-6 items-center text-[10px] text-[#A9382C] hover:underline"
                       >
                         归零
                       </button>
@@ -485,7 +485,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                           rotation: deg,
                         })
                       }
-                      className={`rounded py-1 text-[10px] font-mono transition-colors ${
+                      className={`inline-flex min-h-6 items-center justify-center rounded py-1 text-[10px] font-mono transition-colors ${
                         Math.abs(rotationDeg - deg) <= 2
                           ? 'bg-[#181F26] text-[#F6F2E9]'
                           : 'bg-[#EFE9DC] text-[#2E3A42] hover:bg-[#E2D8C4]'
@@ -511,7 +511,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         onClick={() =>
                           onUpdateElement(selectedElement.id, { scale: 1 })
                         }
-                        className="inline-flex items-center gap-0.5 text-[10px] text-[#A9382C] hover:underline"
+                        className="inline-flex min-h-6 items-center gap-0.5 text-[10px] text-[#A9382C] hover:underline"
                       >
                         <RotateCcw className="h-2.5 w-2.5" />
                         <span>1.0×</span>
@@ -744,7 +744,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setOutlinerFilter(f.id)}
-                    className={`rounded px-2 py-0.5 text-[10px] transition-colors ${
+                    className={`inline-flex min-h-6 items-center justify-center rounded px-2 py-0.5 text-[10px] transition-colors ${
                       outlinerFilter === f.id
                         ? 'bg-[#181F26] text-[#F6F2E9]'
                         : 'bg-[#EFE9DC] text-[#2E3A42] hover:bg-[#E2D8C4]'

@@ -546,7 +546,7 @@ export const DeconstructPanel: React.FC<DeconstructPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowElementList((v) => !v)}
-            className="flex w-full items-center justify-between text-left"
+            className="flex min-h-6 w-full items-center justify-between text-left"
           >
             <div className="flex items-center gap-2">
               <span className="font-serif-sc text-xs font-bold text-[#181F26]">

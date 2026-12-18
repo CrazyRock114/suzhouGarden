@@ -481,8 +481,10 @@ function createSuboWhiteWallMaterial(): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     normalMap: tex.normalMap,
     normalScale: new THREE.Vector2(0.18, 0.18),
-    color: 0xf7f5ef,
-    roughness: 0.87,
+    // Physically calibrated museum lime-plaster reflectance (~78% sRGB, matching textured classical plaster
+    // so double-portal white framing views never clip above luma 160 under bright noon mist/snow)
+    color: 0xdad7cf,
+    roughness: 0.88,
     metalness: 0.0,
   });
   return markWettable(mat, 0.05);

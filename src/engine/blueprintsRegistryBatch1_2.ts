@@ -2279,8 +2279,8 @@ function buildWujiaHuayuan(garden: GardenRecord): GardenBlueprint {
     ['bamboo_grove', -14.4, -14.0, '西院修竹', 1.12],
   ]);
 
-  b.add('lantern_stone', 4.5, 1.0);
-  b.add('lantern_stone', -2.4, -1.6);
+  b.add('lantern_stone', 7.4, 2.2);
+  b.add('lantern_stone', -4.2, -9.6);
   b.add('lantern_stone', -8.8, 5.8);
   b.add('lantern_stone', 5.2, -8.2);
   b.add('lantern_stone', 5.2, 12.6);

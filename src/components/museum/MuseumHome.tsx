@@ -429,7 +429,7 @@ export const MuseumHome: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openDossier(heroGarden.id, 'history')}
-                  className="underline decoration-[#E5B977]/60 underline-offset-4 hover:text-[#F1D59B]"
+                  className="inline-flex min-h-6 items-center underline decoration-[#E5B977]/60 underline-offset-4 hover:text-[#F1D59B]"
                 >
                   阅其图志 →
                 </button>
