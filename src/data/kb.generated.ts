@@ -9,18 +9,15 @@ import type {
   KbLandmarkLinks,
 } from '../types/kb';
 
-export const KB_META: KbMeta = {"kbVersion":"2.2.0-phase3","schemaVersion":"2.0.0","generatedBy":"knowledge/kb/tools/export.mjs","deterministic":true,"counts":{"paragraphs":170,"classicEntries":577,"yuandaoSections":52,"generalEntries":16,"figures":235,"citations":47,"gardens":108,"gardenLinks":18,"landmarkLinks":86,"entryTitles":404,"quoteTexts":13}};
+export const KB_META: KbMeta = {"kbVersion":"2.2.0-phase3","schemaVersion":"2.0.0","generatedBy":"knowledge/kb/tools/export.mjs","deterministic":true,"counts":{"paragraphs":170,"classicEntries":577,"yuandaoSections":52,"generalEntries":16,"figures":235,"citations":47,"gardens":108,"gardenLinks":18,"landmarkLinks":86,"entryTitles":400,"quoteTexts":14}};
 
 export const KB_ENTRY_TITLES: Record<string, string> = {
   "CNG-003": "总论・江南私家园林的造园思想",
   "CNG-005": "总论・苏州古典园林世界遗产（9 座）",
   "CNG-014": "总论・园主的精神世界：自慰、情调、回家、解脱",
-  "CWZ-01-000": "《長物志》卷一・卷首小引",
   "CWZ-01-007": "《長物志》卷一・山齋",
   "CWZ-03-000": "《長物志》卷三・卷首小引",
-  "CWZ-04-003": "《長物志》卷四・百舌畵眉鸜鵒",
   "GR-cltgy-001": "《滄浪亭記》GR-cltgy-001",
-  "GR-wxylj-027": "《吳興園林記》倪氏玉湖園",
   "XQOJ-JS-01-003": "《閑情偶寄（居室部・種植部）》居室部·房舍第一・途径",
   "XQOJ-JS-04-003": "《閑情偶寄（居室部・種植部）》居室部·聯匾第四・此君联",
   "YD-01-01": "《园道》中国文人的家园・崇尚物质生活的“隐居”地",
@@ -414,7 +411,6 @@ export const KB_ENTRY_TITLES: Record<string, string> = {
   "YYF-zhuangzhe-062": "《园冶》图式・風窗式·圓鏡式",
   "YYG-011": "《园冶》术语・遠借",
   "YYG-015": "《园冶》术语・應時而借",
-  "YYG-042": "《园冶》术语・廊",
   "YYG-068": "《园冶》术语・月窗式",
 };
 
@@ -432,6 +428,7 @@ export const KB_QUOTE_TEXT: Record<string, string> = {
   "YY-05-16": "廊者，廡出一步也，宜曲宜長則勝。古之曲廊，俱曲尺曲；今予所構曲廊，之字曲者，隨形而彎，依勢而曲，或蟠山腰，或窮水際，通花渡壑，蜿蜒無盡，斯寤園之「篆雲」也。予見潤之甘露寺數間高下廊，傳說魯般所造。",
   "YY-11-01": "掇山之始，樁木為先，較其短長，察乎虛實。隨勢穵其麻柱，諒高掛以稱竿。繩索堅牢，扛擡穩重。立根鋪以麤石，大塊滿蓋樁頭；塹裏掃以查灰，着潮盡鑽山骨。方堆頑夯而起，漸以皴文而加；瘦漏生奇，玲瓏安巧。峭壁貴于直立，懸崖使其後堅。巖、巒、洞、穴之莫窮，澗、壑、坡、磯之儼是；信足疑無別境，舉頭自有深情。蹊逕盤且長，峯巒秀而古。多方景勝，咫尺山林，妙在得乎一人，雅從兼于半土。假如一塊中豎而為主石，兩條傍插而呼劈峯，獨立端嚴，次相輔弼，勢如排列，狀若趨承。主石雖忌于居中，宜中者也可；劈峯總較于不用，豈用乎斷然！排如爐燭花瓶，列似刀山劍樹；峯虛五老，池鑿四方。下洞上臺，東亭西榭。罅堪窺管中之豹，路類張孩戲之貓。小藉金魚之缸，大若酆都之境。時宜得致，古式何裁？深意畫圖，餘情丘壑。未山先麓，自然地勢之嶙嶒；搆土成岡，不在石形之巧拙。宜臺宜榭，邀月招雲；成徑成蹊，尋花問柳。臨池駁以石塊，麤夯用之有方；結嶺挑之土堆，高低觀之多致。欲知堆土之奧妙，還擬理石之精微。山林意味深求，花木情緣易逗。有真為假，做假成真；稍動天機，全叨人力。探奇投好，同志須知。",
   "YY-13-06": "夫借景，林園之最要者也。如遠借、隣借、仰借、俯借、應時而借。然物情所逗，目寄心期，似意在筆先，庶幾描寫之盡哉！",
+  "GR-cltgy-001": "浮圖文瑛，居大雲庵，環水，即蘇子美滄浪亭地也。亟求余作《滄浪亭記》，曰：「昔子美之記，記亭之勝也；請子記吾所以為亭者。」余曰：「昔吳越有國時，廣陵王鎮吳中，治園於子城之西南；其外戚孫承佑，亦治園於其偏。迨淮南納土，此園不廢，蘇子美始建滄浪亭，最後禪者居之，此滄浪亭為大雲庵也。有庵以來二百年，文瑛尋古遺事，復子美之構於荒殘滅沒之餘，此大雲庵為滄浪亭也。",
 };
 
 export const COMPENDIUM_CITATIONS: Record<string, KbCitation> = {
@@ -550,7 +547,7 @@ export const LANDMARK_KB_LINKS: KbLandmarkLinks = {
   "huanxiushanzhuang:有谷堂": {"original":[],"editorial":["YYF-langan-073"]},
   "huanxiushanzhuang:问泉亭": {"original":[],"editorial":["YYF-langan-066","YYF-langan-099","YYF-zhuangzhe-009"]},
   "huanxiushanzhuang:补秋舫": {"original":[],"editorial":["YYF-langan-009","YYF-langan-035","YYF-langan-053","YYF-langan-083","YYF-pudi-012","YYF-wuyu-008"]},
-  "huanxiushanzhuang:环秀曲廊": {"original":["CWZ-04-003","YY-05-16"],"editorial":["YYF-langan-002","YYF-langan-006","YYF-langan-015","YYF-langan-061","YYF-langan-078","YYF-langan-086","YYF-menchuang-011","YYF-menchuang-021","YYF-pudi-001","YYF-pudi-009","YYG-042"]},
+  "huanxiushanzhuang:环秀曲廊": {"original":[],"editorial":["YYF-langan-006","YYF-langan-015","YYF-menchuang-021","YYF-pudi-001","YYF-pudi-009"]},
   "canglangting:沧浪亭": {"original":["GR-cltgy-001"],"editorial":["CNG-005","YD-01-02","YD-08-07","YYF-langan-001","YYF-langan-005","YYF-langan-015","YYF-langan-025","YYF-langan-028","YYF-langan-042","YYF-langan-050","YYF-langan-060","YYF-langan-063","YYF-langan-070","YYF-langan-080","YYF-langan-086","YYF-langan-091","YYF-langan-095","YYF-menchuang-002","YYF-menchuang-010","YYF-menchuang-019","YYF-menchuang-020","YYF-menchuang-021","YYF-menchuang-023","YYF-menchuang-025","YYF-menchuang-026","YYF-menchuang-028","YYF-menchuang-029","YYF-menchuang-030","YYF-menchuang-031","YYF-pudi-002","YYF-pudi-006","YYF-pudi-010","YYF-pudi-015","YYF-qiangyuan-001","YYF-qiangyuan-004","YYF-qiangyuan-008","YYF-qiangyuan-012","YYF-qiangyuan-015","YYF-wuyu-003","YYF-wuyu-006","YYF-wuyu-011","YYF-zhuangzhe-002","YYF-zhuangzhe-005","YYF-zhuangzhe-006","YYF-zhuangzhe-012","YYF-zhuangzhe-019","YYF-zhuangzhe-027","YYF-zhuangzhe-033","YYF-zhuangzhe-038","YYF-zhuangzhe-043","YYF-zhuangzhe-047","YYF-zhuangzhe-053","YYF-zhuangzhe-056","YYF-zhuangzhe-061"]},
   "canglangting:复廊": {"original":[],"editorial":["YYF-langan-001","YYF-langan-028","YYF-langan-063","YYF-langan-086","YYF-menchuang-019","YYF-menchuang-020","YYF-menchuang-021","YYF-menchuang-026","YYF-menchuang-028","YYF-menchuang-029","YYF-menchuang-030","YYF-menchuang-031","YYF-pudi-006","YYF-zhuangzhe-061"]},
   "canglangting:面水轩": {"original":[],"editorial":["YYF-langan-015","YYF-langan-028","YYF-zhuangzhe-002","YYF-zhuangzhe-043"]},
@@ -578,11 +575,11 @@ export const LANDMARK_KB_LINKS: KbLandmarkLinks = {
   "ouyuan:载酒堂": {"original":[],"editorial":["YD-05-03"]},
   "ouyuan:城曲草堂": {"original":[],"editorial":["YYF-langan-004","YYF-langan-034","YYF-langan-057","YYF-langan-098","YYF-menchuang-020","YYF-pudi-003","YYF-wuyu-002","YYF-zhuangzhe-017","YYF-zhuangzhe-032","YYF-zhuangzhe-052"]},
   "ouyuan:黄石假山": {"original":[],"editorial":["YY-12-01"]},
-  "ouyuan:山水间": {"original":["CWZ-01-000"],"editorial":["YYF-langan-010","YYF-langan-043","YYF-langan-064","YYF-langan-088","YYF-zhuangzhe-023"]},
+  "ouyuan:山水间": {"original":[],"editorial":["YYF-langan-010","YYF-langan-043","YYF-langan-064","YYF-langan-088","YYF-zhuangzhe-023"]},
   "ouyuan:魁星阁": {"original":[],"editorial":["YYF-langan-014","YYF-langan-034","YYF-langan-082"]},
   "ouyuan:听橹楼": {"original":[],"editorial":["YYF-langan-074","YYF-langan-087","YYF-menchuang-005","YYF-zhuangzhe-010"]},
   "ouyuan:织帘老屋": {"original":[],"editorial":["CNG-014","YD-01-03","YD-09-08","YYF-langan-043","YYF-langan-068"]},
-  "ouyuan:藏书楼": {"original":["GR-wxylj-027"],"editorial":["YYF-zhuangzhe-009"]},
+  "ouyuan:藏书楼": {"original":[],"editorial":["YYF-zhuangzhe-009"]},
   "tuisiyuan:畹芗楼": {"original":[],"editorial":["YYF-langan-022"]},
   "tuisiyuan:坐春望月楼": {"original":[],"editorial":["YYF-zhuangzhe-035"]},
   "tuisiyuan:退思草堂": {"original":[],"editorial":["YYF-langan-067"]},

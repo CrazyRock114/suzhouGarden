@@ -10,7 +10,8 @@
   "counts": {
     "aliases": 62,
     "gardens_with_alias": 50,
-    "exclusions": 13
+    "exclusions": 13,
+    "landmark_exclusions": 3
   },
   "aliases": [
     {
@@ -727,6 +728,31 @@
       "term": "药圃",
       "entryId": "GR-lymyj-018",
       "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃"
+    }
+  ],
+  "landmark_exclusions": [
+    {
+      "garden_id": "huanxiushanzhuang",
+      "garden_name": "环秀山庄",
+      "landmark": "环秀曲廊",
+      "term": "曲廊",
+      "reason": "景点名含别名「曲廊」为泛称：YY-05-16 论「古之曲廊，俱曲尺曲…」泛指曲廊形制；CWZ-04-003 论禽鸟「或扵曲廊之下雕籠畵檻」为《長物志》卷四论鸟语境。二者均非指环秀山庄环秀曲廊（正名「环秀曲廊」在语料中 0 命中）"
+    },
+    {
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "landmark": "山水间",
+      "term": "山水间",
+      "entryId": "CWZ-01-000",
+      "reason": "《長物志》卷一〈室廬〉卷首小引「居山水間者為上」为泛论，非耦园「山水间」水阁"
+    },
+    {
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "landmark": "藏书楼",
+      "term": "藏书楼",
+      "entryId": "GR-wxylj-027",
+      "reason": "《吳興園林記》倪氏玉湖園「中有藏書樓」为湖州倪文節別墅（他园），非耦园藏书楼"
     }
   ]
 }

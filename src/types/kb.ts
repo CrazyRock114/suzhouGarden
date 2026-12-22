@@ -5,7 +5,11 @@
 export type KbQuoteStatus = 'verbatim' | 'partial' | 'adapted' | 'editorial' | 'unresolved';
 export type KbSegmentStatus = 'verbatim' | 'adapted' | 'editorial' | 'unresolved';
 export type KbTier = 'original' | 'editorial';
-export type KbLayer = 'YY' | 'YYC' | 'YYF' | 'YYG' | 'YD' | 'CNG' | 'BK' | 'OR' | 'CWZ' | 'XQOJ' | 'YLSP' | 'GR' | 'UNKNOWN';
+export type KbLayer =
+  | 'YY' | 'YYC' | 'YYF' | 'YYG' | 'YD' | 'CNG' | 'BK' | 'OR'
+  | 'CWZ' | 'XQOJ' | 'YLSP' | 'GR'
+  | 'LYCH' | 'FSLJ' | 'PS' | 'PH'
+  | 'UNKNOWN';
 
 /** 单条引用（entryId + 层 + 原文/编述层级） */
 export interface KbRef {
@@ -79,7 +83,9 @@ export interface KbMeta {
 const KB_LAYER_PREFIXES: ReadonlyArray<[string, KbLayer]> = [
   ['YYF-', 'YYF'], ['YYG-', 'YYG'], ['YYC-', 'YYC'], ['YY-', 'YY'],
   ['YD-', 'YD'], ['CNG-', 'CNG'], ['CWZ-', 'CWZ'], ['XQOJ-', 'XQOJ'], ['YLSP-', 'YLSP'],
-  ['GR-', 'GR'], ['BK-', 'BK'], ['OR-', 'OR'],
+  ['GR-', 'GR'],
+  ['LYCH-', 'LYCH'], ['FSLJ-', 'FSLJ'], ['PS-', 'PS'], ['PH-', 'PH'],
+  ['BK-', 'BK'], ['OR-', 'OR'],
 ];
 
 export function kbLayerOf(entryId: string): KbLayer {

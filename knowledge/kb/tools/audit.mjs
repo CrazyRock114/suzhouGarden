@@ -13,7 +13,7 @@ import {
   KB_VERSION, normCjk, lcsLength, stableStringify,
   buildLiteralRecords, buildLiteralIndex, extractCompendiumQuotes, quoteBodyOf, quoteAttributionOf,
 } from './lib.mjs';
-import { checkExport, EXPORT_TS_PATH } from './export.mjs';
+import { checkExport, EXPORT_TS_PATH, buildLandmarkLinks, parseOfficialLandmarks } from './export.mjs';
 
 export function runAudit() {
   const checks = [];
@@ -518,6 +518,34 @@ export function runAudit() {
     && exclusions.length === 13 && manifest.counts.garden_alias_exclusions === 13,
     exclProblems.concat(usageMatches ? [] : ['crossrefs.garden_literal_exclusion_usage 与重算不一致'], unusedRules.map((u) => `规则[${u.index}] 0 命中`)).slice(0, 5).join('; ')
       || `${exclusions.length} 条规则全部命中（共排除误配 ${literalIndex.counts.excluded_hits} 处），与重算一致`);
+
+  // 10.8b 景点级字面提及：landmark_exclusions 规则有效且全部命中；误配不再进入 LANDMARK_KB_LINKS.original
+  const lmExclusions = aliasDoc.landmark_exclusions || [];
+  const lmProblems = [];
+  const officialLm = parseOfficialLandmarks();
+  const lmKeySet = new Set(officialLm.map((x) => `${x.gardenId}:${x.name}`));
+  for (const [i, x] of lmExclusions.entries()) {
+    if (!gardenIdSet.has(x.garden_id)) lmProblems.push(`lmExclusion[${i}] garden_id=${x.garden_id}`);
+    if (!x.landmark || !lmKeySet.has(`${x.garden_id}:${x.landmark}`)) lmProblems.push(`lmExclusion[${i}] 景点不存在 ${x.garden_id}:${x.landmark}`);
+    if (!x.reason || x.reason.trim().length < 4) lmProblems.push(`lmExclusion[${i}] 缺 reason`);
+    if (!x.term && !x.entryId) lmProblems.push(`lmExclusion[${i}] 空条件`);
+    if (x.entryId && !allCorpusIds.has(x.entryId)) lmProblems.push(`lmExclusion[${i}] entryId=${x.entryId} 不存在`);
+  }
+  const lmBuilt = buildLandmarkLinks({ literalRecords, aliasDoc });
+  const lmUnused = lmBuilt.exclusion_usage.filter((u) => !u.hits);
+  const lmStill = [];
+  for (const u of lmBuilt.exclusion_usage) {
+    const key = `${u.garden_id}:${u.landmark}`;
+    const link = lmBuilt.links[key];
+    if (!link) continue;
+    if (u.entryId && link.original.includes(u.entryId)) lmStill.push(`${key} 仍含 ${u.entryId}`);
+  }
+  const lmOrig = Object.entries(lmBuilt.links).filter(([, v]) => v.original.length).map(([k, v]) => `${k}=${v.original.join('+')}`);
+  add('landmark-exclusions:valid',
+    lmProblems.length === 0 && lmUnused.length === 0 && lmStill.length === 0
+    && aliasDoc.counts?.landmark_exclusions === lmExclusions.length,
+    lmProblems.concat(lmStill, lmUnused.map((u) => `规则[${u.index}] 0 命中`)).slice(0, 5).join('; ')
+      || `${lmExclusions.length} 条景点误配规则全部命中并剔除（余 original 命中：${lmOrig.join('；') || '无'}）`);
 
   // 10.9 字面提及索引：重算比对 crossrefs / gardens.json / manifest
   const litProblems = [];

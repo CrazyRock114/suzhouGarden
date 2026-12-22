@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  REPO_ROOT, CORPUS_DIR, INDEX_DIR,
+  REPO_ROOT, CORPUS_DIR, INDEX_DIR, KB_DIR,
   KB_VERSION, SCHEMA_VERSION,
   readText, readJson, readJsonl, normCjk, sha256, buildLiteralRecords,
 } from './lib.mjs';
@@ -48,6 +48,49 @@ export function parseOfficialLandmarks() {
     }
   }
   return out;
+}
+
+/**
+ * 景点级字面命中：景点正名/别名在语料记录中的原文子串命中。
+ * 按 garden-aliases.json 的 landmark_exclusions 排除误配（泛称/他园同名，如「曲廊」「山水間」「藏書樓」）。
+ * 返回 { links, exclusion_usage, original_hits }；audit.mjs 复用同一函数复核。
+ */
+export function buildLandmarkLinks({ literalRecords, aliasDoc }) {
+  const exclusions = (aliasDoc?.landmark_exclusions || []).map((x, i) => ({ ...x, rule_index: i }));
+  const usage = exclusions.map(() => 0);
+  const normRecs = literalRecords.map((r) => ({ ...r, norm: normCjk(r.text) }));
+  const links = {};
+  let originalHits = 0;
+  for (const lm of parseOfficialLandmarks()) {
+    const terms = [...new Set([lm.name, ...(lm.aliases || [])].map((t) => normCjk(t)).filter((t) => t.length >= 2))];
+    if (!terms.length) continue;
+    const original = new Set();
+    const editorial = new Set();
+    for (const r of normRecs) {
+      let hit = false;
+      for (const t of terms) {
+        if (!r.norm.includes(t)) continue;
+        const rule = exclusions.find((x) => x.garden_id === lm.gardenId && x.landmark === lm.name
+          && (!x.term || normCjk(x.term) === t) && (!x.entryId || x.entryId === r.id));
+        if (rule) { usage[rule.rule_index] += 1; continue; }
+        hit = true;
+      }
+      if (!hit) continue;
+      (r.tier === 'original' ? original : editorial).add(r.id);
+    }
+    for (const id of original) editorial.delete(id);
+    if (!original.size && !editorial.size) continue;
+    links[`${lm.gardenId}:${lm.name}`] = { original: [...original].sort(), editorial: [...editorial].sort() };
+    originalHits += original.size;
+  }
+  return {
+    links,
+    original_hits: originalHits,
+    exclusion_usage: exclusions.map((x, i) => ({
+      index: i, garden_id: x.garden_id, landmark: x.landmark, term: x.term || null,
+      entryId: x.entryId || null, hits: usage[i], reason: x.reason,
+    })),
+  };
 }
 
 function bucketOfHits(hits) {
@@ -94,22 +137,10 @@ export function buildExportData() {
   }
 
   // 3) LANDMARK_KB_LINKS：key = `${gardenId}:${landmarkName}`；景点名/别名（归一后 ≥2 字）在语料中字面命中
+  //    按 garden-aliases.json 的 landmark_exclusions 排除误配（泛称/他园同名）
+  const aliasDoc = readJson(path.join(KB_DIR, 'garden-aliases.json'));
   const literalRecords = buildLiteralRecords({ paragraphs, figures, glossary, yuandaoSections, generalEntries, classicEntries });
-  const normRecs = literalRecords.map((r) => ({ ...r, norm: normCjk(r.text) }));
-  const landmarkLinks = {};
-  for (const lm of parseOfficialLandmarks()) {
-    const terms = [...new Set([lm.name, ...lm.aliases].map((t) => normCjk(t)).filter((t) => t.length >= 2))];
-    if (!terms.length) continue;
-    const original = new Set();
-    const editorial = new Set();
-    for (const r of normRecs) {
-      if (!terms.some((t) => r.norm.includes(t))) continue;
-      (r.tier === 'original' ? original : editorial).add(r.id);
-    }
-    for (const id of original) editorial.delete(id);
-    if (!original.size && !editorial.size) continue;
-    landmarkLinks[`${lm.gardenId}:${lm.name}`] = { original: [...original].sort(), editorial: [...editorial].sort() };
-  }
+  const landmarkLinks = buildLandmarkLinks({ literalRecords, aliasDoc }).links;
 
   // 4) 标题与原文（仅导出被引用到的条目）
   const titleOf = new Map();
@@ -139,6 +170,18 @@ export function buildExportData() {
   const quoteText = {};
   const citRefIds = [...new Set(Object.values(citations).flatMap((c) => c.entryIds))].sort();
   for (const id of citRefIds) {
+    const t = paraById.get(id)?.original_clean || (clsById.get(id)?.paragraphs || []).join('\n');
+    if (t) quoteText[id] = t;
+  }
+  // 4b) 园名/景点「原典原文」直述条目的原文（仅 original 层；供档案·古典依据与景点古典出处展示）
+  const originalRefIds = new Set();
+  for (const g of Object.values(gardenLinks)) {
+    for (const id of g.literal.original) originalRefIds.add(id);
+    for (const a of g.alias) for (const id of a.original) originalRefIds.add(id);
+  }
+  for (const b of Object.values(landmarkLinks)) for (const id of b.original) originalRefIds.add(id);
+  for (const id of [...originalRefIds].sort()) {
+    if (quoteText[id]) continue;
     const t = paraById.get(id)?.original_clean || (clsById.get(id)?.paragraphs || []).join('\n');
     if (t) quoteText[id] = t;
   }
