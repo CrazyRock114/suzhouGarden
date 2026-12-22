@@ -1,0 +1,349 @@
+{
+  "schema_version": "2.0.0",
+  "kb": {
+    "name": "中国园林·苏州园林知识库",
+    "slug": "china-suzhou-garden-kb",
+    "version": "2.2.0-phase3",
+    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层（维基文库公有领域古籍 8 部 577 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
+    "layers": [
+      {
+        "code": "L0",
+        "name": "原典层",
+        "desc": "knowledge/sources/ 下按书目存放的原文、校记、原创释义、术语与图式编目；knowledge/sources/open/ 存放开放来源原始快照（wikisource/*.wikitext + index.json + skchar-map.json、wikidata-gardens.json、classics.json）"
+      },
+      {
+        "code": "L1",
+        "name": "语料层",
+        "desc": "knowledge/kb/corpus/*.jsonl：可引用的最小知识单元，带稳定 ID、来源锚点与版权状态"
+      },
+      {
+        "code": "L2",
+        "name": "知识层",
+        "desc": "knowledge/kb/index/*.json + ontology.json + sources.json + modules.json + open-sources.json：交叉引用、园名索引、模块映射、来源登记、开放资源登记"
+      },
+      {
+        "code": "L3",
+        "name": "应用层",
+        "desc": "knowledge/kb/tools/ 查询与审计 CLI；modules.json 指向 src/ 的消费点；导出物供前端与后续迭代使用"
+      }
+    ]
+  },
+  "namespaces": [
+    {
+      "prefix": "YY",
+      "id_pattern": "^YY-\\d{2}-\\d{2}$",
+      "record_type": "yuanye.paragraph",
+      "label": "《园冶》原文段",
+      "description": "YY-<篇号 00–14>-<段号 01–nn>，段号篇内连续",
+      "license": "public-domain",
+      "expected_count": 170
+    },
+    {
+      "prefix": "YYC",
+      "id_pattern": "^YYC-\\d{2}$",
+      "record_type": "yuanye.chapter",
+      "label": "《园冶》篇目",
+      "description": "YYC-00（卷首序跋与总目录）至 YYC-14（自识），共 15 篇",
+      "license": "public-domain",
+      "expected_count": 15
+    },
+    {
+      "prefix": "YYG",
+      "id_pattern": "^YYG-\\d{3}$",
+      "record_type": "yuanye.glossary",
+      "label": "《园冶》术语",
+      "description": "按 glossary.json 既有顺序编号，释义为本库原创",
+      "license": "original-cc",
+      "expected_count": 101
+    },
+    {
+      "prefix": "YYF",
+      "id_pattern": "^YYF-[a-z]+-\\d{3}$",
+      "record_type": "yuanye.figure",
+      "label": "《园冶》原刊图式",
+      "description": "沿用 figures/catalog.json 既有主键 YYF-<篇拼音>-<序>",
+      "license": "public-domain-scan",
+      "expected_count": 235
+    },
+    {
+      "prefix": "YD",
+      "id_pattern": "^YD-\\d{2}-\\d{2}$",
+      "record_type": "yuandao.section",
+      "label": "《园道》章节",
+      "description": "YD-<章 00 卷首/01–09 正文/10 书末>-<节>；节题依据公开目录，正文知识条目为原创，未收录原书全文",
+      "license": "original-summary-of-copyrighted-work",
+      "expected_count": 52
+    },
+    {
+      "prefix": "CNG",
+      "id_pattern": "^CNG-\\d{3}$",
+      "record_type": "general.entry",
+      "label": "中国园林总论条目",
+      "description": "通论性框架条目（分类、地域、要素、手法、典籍谱系），每条标注核验层级",
+      "license": "original-compilation",
+      "expected_count": 16
+    },
+    {
+      "prefix": "BK",
+      "id_pattern": "^BK-\\d{3}$",
+      "record_type": "backlog.book",
+      "label": "拓展书目（建设路线图）",
+      "description": "由 reading-list.md 结构化而来，记录分级、版权状态、可公开获取来源与目标模块",
+      "license": "metadata-only",
+      "expected_count": 41
+    },
+    {
+      "prefix": "G",
+      "id_pattern": "^(unesco|flagship|registry)-",
+      "record_type": "garden.record",
+      "label": "108 园注册表索引",
+      "description": "从项目 src/data 抽取的园名索引副本（id/name/district/batch/era/areaSqm/heritageLevel），用于 KB 与项目数据交叉引用",
+      "license": "project-data",
+      "expected_count": 108
+    },
+    {
+      "prefix": "WORK",
+      "id_pattern": "^[a-z]+(-[a-z]+)*$",
+      "record_type": "classic.work",
+      "label": "开放典籍作品",
+      "description": "开放典籍层的 8 部作品：changwuzhi / xianqingouji / yunlinshipu / luoyang-mingyuanji / wuxing-yuanlinji / canglangting-su / canglangting-gui / meihuasuo（以 work id 直接标识）",
+      "license": "public-domain",
+      "expected_count": 8
+    },
+    {
+      "prefix": "CWZ",
+      "id_pattern": "^CWZ-\\d{2}-\\d{3}$",
+      "record_type": "classic.entry",
+      "label": "《長物志》条目",
+      "description": "CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类（{{SK anchor}}）>，四庫全書本 12 卷 277 条",
+      "license": "public-domain",
+      "expected_count": 277
+    },
+    {
+      "prefix": "XQOJ",
+      "id_pattern": "^XQOJ-(JS|ZZ)-\\d{2}-\\d{3}$",
+      "record_type": "classic.entry",
+      "label": "《閑情偶寄》条目",
+      "description": "XQOJ-<JS 居室部 | ZZ 種植部>-<篇 01–05>-<条 001..>：居室部 40 条（○ 小题）、種植部 70 条（=== 植物名 ===），共 110 条",
+      "license": "public-domain",
+      "expected_count": 110
+    },
+    {
+      "prefix": "YLSP",
+      "id_pattern": "^YLSP-\\d{2}-\\d{3}$",
+      "record_type": "classic.entry",
+      "label": "《雲林石譜》条目",
+      "description": "YLSP-<00 序 | 01 卷上 | 02 卷中 | 03 卷下 | 04 跋>-<条 001..>：序 1 + 45 + 30 + 41 + 跋 1 = 118 条",
+      "license": "public-domain",
+      "expected_count": 118
+    },
+    {
+      "prefix": "GR",
+      "id_pattern": "^GR-[a-z]+-\\d{3}$",
+      "record_type": "classic.entry",
+      "label": "園記五篇条目",
+      "description": "GR-<lymyj 洛陽名園記 | wxylj 吳興園林記 | cltsq 滄浪亭記·蘇舜欽 | cltgy 滄浪亭記·歸有光 | mhs 梅花墅記>-<条 001..>，共 72 条",
+      "license": "public-domain",
+      "expected_count": 72
+    },
+    {
+      "prefix": "OR",
+      "id_pattern": "^OR-\\d{3}$",
+      "record_type": "open.resource",
+      "label": "开放资源登记",
+      "description": "knowledge/kb/open-sources.json：古籍文本 / 数据集 / 网站 / 开源仓库登记（status: ingested / queued / linked / evaluated-not-adopted）",
+      "license": "metadata-only",
+      "expected_count": 19
+    },
+    {
+      "prefix": "CIT",
+      "id_pattern": "^CIT-\\d{3}$",
+      "record_type": "citation.record",
+      "label": "引文核验记录",
+      "description": "CIT-<序号>：compendium 引文型字段的核验登记（knowledge/kb/citations.json）；status ∈ verbatim|partial|adapted|editorial|unresolved，segments 逐段锚定 KB 条目",
+      "license": "metadata-only",
+      "expected_count": 47
+    }
+  ],
+  "relations": [
+    {
+      "type": "paragraph_in_chapter",
+      "from": "YY",
+      "to": "YYC",
+      "desc": "段属于篇"
+    },
+    {
+      "type": "term_defined_by_paragraphs",
+      "from": "YYG",
+      "to": "YY",
+      "desc": "术语释义所锚定的原典段落"
+    },
+    {
+      "type": "figure_in_chapter",
+      "from": "YYF",
+      "to": "YYC",
+      "desc": "图式属于篇"
+    },
+    {
+      "type": "chapter_illustrated_by_figures",
+      "from": "YYC",
+      "to": "YYF",
+      "desc": "篇的图式覆盖范围"
+    },
+    {
+      "type": "section_cites_paragraph",
+      "from": "YD",
+      "to": "YY",
+      "desc": "《园道》节条目对《园冶》原典段落的主题对应（编者建立的主题映射，非原书引用页码）"
+    },
+    {
+      "type": "section_cites_figure",
+      "from": "YD",
+      "to": "YYF",
+      "desc": "《园道》节条目与原刊图式的主题对应"
+    },
+    {
+      "type": "section_cites_term",
+      "from": "YD",
+      "to": "YYG",
+      "desc": "《园道》节条目与《园冶》术语的主题对应"
+    },
+    {
+      "type": "section_mentions_garden",
+      "from": "YD",
+      "to": "G",
+      "desc": "节条目涉及的园林（依据公开目录/作者公开文章）"
+    },
+    {
+      "type": "paragraph_mentions_garden",
+      "from": "YY",
+      "to": "G",
+      "desc": "原典篇目的苏州实例对照表中出现的园林"
+    },
+    {
+      "type": "entry_cites_paragraph",
+      "from": "CNG",
+      "to": "YY",
+      "desc": "总论条目引用的原典段落"
+    },
+    {
+      "type": "book_planned_for_module",
+      "from": "BK",
+      "to": "module",
+      "desc": "拓展书目拟赋能的项目模块"
+    },
+    {
+      "type": "kb_item_maps_to_module",
+      "from": "*",
+      "to": "module",
+      "desc": "任一知识单元对项目模块的赋能映射（见 modules.json）"
+    },
+    {
+      "type": "entry_in_work",
+      "from": "*",
+      "to": "WORK",
+      "desc": "开放典籍条目属于某部作品（classic.entry → classic.work）"
+    },
+    {
+      "type": "work_from_source",
+      "from": "WORK",
+      "to": "source",
+      "desc": "开放典籍作品源自 sources.json 中的维基文库来源（ws-*）"
+    },
+    {
+      "type": "open_resource_ingested_as",
+      "from": "OR",
+      "to": "WORK",
+      "desc": "开放资源登记项已入库为某部作品（如 OR-001 维基文库 → 8 部）"
+    },
+    {
+      "type": "open_resource_documents_source",
+      "from": "OR",
+      "to": "source",
+      "desc": "开放资源登记项对应 sources.json 的来源（如 OR-011 → suzhou-ylj-overview）"
+    },
+    {
+      "type": "citation_targets_compendium_item",
+      "from": "CIT",
+      "to": "compendium",
+      "desc": "引文核验记录对应的 compendium 条目字段（target.ref + target.field）"
+    },
+    {
+      "type": "citation_references_entry",
+      "from": "CIT",
+      "to": "*",
+      "desc": "引文核验记录锚定的 KB 条目（kb_refs / segments[].kb_refs）"
+    },
+    {
+      "type": "alias_resolves_to_garden",
+      "from": "alias",
+      "to": "G",
+      "desc": "园名别名归并到 108 园注册表（garden-aliases.json → garden_id）"
+    },
+    {
+      "type": "literal_mention_of_garden",
+      "from": "*",
+      "to": "G",
+      "desc": "语料条目原文/编述中字面出现 108 园正名或别名（index/crossrefs.json → garden_mentions_literal）"
+    }
+  ],
+  "module_codes": [
+    {
+      "code": "museum",
+      "name": "博物总览与百园全录",
+      "desc": "108 园八维百科图志、四视图（图卡/舆图/时空长卷/参数矩阵）"
+    },
+    {
+      "code": "immersion",
+      "name": "三维园林沉浸与机位导览",
+      "desc": "三维空间、季相气象、借景框景机位导览词"
+    },
+    {
+      "code": "anatomy",
+      "name": "六层建筑拆解",
+      "desc": "山水地形/叠山理石/粉墙漏窗/曲廊桥径/亭台楼阁/四时花木与单栋构造"
+    },
+    {
+      "code": "workshop",
+      "name": "DIY 造园工坊",
+      "desc": "模块化造园、匾额题字、纹样选择与《园冶》营造指标评测"
+    },
+    {
+      "code": "compendium",
+      "name": "《园冶》营造百科图谱",
+      "desc": "建筑形制、漏窗纹样、花街铺地、叠山理水、四时花木、造景十二法、香山帮技艺"
+    },
+    {
+      "code": "dossier",
+      "name": "对照图志与景点核验",
+      "desc": "实景对照、世遗核心景点核验与图志抽屉"
+    }
+  ],
+  "verification_levels": [
+    {
+      "code": "A",
+      "label": "原典公有领域文本（逐段校录，段号连续）",
+      "desc": "可直接引用与展示原文"
+    },
+    {
+      "code": "B",
+      "label": "本库原创释义/条目（锚定原典或公开来源）",
+      "desc": "可引用，标注为本库原创"
+    },
+    {
+      "code": "C",
+      "label": "公开资料支撑的二次信息（目录、出版方简介、作者署名文章、书评）",
+      "desc": "须标注来源；不得表述为原书正文"
+    },
+    {
+      "code": "D",
+      "label": "主题映射/编者推断（如《园道》节 ↔《园冶》段、模块 ↔ 条目）",
+      "desc": "只作检索线索，不作原书主张"
+    },
+    {
+      "code": "U",
+      "label": "未核/待补（原书正文缺失、书目待核）",
+      "desc": "必须显式标出，不得当作事实使用"
+    }
+  ]
+}

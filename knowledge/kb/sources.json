@@ -1,0 +1,296 @@
+{
+  "schema_version": "2.0.0",
+  "accessed": "2026-12-22",
+  "note": "本文件登记知识库引用的全部来源。verification 采用 ontology.json 的 A–D/U 五级；凡涉及受版权书籍，只登记事实性元数据、公开目录与公开二手材料，不登记全文。开放典籍层（ws-*）为维基文库公有领域古籍快照，逐页 revid/sha256 见 knowledge/sources/open/wikisource/index.json；开放资源登记表见 knowledge/kb/open-sources.json。",
+  "sources": [
+    {
+      "id": "yuanye",
+      "kind": "primary-public-domain",
+      "title": "園冶（三卷）",
+      "author": "明·計成（字無否，松陵人）",
+      "edition": "崇禎七年（1634）安慶阮衙刊本系統；本庫以中國營造學社民國二十二年（1933）重校排印本為主底本，對校明崇禎刻本（國圖善本 15704）、日本內閣文庫寬政七年寫本（NAJDA-308-0023）與通行電子本",
+      "url": "https://commons.wikimedia.org/wiki/File:CNTS-00047978152_%E5%9C%92%E5%86%B6.pdf",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/yuanye/（15 篇原文、校记、原创白话释义、核心要点、苏州实例对照、glossary、figures）",
+      "verification": "A",
+      "notes": "原文以繁體逐段校录，170 段；白话释义、要点、术语释义与图式形制描述为本库原创。"
+    },
+    {
+      "id": "yuanye-figures",
+      "kind": "primary-public-domain-scan",
+      "title": "《園冶》原刊營造圖式 235 幅（圖像與編目）",
+      "author": "明·計成 撰；掃描原件藏日本国立公文書館（内閣文庫，旧蔵紅葉山文庫）",
+      "edition": "明崇禎七年（1634）甲戌序刊本三卷三冊，請求番號 子０７６－０００４",
+      "url": "https://www.digital.archives.go.jp/item/4492566",
+      "license": "Public Domain / NAJDA Free Secondary Use（日本国立公文书馆数字档案馆条款明确允许自由复制、改作与再分发）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/yuanye/figures/（catalog.md、catalog.json、LICENSES.md、images/ 235 幅）",
+      "verification": "A"
+    },
+    {
+      "id": "yuandao-2012",
+      "kind": "copyrighted-monograph",
+      "title": "园道：苏州园林的文化涵义",
+      "author": "居阅时 著",
+      "publisher": "上海人民出版社",
+      "date": "2012 年 1 月第 1 版（部分电商页作 2012-04；印次与首印月份待版权页核实）",
+      "isbn": "978-7-208-10535-5",
+      "pages": 176,
+      "price": "CNY 48.00",
+      "copyright": "copyrighted",
+      "in_kb": "knowledge/sources/yuandao/（bibliographic.md、toc.md、notes.md、sections.json）与 kb/corpus/yuandao.sections.jsonl（逐节知识条目，原创撰写）",
+      "full_text_status": "未收录。公开网络仅有目录、出版方简介、作者署名文章与书评；超星发现条目正文需授权阅读，未抓取。若用户提供合法持有的电子版或扫描件，仅在 knowledge/_private/yuandao/（Git 忽略、不部署）建立本机全文索引。",
+      "verification": "C"
+    },
+    {
+      "id": "yuandao-2006",
+      "kind": "copyrighted-monograph",
+      "title": "庭院深处：苏州园林的文化涵义",
+      "author": "居阅时 著",
+      "publisher": "生活·读书·新知三联书店",
+      "date": "2006 年 7 月",
+      "isbn": "978-7-108-02446-6（旧 10 位 7-108-02446-2）",
+      "pages": 164,
+      "price": "CNY 36.00",
+      "copyright": "copyrighted",
+      "in_kb": "仅在 sources/yuandao/bibliographic.md 中作版本源流对照",
+      "verification": "C"
+    },
+    {
+      "id": "yuandao-2025",
+      "kind": "copyrighted-monograph",
+      "title": "精神家园——苏州古典园林",
+      "author": "居阅时 著",
+      "publisher": "中国城市出版社",
+      "date": "2025 年 8 月第 1 版",
+      "isbn": "978-7-5074-3864-2",
+      "pages": 196,
+      "price": "CNY 76.00",
+      "copyright": "copyrighted",
+      "in_kb": "仅在 sources/yuandao/bibliographic.md、toc.md 中登记为「2025 年新版」；正文未入库",
+      "verification": "U",
+      "notes": "据多家书店公开页（文轩、孔夫子、新华书店）目录，前九章与 2012 版章题基本一致，并增「第十章 园林三境」。是否属同一著作的更名新版，尚未获出版社页面或 CIP 数据确认，标「待核」。"
+    },
+    {
+      "id": "whb-2019",
+      "kind": "author-public-article",
+      "title": "江南园林：一座中国文化博物馆",
+      "author": "居阅时（华东理工大学艺术设计与传媒学院教授）",
+      "publisher": "《文汇报》（文汇独家稿件）",
+      "date": "2019-02-22",
+      "url": "https://wenhui.whb.cn/zhuzhan/xinwen/20190222/243700.html",
+      "copyright": "copyrighted-news-article",
+      "in_kb": "作为 sources/yuandao/sections.json 中若干节的公开资料依据（source key: whb-2019），只作要点转述与短引，不整段转载",
+      "verification": "C"
+    },
+    {
+      "id": "shsjcb-intro",
+      "kind": "publisher-page",
+      "title": "《园道——苏州园林的文化涵义》内容简介、作者简介与目录",
+      "publisher": "上海世纪出版",
+      "url": "http://www.shsjcb.com/sjcb/view.aspx?id=0202010000985328",
+      "copyright": "publisher-description",
+      "in_kb": "source basis for bibliographic.md / toc.md / sections.json",
+      "verification": "C"
+    },
+    {
+      "id": "chaoxing-toc",
+      "kind": "library-catalog",
+      "title": "《园道：苏州园林的文化涵义》电子图书目录页（超星发现）",
+      "url": "https://special.chaoxing.com/mobile/mooc/tocourse/84786227",
+      "copyright": "paid-access-ebook",
+      "in_kb": "仅用于核对目录条目与第五章「罩」字；未获取、未抓取正文",
+      "verification": "C"
+    },
+    {
+      "id": "douban-10582280",
+      "kind": "book-database",
+      "title": "豆瓣读书：园道（2012 上海人民出版社）",
+      "url": "https://book.douban.com/subject/10582280/",
+      "in_kb": "书目字段与目录交叉核验",
+      "verification": "C"
+    },
+    {
+      "id": "douban-1845293",
+      "kind": "book-database",
+      "title": "豆瓣读书：庭院深处（2006 三联书店）",
+      "url": "https://book.douban.com/subject/1845293/",
+      "in_kb": "初版书目与版本源流",
+      "verification": "C"
+    },
+    {
+      "id": "eslite-product",
+      "kind": "bookstore-page",
+      "title": "诚品线上书店：《园道》ISBN 与书目",
+      "url": "https://www.eslite.com/product/1006154332416992",
+      "in_kb": "ISBN 9787208105355 交叉核验",
+      "verification": "C"
+    },
+    {
+      "id": "dangdang-12442503151",
+      "kind": "bookstore-page",
+      "title": "当当网：《园道：苏州园林的文化涵义》商品页",
+      "url": "https://product.dangdang.com/12442503151.html",
+      "in_kb": "开本、页数、出版日期、内容简介交叉核验",
+      "verification": "C"
+    },
+    {
+      "id": "sanmin-002997231",
+      "kind": "bookstore-page",
+      "title": "三民網路書店：《園道》（簡體書）",
+      "url": "https://www.sanmin.com.tw/product/index/002997231",
+      "in_kb": "繁体版目录与内容简介（对校「置/罩」）",
+      "verification": "C"
+    },
+    {
+      "id": "unesco-813",
+      "kind": "official-heritage",
+      "title": "UNESCO World Heritage List: Classical Gardens of Suzhou (Ref. 813bis)",
+      "url": "https://whc.unesco.org/en/list/813/",
+      "in_kb": "总论层世遗九园与苏州园林地位表述",
+      "verification": "A"
+    },
+    {
+      "id": "suzhou-ylj-overview",
+      "kind": "official-government-page",
+      "title": "苏州市园林绿化管理局《园林概览》",
+      "url": "https://ylj.suzhou.gov.cn/szsylj/ylgk/nav_wztt.shtml",
+      "in_kb": "总论层交叉核验：1997/2000 年 9 处古典园林列入《世界遗产名录》、苏州园林历史分期",
+      "verification": "A"
+    },
+    {
+      "id": "ihchina-xiangshanbang",
+      "kind": "official-heritage",
+      "title": "中国非物质文化遗产网·香山帮传统建筑营造技艺（项目页）",
+      "url": "https://www.ihchina.cn/Article/Index/detail?id=19694",
+      "in_kb": "总论层 CNG-013：2006 年国家级非遗、2009 年「中国传统木结构建筑营造技艺」列入 UNESCO 人类非遗代表作名录",
+      "verification": "A"
+    },
+    {
+      "id": "suzhou-ich-xiangshanbang",
+      "kind": "official-heritage",
+      "title": "苏州非物质文化遗产信息网·香山帮传统建筑营造技艺",
+      "url": "https://szfy.wglj.suzhou.com.cn/index.php/fy-project/11",
+      "in_kb": "总论层 CNG-013 交叉核验：第一批国家级非遗（2006 年 5 月公布）、2009 年列入 UNESCO 项目",
+      "verification": "A"
+    },
+    {
+      "id": "garden-registry",
+      "kind": "project-data",
+      "title": "《苏州园林名录》第一至四批 108 座注册表（项目内 src/data/gardens*.ts）",
+      "in_kb": "kb/corpus/gardens.jsonl（索引副本，不改动 src/）",
+      "verification": "B"
+    },
+    {
+      "id": "reading-list",
+      "kind": "kb-internal",
+      "title": "苏州园林知识库推荐书目与拓展文献清单（reading-list.md）",
+      "in_kb": "kb/corpus/backlog.books.jsonl（结构化路线图）",
+      "verification": "C"
+    },
+    {
+      "id": "ws-changwuzhi",
+      "kind": "open-classic-text",
+      "title": "長物志（四庫全書本，十二卷）",
+      "author": "明·文震亨",
+      "edition": "欽定四庫全書本（維基文庫轉錄，繁體無標點）",
+      "url": "https://zh.wikisource.org/wiki/%E9%95%B7%E7%89%A9%E5%BF%97_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)/%E5%8D%B701",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: changwuzhi，12 卷 277 條）；原始快照 knowledge/sources/open/wikisource/changwuzhi-01..12.wikitext",
+      "verification": "A",
+      "notes": "逐頁 revid/sha1/sha256 見 knowledge/sources/open/wikisource/index.json。生僻字 {{SKchar}} 依 Module:SKchar（rev 14097288）映射：85 處中 69 處本字、11 處描述字代錄、5 處構字式「⿰土厈」（碼 2785）保留 〓 佔位。"
+    },
+    {
+      "id": "ws-xianqingouji",
+      "kind": "open-classic-text",
+      "title": "閑情偶寄（居室部五篇、種植部五篇）",
+      "author": "清·李漁",
+      "edition": "維基文庫本：居室部為簡體現代標點本，種植部為繁體標點本（兩部底本不同）",
+      "url": "https://zh.wikisource.org/wiki/%E9%96%91%E6%83%85%E5%81%B6%E5%AF%84/%E5%B1%85%E5%AE%A4%E9%83%A8/%E6%88%BF%E8%88%8D%E7%AC%AC%E4%B8%80",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: xianqingouji，10 篇 110 條）；快照 xianqingouji-js-01..05 / xianqingouji-zz-01..05.wikitext",
+      "verification": "A",
+      "notes": "僅居室部、種植部共 10 篇，非《閑情偶寄》全書。居室部 5 頁本身無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）；種植部 5 頁分類 Category:植物。"
+    },
+    {
+      "id": "ws-yunlinshipu",
+      "kind": "open-classic-text",
+      "title": "雲林石譜（三卷，附孔傳序、鮑廷博跋）",
+      "author": "宋·杜綰（序：宋·孔傳；跋：清·鮑廷博）",
+      "edition": "維基文庫本（頁面標記 Textquality 50%）",
+      "url": "https://zh.wikisource.org/wiki/%E9%9B%B2%E6%9E%97%E7%9F%B3%E8%AD%9C",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: yunlinshipu，118 條）；快照 yunlinshipu.wikitext",
+      "verification": "A",
+      "notes": "頁面標註校對質量 50%（Category:50%）；石種 116 節（卷上 45 / 卷中 30 / 卷下 41）與鮑廷博跋「其書彙載石品一百十六」相合；未與四庫全書本對校。"
+    },
+    {
+      "id": "ws-luoyang-mingyuanji",
+      "kind": "open-classic-text",
+      "title": "洛陽名園記（附張琰序、邵博記、陳瑗跋）",
+      "author": "宋·李格非（序：宋·張琰）",
+      "edition": "維基文庫本（據 1927 年涵芬樓本《說郛》卷十九）",
+      "url": "https://zh.wikisource.org/wiki/%E6%B4%9B%E9%99%BD%E5%90%8D%E5%9C%92%E8%A8%98",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: luoyang-mingyuanji，23 條）；快照 luoyang-mingyuanji.wikitext + luoyang-mingyuanji-xu.wikitext",
+      "verification": "A",
+      "notes": "正文 19 園（富鄭公園至呂文穆園）+ 論曰 + 邵博記 + 陳瑗跋；序取自獨立頁面《洛陽名園記序》（rev 2526580，作者張琰）。"
+    },
+    {
+      "id": "ws-wuxing-yuanlinji",
+      "kind": "open-classic-text",
+      "title": "吳興園林記",
+      "author": "宋·周密",
+      "edition": "維基文庫本（《說郛》本）",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E8%88%88%E5%9C%92%E6%9E%97%E8%A8%98",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: wuxing-yuanlinji，36 條）；快照 wuxing-yuanlinji.wikitext",
+      "verification": "A",
+      "notes": "總述 1 條 + 分園 35 條（含同名「程氏園」二處，按原文順序分列）。"
+    },
+    {
+      "id": "ws-canglangting-su",
+      "kind": "open-classic-text",
+      "title": "滄浪亭記（蘇舜欽）",
+      "author": "宋·蘇舜欽",
+      "edition": "維基文庫本（頁面 header：from=全宋文；Category:PD-old）",
+      "url": "https://zh.wikisource.org/wiki/%E6%BB%84%E6%B5%AA%E4%BA%AD%E8%A8%98_(%E8%98%87%E8%88%9C%E6%AC%BD)",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: canglangting-su，4 條）；快照 canglangting-su.wikitext",
+      "verification": "A",
+      "notes": "與歸有光同名《滄浪亭記》為兩篇不同作品，維基文庫以消歧義標題「滄浪亭記 (蘇舜欽)」「滄浪亭記 (歸有光)」分列。"
+    },
+    {
+      "id": "ws-canglangting-gui",
+      "kind": "open-classic-text",
+      "title": "滄浪亭記（歸有光）",
+      "author": "明·歸有光",
+      "edition": "維基文庫本（頁面 header：from=古文觀止 / 震川先生集卷十五）",
+      "url": "https://zh.wikisource.org/wiki/%E6%BB%84%E6%B5%AA%E4%BA%AD%E8%A8%98_(%E6%AD%B8%E6%9C%89%E5%85%89)",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: canglangting-gui，2 條）；快照 canglangting-gui.wikitext",
+      "verification": "A",
+      "notes": "原文人名地名帶 <u> 底線標記，解析時去標記保留文字；《震川先生集/卷十五》另有同文（文字略異，未入庫，見 open-sources.json OR-005）。"
+    },
+    {
+      "id": "ws-meihuasuo",
+      "kind": "open-classic-text",
+      "title": "梅花墅記",
+      "author": "明·鍾惺",
+      "edition": "維基文庫本（頁面 header：from=鍾惺集）",
+      "url": "https://zh.wikisource.org/wiki/%E6%A2%85%E8%8A%B1%E5%A2%85%E8%A8%98",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "copyright": "public-domain",
+      "in_kb": "knowledge/sources/open/classics.json（work: meihuasuo，7 條）；快照 meihuasuo.wikitext",
+      "verification": "A",
+      "notes": "正文 7 段；文末「沈刻《隱秀軒集·文辰集·記二》止此」為維基文庫編者注，記入 work.notes 不計入正文單元。"
+    }
+  ]
+}
