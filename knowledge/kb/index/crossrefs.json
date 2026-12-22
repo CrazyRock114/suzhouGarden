@@ -629,63 +629,71 @@
       "conclusion": 1,
       "intro": 1,
       "postscript": 3,
-      "preface": 12,
-      "section": 548,
+      "preface": 14,
+      "section": 684,
       "volume-preface": 12
     },
     "by_work": {
       "canglangting-gui": 2,
       "canglangting-su": 4,
       "changwuzhi": 277,
+      "fusheng-liuji": 59,
       "luoyang-mingyuanji": 23,
+      "lvyuan-conghua": 57,
       "meihuasuo": 7,
+      "pinghuapu": 9,
+      "pingshi": 13,
       "wuxing-yuanlinji": 36,
       "xianqingouji": 110,
       "yunlinshipu": 118
     },
-    "entries": 577,
-    "source_pages": 29,
-    "works": 8
+    "entries": 715,
+    "source_pages": 34,
+    "works": 12
   },
   "counts": {
-    "classic_entries": 577,
-    "classic_works": 8,
-    "garden_literal_alias_hits": 5,
-    "garden_literal_excluded_hits": 27,
-    "garden_literal_name_hits": 563,
-    "gardens_with_literal_mentions": 15,
+    "classic_entries": 715,
+    "classic_works": 12,
+    "garden_literal_alias_hits": 9,
+    "garden_literal_excluded_hits": 34,
+    "garden_literal_name_hits": 574,
+    "gardens_with_literal_mentions": 19,
     "gardens_with_mentions": 15,
     "open_resources": 19,
     "paragraph_sections": 61,
     "paragraph_terms": 147
   },
   "garden_literal_counts": {
-    "alias_hits": 5,
+    "alias_hits": 9,
     "alias_hits_by_layer": {
       "CNG": 1,
+      "LYCH": 4,
       "YD": 3,
       "YYF": 1
     },
     "alias_hits_by_tier": {
-      "editorial": 5
+      "editorial": 5,
+      "original": 4
     },
-    "excluded_hits": 27,
-    "gardens_with_alias_hits": 3,
-    "gardens_with_any_hits": 15,
-    "gardens_with_name_hits": 15,
-    "name_hits": 563,
+    "excluded_hits": 34,
+    "gardens_with_alias_hits": 6,
+    "gardens_with_any_hits": 19,
+    "gardens_with_name_hits": 18,
+    "name_hits": 574,
     "name_hits_by_layer": {
       "CNG": 15,
+      "FSLJ": 3,
       "GR": 1,
+      "LYCH": 8,
       "YD": 32,
       "YYF": 513,
       "YYG": 2
     },
     "name_hits_by_tier": {
       "editorial": 562,
-      "original": 1
+      "original": 12
     },
-    "records_scanned": 1321
+    "records_scanned": 1459
   },
   "garden_literal_exclusion_usage": [
     {
@@ -804,6 +812,69 @@
       "index": 12,
       "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃",
       "term": "药圃"
+    },
+    {
+      "entryId": "LYCH-054",
+      "garden_id": "wufeng-yuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 13,
+      "reason": "《履園叢話》卷二十「二十五峰園，在嘉善縣城內」（浙江嘉善），非苏州五峰园",
+      "term": "五峰园"
+    },
+    {
+      "entryId": "FSLJ-02-017",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 14,
+      "reason": "《浮生六記》卷二「蘇城有南園、北園二處」为蘇城南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "FSLJ-04-029",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 15,
+      "reason": "《浮生六記》卷四「南園老人彭某」，指彭氏老人（號南園），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "LYCH-053",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 16,
+      "reason": "《履園叢話》卷二十「所居南園，即王復旦梅墅舊跡」（嘉興王店），非太仓南园（太倉南園為 LYCH-043）",
+      "term": "南园"
+    },
+    {
+      "entryId": "LYCH-042",
+      "garden_id": "yu-zhuang",
+      "hits": 1,
+      "ifContains": null,
+      "index": 17,
+      "reason": "《履園叢話》卷二十「三泖漁莊在青浦縣之朱家角」（青浦），非苏州渔庄",
+      "term": "渔庄"
+    },
+    {
+      "entryId": "LYCH-039",
+      "garden_id": "ouyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 18,
+      "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
+      "term": "涉园"
+    },
+    {
+      "entryId": null,
+      "garden_id": "xi-yuan",
+      "hits": 1,
+      "ifContains": "西园曲水",
+      "index": 19,
+      "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
+      "term": "西园"
     }
   ],
   "garden_mentions": {
@@ -1536,6 +1607,27 @@
     }
   },
   "garden_mentions_literal": {
+    "五峰园": {
+      "aliases": [],
+      "excluded": [
+        {
+          "ctx": "二十五峰園，在嘉善縣城內環整坊",
+          "entryId": "LYCH-054",
+          "layer": "LYCH",
+          "reason": "《履園叢話》卷二十「二十五峰園，在嘉善縣城內」（浙江嘉善），非苏州五峰园",
+          "rule_index": 13,
+          "tier": "original"
+        }
+      ],
+      "garden_id": "wufeng-yuan",
+      "name": {
+        "by_layer": {},
+        "by_tier": {},
+        "count": 0,
+        "hits": [],
+        "term": "五峰园"
+      }
+    },
     "北寺塔": {
       "aliases": [],
       "excluded": [],
@@ -1611,6 +1703,22 @@
           "tier": "editorial"
         },
         {
+          "ctx": "蘇城有南園、北園二處，菜花黃時",
+          "entryId": "FSLJ-02-017",
+          "layer": "FSLJ",
+          "reason": "《浮生六記》卷二「蘇城有南園、北園二處」为蘇城南園，非太仓南园",
+          "rule_index": 14,
+          "tier": "original"
+        },
+        {
+          "ctx": "「無隱禪院，某年月日南園老人彭某重修」，眾喜",
+          "entryId": "FSLJ-04-029",
+          "layer": "FSLJ",
+          "reason": "《浮生六記》卷四「南園老人彭某」，指彭氏老人（號南園），非太仓南园",
+          "rule_index": 15,
+          "tier": "original"
+        },
+        {
           "ctx": "佳處，卜居得河南。河南園宅又號最佳處，得開寳",
           "entryId": "GR-lymyj-010",
           "layer": "GR",
@@ -1640,6 +1748,14 @@
           "layer": "GR",
           "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园",
           "rule_index": 4,
+          "tier": "original"
+        },
+        {
+          "ctx": "，通申、韓之學。所居南園，即王復旦梅墅舊跡，",
+          "entryId": "LYCH-053",
+          "layer": "LYCH",
+          "reason": "《履園叢話》卷二十「所居南園，即王復旦梅墅舊跡」（嘉興王店），非太仓南园（太倉南園為 LYCH-043）",
+          "rule_index": 16,
           "tier": "original"
         },
         {
@@ -1693,10 +1809,21 @@
       ],
       "garden_id": "taicang-nanyuan",
       "name": {
-        "by_layer": {},
-        "by_tier": {},
-        "count": 0,
-        "hits": [],
+        "by_layer": {
+          "LYCH": 1
+        },
+        "by_tier": {
+          "original": 1
+        },
+        "count": 1,
+        "hits": [
+          {
+            "ctx": "太倉州城南有南園，前明王文肅公所築，",
+            "id": "LYCH-043",
+            "layer": "LYCH",
+            "tier": "original"
+          }
+        ],
         "term": "南园"
       }
     },
@@ -1767,6 +1894,29 @@
         "count": 0,
         "hits": [],
         "term": "启园"
+      }
+    },
+    "塔影园": {
+      "aliases": [],
+      "excluded": [],
+      "garden_id": "taying-yuan",
+      "name": {
+        "by_layer": {
+          "LYCH": 1
+        },
+        "by_tier": {
+          "original": 1
+        },
+        "count": 1,
+        "hits": [
+          {
+            "ctx": "浮圖影，又蘇州虎丘有塔影園，此皆近於城市，與塔",
+            "id": "LYCH-035",
+            "layer": "LYCH",
+            "tier": "original"
+          }
+        ],
+        "term": "塔影园"
       }
     },
     "寒山寺": {
@@ -1990,14 +2140,16 @@
       "name": {
         "by_layer": {
           "CNG": 3,
+          "LYCH": 3,
           "YD": 10,
           "YYF": 110,
           "YYG": 1
         },
         "by_tier": {
-          "editorial": 124
+          "editorial": 124,
+          "original": 3
         },
-        "count": 124,
+        "count": 127,
         "hits": [
           {
             "ctx": "的指导思想，代表有『拙政园』『留园』等。」与《",
@@ -2016,6 +2168,24 @@
             "id": "CNG-014",
             "layer": "CNG",
             "tier": "editorial"
+          },
+          {
+            "ctx": "王氏之蘭雪堂、蔣氏之拙政園，皆為郡中名勝。每當",
+            "id": "LYCH-007",
+            "layer": "LYCH",
+            "tier": "original"
+          },
+          {
+            "ctx": "拙政園在齊門內北街，明嘉靖",
+            "id": "LYCH-008",
+            "layer": "LYCH",
+            "tier": "original"
+          },
+          {
+            "ctx": "歸田園在拙政園東，僅隔一牆，明季侍",
+            "id": "LYCH-009",
+            "layer": "LYCH",
+            "tier": "original"
           },
           {
             "ctx": "旅居苏州营建沧浪亭；拙政园王献臣官场失意还乡造",
@@ -3098,6 +3268,61 @@
         "term": "沧浪亭"
       }
     },
+    "渔庄": {
+      "aliases": [],
+      "excluded": [
+        {
+          "ctx": "三泖漁莊在青浦縣之朱家角，刑",
+          "entryId": "LYCH-042",
+          "layer": "LYCH",
+          "reason": "《履園叢話》卷二十「三泖漁莊在青浦縣之朱家角」（青浦），非苏州渔庄",
+          "rule_index": 17,
+          "tier": "original"
+        }
+      ],
+      "garden_id": "yu-zhuang",
+      "name": {
+        "by_layer": {},
+        "by_tier": {},
+        "count": 0,
+        "hits": [],
+        "term": "渔庄"
+      }
+    },
+    "燕园": {
+      "aliases": [
+        {
+          "alias": "燕谷园",
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1,
+          "excluded": [],
+          "hits": [
+            {
+              "ctx": "戈裕良疊石一堆，名曰燕谷。園甚小，而曲折得宜，結",
+              "id": "LYCH-021",
+              "layer": "LYCH",
+              "tier": "original"
+            }
+          ],
+          "kind": "historical-name",
+          "normalized": "燕谷园"
+        }
+      ],
+      "excluded": [],
+      "garden_id": "yan-yuan",
+      "name": {
+        "by_layer": {},
+        "by_tier": {},
+        "count": 0,
+        "hits": [],
+        "term": "燕园"
+      }
+    },
     "狮子林": {
       "aliases": [
         {
@@ -3127,19 +3352,40 @@
       "name": {
         "by_layer": {
           "CNG": 1,
+          "FSLJ": 1,
+          "LYCH": 2,
           "YD": 3,
           "YYF": 43
         },
         "by_tier": {
-          "editorial": 47
+          "editorial": 47,
+          "original": 3
         },
-        "count": 47,
+        "count": 50,
         "hits": [
           {
             "ctx": "年扩展增补沧浪亭、狮子林、艺圃、耦园、退思园",
             "id": "CNG-005",
             "layer": "CNG",
             "tier": "editorial"
+          },
+          {
+            "ctx": "已。其在城中最著名之獅子林，雖曰云林手筆，且石",
+            "id": "FSLJ-04-032",
+            "layer": "FSLJ",
+            "tier": "original"
+          },
+          {
+            "ctx": "獅子林在吳郡齊女門內潘樹巷",
+            "id": "LYCH-007",
+            "layer": "LYCH",
+            "tier": "original"
+          },
+          {
+            "ctx": "，洞壑宛轉，較吳閶之獅子林尤有過之，實淮南第一",
+            "id": "LYCH-032",
+            "layer": "LYCH",
+            "tier": "original"
           },
           {
             "ctx": "狮子林景点植物布置的文化涵",
@@ -3518,7 +3764,29 @@
       }
     },
     "留园": {
-      "aliases": [],
+      "aliases": [
+        {
+          "alias": "寒碧山庄",
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1,
+          "excluded": [],
+          "hits": [
+            {
+              "ctx": "寒碧山莊在閶門外花步洞庭，劉",
+              "id": "LYCH-017",
+              "layer": "LYCH",
+              "tier": "original"
+            }
+          ],
+          "kind": "historical-name",
+          "normalized": "寒碧山庄"
+        }
+      ],
       "excluded": [],
       "garden_id": "liuyuan",
       "name": {
@@ -4225,19 +4493,27 @@
       "name": {
         "by_layer": {
           "CNG": 1,
+          "LYCH": 1,
           "YD": 1,
           "YYF": 58
         },
         "by_tier": {
-          "editorial": 60
+          "editorial": 60,
+          "original": 1
         },
-        "count": 60,
+        "count": 61,
         "hits": [
           {
             "ctx": "7 年拙政园、留园、网师园、环秀山庄以「苏州古",
             "id": "CNG-005",
             "layer": "CNG",
             "tier": "editorial"
+          },
+          {
+            "ctx": "瞿園，即宋氏網師園故址，嘉定瞿遠村氏增",
+            "id": "LYCH-013",
+            "layer": "LYCH",
+            "tier": "original"
           },
           {
             "ctx": "网师园景点布置中的隐居思想",
@@ -4598,8 +4874,69 @@
       }
     },
     "耦园": {
-      "aliases": [],
-      "excluded": [],
+      "aliases": [
+        {
+          "alias": "涉园",
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1,
+          "excluded": [
+            {
+              "ctx": "日涉園在上海縣治南，明太僕",
+              "entryId": "LYCH-039",
+              "layer": "LYCH",
+              "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
+              "rule_index": 18,
+              "tier": "original"
+            }
+          ],
+          "hits": [
+            {
+              "ctx": "涉園在新橋巷東，郡人陸闇",
+              "id": "LYCH-014",
+              "layer": "LYCH",
+              "tier": "original"
+            }
+          ],
+          "kind": "historical-name",
+          "normalized": "涉园"
+        },
+        {
+          "alias": "小郁林",
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1,
+          "excluded": [],
+          "hits": [
+            {
+              "ctx": "不甚廣，東近城垣，有小鬱林、觀魚檻、吾愛亭、藤",
+              "id": "LYCH-014",
+              "layer": "LYCH",
+              "tier": "original"
+            }
+          ],
+          "kind": "alternate-name",
+          "normalized": "小郁林"
+        }
+      ],
+      "excluded": [
+        {
+          "ctx": "日涉園在上海縣治南，明太僕",
+          "entryId": "LYCH-039",
+          "layer": "LYCH",
+          "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
+          "rule_index": 18,
+          "tier": "original"
+        }
+      ],
       "garden_id": "ouyuan",
       "name": {
         "by_layer": {
@@ -5232,6 +5569,14 @@
           "tier": "original"
         },
         {
+          "ctx": "峰園、倚虹園、篠園、西園曲水、小金山、尺五樓",
+          "entryId": "LYCH-029",
+          "layer": "LYCH",
+          "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
+          "rule_index": 19,
+          "tier": "original"
+        },
+        {
           "ctx": "留园中部曲廊与拙政园西园隔墙的古器异形洞门中",
           "entryId": "YYF-menchuang-011",
           "layer": "YYF",
@@ -5529,6 +5874,35 @@
           }
         ],
         "term": "退思园"
+      }
+    },
+    "高义园": {
+      "aliases": [],
+      "excluded": [],
+      "garden_id": "gaoyi-yuan",
+      "name": {
+        "by_layer": {
+          "FSLJ": 2
+        },
+        "by_tier": {
+          "original": 2
+        },
+        "count": 2,
+        "hits": [
+          {
+            "ctx": "囑其子守船，由寒山至高義園之白雲精舍。軒臨峭壁",
+            "id": "FSLJ-04-011",
+            "layer": "FSLJ",
+            "tier": "original"
+          },
+          {
+            "ctx": "」麺畢，步行而往。過高義園，雲客欲往白雲精舍，",
+            "id": "FSLJ-04-029",
+            "layer": "FSLJ",
+            "tier": "original"
+          }
+        ],
+        "term": "高义园"
       }
     }
   },

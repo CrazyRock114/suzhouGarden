@@ -10,12 +10,12 @@
 | 中国园林总论条目 | 16 | 通论框架，逐条标注核验层级 |
 | 拓展书目 backlog | 41 | 来自 reading-list.md 的 [S]/[A]/[B] 条目 |
 | 108 园注册表索引 | 108 | unesco 9 / flagship 24 / registry 75；批次 {"1":33,"2":26,"3":31,"4":18} |
-| 开放典籍（公有领域全文） | 577 | 8 部：changwuzhi 277 / xianqingouji 110 / yunlinshipu 118 / luoyang-mingyuanji 23 / wuxing-yuanlinji 36 / canglangting-su 4 / canglangting-gui 2 / meihuasuo 7；纯汉字 73857 |
+| 开放典籍（公有领域全文） | 715 | 12 部：changwuzhi 277 / xianqingouji 110 / yunlinshipu 118 / luoyang-mingyuanji 23 / wuxing-yuanlinji 36 / canglangting-su 4 / canglangting-gui 2 / meihuasuo 7 / lvyuan-conghua 57 / fusheng-liuji 59 / pingshi 13 / pinghuapu 9；纯汉字 103446 |
 | 开放资源登记 | 19 | ingested 2 / queued 3 / evaluated-not-adopted 3 / linked 11；classic-text 5 / dataset 1 / website 10 / repo 3 |
 | 引文核验登记 citations | 47 | verbatim 1 / partial 9 / adapted 1 / editorial 34 / unresolved 2；分段 verbatim 12 / editorial 44 / adapted 6 / unresolved 2 |
-| 园名别名 garden-aliases | 62 | 50 园有别名；误配排除规则 13 条（命中 27 处） |
-| 园名字面提及（正名+别名） | 568 | 正名 563 / 别名 5；15 园命中；已排除误配 27 处；扫描记录 1321 条 |
-| 检索索引文档数 | 1342 | 词项数 80814 |
+| 园名别名 garden-aliases | 62 | 50 园有别名；误配排除规则 20 条（命中 34 处） |
+| 园名字面提及（正名+别名） | 583 | 正名 574 / 别名 9；19 园命中；已排除误配 34 处；扫描记录 1459 条 |
+| 检索索引文档数 | 1484 | 词项数 93977 |
 
 ## 《园冶》分篇统计
 

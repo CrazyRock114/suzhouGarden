@@ -475,7 +475,7 @@ function cmdGarden() {
     lit.excluded.forEach((e) => out(`  - ${e.entryId}（${e.layer}/${e.tier}）…${e.ctx}… — ${e.reason}`));
   }
   if (!lit || (!lit.name?.count && !aliasWithHits.length && !lit.excluded?.length)) {
-    out('\n【字面提及】当前 8 部语料中无正名/别名原文命中');
+    out('\n【字面提及】当前已入库典籍中无正名/别名原文命中');
   }
   if (exclusionRules.length) {
     out(`\n【误配排除规则（本条生效 ${exclusionRules.length} 条）】`);

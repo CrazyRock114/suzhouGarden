@@ -152,7 +152,11 @@ export function buildExportData() {
   for (const t of glossary) titleOf.set(t.id, `《园冶》术语・${t.term}`);
   for (const s of yuandaoSections) titleOf.set(s.id, `《园道》${s.chapter ? s.chapter + '・' : ''}${s.title}`);
   for (const e of generalEntries) titleOf.set(e.id, `总论・${e.title}`);
-  for (const e of classicEntries) titleOf.set(e.id, `《${e.work_title}》${e.division ? e.division + '・' : ''}${e.heading || e.id}`);
+  for (const e of classicEntries) {
+    // 无小标题的条目：有分卷时用卷内段号（FSLJ-02-001 → 第 1 段），否则回退为条目 ID（如 GR-cltsq-001）
+    const tail = e.heading || (e.division ? `第 ${Number(e.id.slice(-3))} 段` : e.id);
+    titleOf.set(e.id, `《${e.work_title}》${e.division ? e.division + '・' : ''}${tail}`);
+  }
 
   const refIds = new Set();
   for (const c of Object.values(citations)) for (const id of c.entryIds) refIds.add(id);

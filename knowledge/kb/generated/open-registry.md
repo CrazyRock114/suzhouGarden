@@ -30,9 +30,9 @@
 
 - **OR-001 維基文庫（中文）zh.wikisource.org**（classic-text / ingested）
   - 許可：古籍原文 PD-old（公有領域）；維基文庫轉錄文本 CC BY-SA 4.0 ｜ class: cc-by-sa-4.0
-  - 依據：2026-12-22 經 MediaWiki API 抓取 29 頁，逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清初人（逝世遠超保護期），原文屬公有領域：13 頁頁面分類直接標 Category:PD-old（長物志 12 卷 + 滄浪亭記(蘇舜欽)），其餘為作者/朝代/作品分類；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 8 條。
-  - 說明：已入庫 8 部 577 條（純漢字 73857）。抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。
-  - 關聯：ws-changwuzhi、ws-xianqingouji、ws-yunlinshipu、ws-luoyang-mingyuanji、ws-wuxing-yuanlinji、ws-canglangting-su、ws-canglangting-gui、ws-meihuasuo、changwuzhi、xianqingouji、yunlinshipu、luoyang-mingyuanji、wuxing-yuanlinji、canglangting-su、canglangting-gui、meihuasuo
+  - 依據：2026-12-22 經 MediaWiki API 抓取 29 頁；2026-12-23 續抓 5 頁（履園叢話/20、浮生六記 卷二 閑情記趣 / 卷四 浪遊記快、瓶史、瓶花譜），合計 34 頁，逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清人（逝世遠超保護期），原文屬公有領域：15 頁頁面分類直接標 Category:PD-old（長物志 12 卷 + 滄浪亭記(蘇舜欽) + 浮生六記卷二/卷四），其餘為作者/朝代/作品分類；履園叢話/20 標 Category:0%（Textquality 0%，未掛 PD-old）、瓶史/瓶花譜僅作者與 Category:明朝 分類（未掛 PD-old），原文 PD 性依作者逝世年代判定並在 sources.json 逐條注明；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 12 條。
+  - 說明：已入庫 12 部 715 條（純漢字 103446）。2026-12-23 增補 4 部 138 條：履園叢話卷二十（LYCH 57 條，Textquality 0% → work 級 verification: B）、浮生六記卷二/卷四（FSLJ 59 條）、瓶史（PS 13 條）、瓶花譜（PH 9 條）；並修復 parse-open 早期將 -{云}- 單字轉換標記整段刪除的 bug（回補 13 個「云」字：雲林石譜 12、梅花墅記 1）。抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。
+  - 關聯：ws-changwuzhi、ws-xianqingouji、ws-yunlinshipu、ws-luoyang-mingyuanji、ws-wuxing-yuanlinji、ws-canglangting-su、ws-canglangting-gui、ws-meihuasuo、ws-lvyuan-conghua、ws-fusheng-liuji、ws-pingshi、ws-pinghuapu、changwuzhi、xianqingouji、yunlinshipu、luoyang-mingyuanji、wuxing-yuanlinji、canglangting-su、canglangting-gui、meihuasuo、lvyuan-conghua、fusheng-liuji、pingshi、pinghuapu
 - **OR-002 Wikidata：蘇州園林九園實體（Q1076650 等 9 項）**（dataset / ingested）
   - 許可：CC0-1.0 ｜ class: cc0
   - 依據：2026-12-22 經 wbgetentities 抓取 9 實體（拙政園 Q1076650、留園 Q6553852、網師園 Q1193715、環秀山莊 Q6925405、滄浪亭 Q5600169、獅子林 Q6555424、藝圃 Q5522381、耦園 Q3372384、退思園 Q2459376）；數據含標籤、描述、中英文維基鏈接、坐標、P31/P1435 聲明，見 knowledge/sources/open/wikidata-gardens.json。

@@ -1,758 +1,831 @@
 {
-  "schema_version": "1.0.0",
-  "kb_version": "2.2.0-phase3",
-  "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
-  "kinds": {
-    "historical-name": "史载曾用名/古称（本园档案明确记载）",
-    "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
-    "institution-name": "今址场馆名（仅作地点指代）"
-  },
-  "counts": {
-    "aliases": 62,
-    "gardens_with_alias": 50,
-    "exclusions": 13,
-    "landmark_exclusions": 3
-  },
   "aliases": [
     {
+      "alias": "寒碧山庄",
+      "evidence": "src/data/gardensUnesco.ts:259",
       "garden_id": "liuyuan",
       "garden_name": "留园",
-      "alias": "寒碧山庄",
-      "normalized": "寒碧山庄",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:259",
+      "normalized": "寒碧山庄",
       "note": "清刘恕重修时称「寒碧山庄」（亦见同文件 263/267/366/368）",
       "verification": "A"
     },
     {
+      "alias": "刘园",
+      "evidence": "src/data/gardensUnesco.ts:263",
       "garden_id": "liuyuan",
       "garden_name": "留园",
-      "alias": "刘园",
-      "normalized": "刘园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensUnesco.ts:263",
+      "normalized": "刘园",
       "note": "「寒碧山庄」俗称刘园，后谐称留园",
       "verification": "A"
     },
     {
+      "alias": "渔隐",
+      "evidence": "src/data/gardensUnesco.ts:472",
       "garden_id": "wangshiyuan",
       "garden_name": "网师园",
-      "alias": "渔隐",
-      "normalized": "渔隐",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:472",
+      "normalized": "渔隐",
       "note": "南宋史正志「万卷堂」与「渔隐」，网师园前身",
       "verification": "A"
     },
     {
+      "alias": "耕荫义庄",
+      "evidence": "src/data/gardensUnesco.ts:685",
       "garden_id": "huanxiushanzhuang",
       "garden_name": "环秀山庄",
-      "alias": "耕荫义庄",
-      "normalized": "耕荫义庄",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:685",
+      "normalized": "耕荫义庄",
       "note": "清道光二十九年汪为仁购作耕荫义庄，始题名「环秀山庄」",
       "verification": "A"
     },
     {
+      "alias": "韩园",
+      "evidence": "src/data/gardensUnesco.ts:872",
       "garden_id": "canglangting",
       "garden_name": "沧浪亭",
-      "alias": "韩园",
-      "normalized": "韩园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:872",
+      "normalized": "韩园",
       "note": "南宋韩世忠居此号「韩园」",
       "verification": "A"
     },
     {
+      "alias": "师子林",
+      "evidence": "src/data/gardensUnesco.ts:1088",
       "garden_id": "shizilin",
       "garden_name": "狮子林",
-      "alias": "师子林",
-      "normalized": "师子林",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1088",
+      "normalized": "师子林",
       "note": "元至正二年天如禅师建「菩提正宗寺与师子林」",
       "verification": "A"
     },
     {
+      "alias": "菩提正宗寺",
+      "evidence": "src/data/gardensUnesco.ts:1088",
       "garden_id": "shizilin",
       "garden_name": "狮子林",
-      "alias": "菩提正宗寺",
-      "normalized": "菩提正宗寺",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1088",
+      "normalized": "菩提正宗寺",
       "note": "狮子林元代寺额",
       "verification": "A"
     },
     {
+      "alias": "醉颖堂",
+      "evidence": "src/data/gardensUnesco.ts:1287",
       "garden_id": "yipu",
       "garden_name": "艺圃",
-      "alias": "醉颖堂",
-      "normalized": "醉颖堂",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1287",
+      "normalized": "醉颖堂",
       "note": "明袁祖庚建「醉颖堂」，艺圃初名",
       "verification": "A"
     },
     {
+      "alias": "药圃",
+      "evidence": "src/data/gardensUnesco.ts:1287",
       "garden_id": "yipu",
       "garden_name": "艺圃",
-      "alias": "药圃",
-      "normalized": "药圃",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1287",
+      "normalized": "药圃",
       "note": "文震孟重修并改名「药圃」",
       "verification": "A"
     },
     {
+      "alias": "敬亭山房",
+      "evidence": "src/data/gardensUnesco.ts:1287",
       "garden_id": "yipu",
       "garden_name": "艺圃",
-      "alias": "敬亭山房",
-      "normalized": "敬亭山房",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1287",
+      "normalized": "敬亭山房",
       "note": "姜埰隐居更名「敬亭山房」",
       "verification": "A"
     },
     {
+      "alias": "涉园",
+      "evidence": "src/data/gardensUnesco.ts:1492",
       "garden_id": "ouyuan",
       "garden_name": "耦园",
-      "alias": "涉园",
-      "normalized": "涉园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensUnesco.ts:1492",
+      "normalized": "涉园",
       "note": "清顺治年间陆锦所筑「涉园」",
       "verification": "A"
     },
     {
+      "alias": "小郁林",
+      "evidence": "src/data/gardensUnesco.ts:1492",
       "garden_id": "ouyuan",
       "garden_name": "耦园",
-      "alias": "小郁林",
-      "normalized": "小郁林",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensUnesco.ts:1492",
+      "normalized": "小郁林",
       "note": "涉园又称小郁林",
       "verification": "A"
     },
     {
+      "alias": "顾氏怡园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:15",
       "garden_id": "yi-yuan",
       "garden_name": "怡园",
-      "alias": "顾氏怡园",
-      "normalized": "顾氏怡园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:15",
+      "normalized": "顾氏怡园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "近山林",
+      "evidence": "src/data/gardensFlagshipClassic.ts:302",
       "garden_id": "ke-yuan",
       "garden_name": "可园",
-      "alias": "近山林",
-      "normalized": "近山林",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:302",
+      "normalized": "近山林",
       "note": "档案 alias「近山林·正谊书院旧址」；乾隆间沈德潜重葺「近山林」",
       "verification": "A"
     },
     {
+      "alias": "正谊书院",
+      "evidence": "src/data/gardensFlagshipClassic.ts:302",
       "garden_id": "ke-yuan",
       "garden_name": "可园",
-      "alias": "正谊书院",
-      "normalized": "正谊书院",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:302",
+      "normalized": "正谊书院",
       "note": "清嘉庆间创办正谊书院（可园为书院旧址）",
       "verification": "A"
     },
     {
+      "alias": "俞樾故居",
+      "evidence": "src/data/gardensFlagshipClassic.ts:579",
       "garden_id": "qu-yuan",
       "garden_name": "曲园",
-      "alias": "俞樾故居",
-      "normalized": "俞樾故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:579",
+      "normalized": "俞樾故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "王氏畅园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:845",
       "garden_id": "chang-yuan",
       "garden_name": "畅园",
-      "alias": "王氏畅园",
-      "normalized": "王氏畅园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:845",
+      "normalized": "王氏畅园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "五老峰园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:1111",
       "garden_id": "wufeng-yuan",
       "garden_name": "五峰园",
-      "alias": "五老峰园",
+      "kind": "alternate-name",
       "normalized": "五老峰园",
-      "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:1111",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
-      "garden_id": "xi-yuan",
-      "garden_name": "西园",
       "alias": "西园戒幢律寺",
-      "normalized": "西园戒幢律寺",
-      "kind": "alternate-name",
       "evidence": "src/data/gardensFlagshipClassic.ts:1353",
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "kind": "alternate-name",
+      "normalized": "西园戒幢律寺",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "戒幢律寺",
+      "evidence": "src/data/gardensFlagshipClassic.ts:1371",
       "garden_id": "xi-yuan",
       "garden_name": "西园",
-      "alias": "戒幢律寺",
-      "normalized": "戒幢律寺",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:1371",
+      "normalized": "戒幢律寺",
       "note": "明崇祯八年徐溶舍园为寺，易名「戒幢律寺」",
       "verification": "A"
     },
     {
+      "alias": "妙利普明塔院",
+      "evidence": "src/data/gardensFlagshipClassic.ts:1620",
       "garden_id": "hanshan-si",
       "garden_name": "寒山寺",
-      "alias": "妙利普明塔院",
-      "normalized": "妙利普明塔院",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:1620",
+      "normalized": "妙利普明塔院",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "听枫仙馆",
+      "evidence": "src/data/gardensFlagshipClassic.ts:1891",
       "garden_id": "tingfeng-yuan",
       "garden_name": "听枫园",
-      "alias": "听枫仙馆",
-      "normalized": "听枫仙馆",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:1891",
+      "normalized": "听枫仙馆",
       "note": "档案 alias「吴云故居·听枫仙馆」",
       "verification": "A"
     },
     {
+      "alias": "吴云故居",
+      "evidence": "src/data/gardensFlagshipClassic.ts:1891",
       "garden_id": "tingfeng-yuan",
       "garden_name": "听枫园",
-      "alias": "吴云故居",
-      "normalized": "吴云故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:1891",
+      "normalized": "吴云故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "洪氏鹤园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:2139",
       "garden_id": "he-yuan",
       "garden_name": "鹤园",
-      "alias": "洪氏鹤园",
-      "normalized": "洪氏鹤园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:2139",
+      "normalized": "洪氏鹤园",
       "note": "档案 alias「洪氏鹤园·庞氏旧园」",
       "verification": "A"
     },
     {
+      "alias": "庞氏旧园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:2139",
       "garden_id": "he-yuan",
       "garden_name": "鹤园",
-      "alias": "庞氏旧园",
-      "normalized": "庞氏旧园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:2139",
+      "normalized": "庞氏旧园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "陆氏半园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:2387",
       "garden_id": "beiban-yuan",
       "garden_name": "北半园",
-      "alias": "陆氏半园",
-      "normalized": "陆氏半园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:2387",
+      "normalized": "陆氏半园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "史氏半园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:2639",
       "garden_id": "nanban-yuan",
       "garden_name": "南半园",
-      "alias": "史氏半园",
-      "normalized": "史氏半园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:2639",
+      "normalized": "史氏半园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "桃花坞朴园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:2891",
       "garden_id": "pu-yuan",
       "garden_name": "朴园",
-      "alias": "桃花坞朴园",
-      "normalized": "桃花坞朴园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:2891",
+      "normalized": "桃花坞朴园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "絸园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3129",
       "garden_id": "chai-yuan",
       "garden_name": "柴园",
-      "alias": "絸园",
-      "normalized": "絸园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3129",
+      "normalized": "絸园",
       "note": "档案 alias「絸园·苏州教育博物馆」",
       "verification": "A"
     },
     {
+      "alias": "苏州教育博物馆",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3129",
       "garden_id": "chai-yuan",
       "garden_name": "柴园",
-      "alias": "苏州教育博物馆",
-      "normalized": "苏州教育博物馆",
       "kind": "institution-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3129",
+      "normalized": "苏州教育博物馆",
       "note": "今址馆名",
       "verification": "A"
     },
     {
+      "alias": "苏州织造署",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3385",
       "garden_id": "zhizaoshu-jiuzhi",
       "garden_name": "织造署旧址",
-      "alias": "苏州织造署",
-      "normalized": "苏州织造署",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3385",
+      "normalized": "苏州织造署",
       "note": "档案 alias「苏州织造署旧址·瑞云峰」",
       "verification": "A"
     },
     {
+      "alias": "虎丘拥翠山庄",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3637",
       "garden_id": "yongcui-shanzhuang",
       "garden_name": "拥翠山庄",
-      "alias": "虎丘拥翠山庄",
-      "normalized": "虎丘拥翠山庄",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3637",
+      "normalized": "虎丘拥翠山庄",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "燕谷园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3904",
       "garden_id": "yan-yuan",
       "garden_name": "燕园",
-      "alias": "燕谷园",
-      "normalized": "燕谷园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3904",
+      "normalized": "燕谷园",
       "note": "档案 alias「燕谷园·蒋园」",
       "verification": "A"
     },
     {
+      "alias": "蒋园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:3904",
       "garden_id": "yan-yuan",
       "garden_name": "燕园",
-      "alias": "蒋园",
-      "normalized": "蒋园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:3904",
+      "normalized": "蒋园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "虚廓园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:4158",
       "garden_id": "zeng-yuan",
       "garden_name": "曾园",
-      "alias": "虚廓园",
-      "normalized": "虚廓园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:4158",
+      "normalized": "虚廓园",
       "note": "档案 alias「曾赵园·虚廓园」",
       "verification": "A"
     },
     {
+      "alias": "水吾园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:4409",
       "garden_id": "zhao-yuan",
       "garden_name": "赵园",
-      "alias": "水吾园",
-      "normalized": "水吾园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:4409",
+      "normalized": "水吾园",
       "note": "档案 alias「曾赵园·水吾园」",
       "verification": "A"
     },
     {
+      "alias": "太仓南园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:4662",
       "garden_id": "taicang-nanyuan",
       "garden_name": "南园",
-      "alias": "太仓南园",
-      "normalized": "太仓南园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:4662",
+      "normalized": "太仓南园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "羡园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:4926",
       "garden_id": "yanjia-huayuan",
       "garden_name": "严家花园",
-      "alias": "羡园",
-      "normalized": "羡园",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:4926",
+      "normalized": "羡园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "席家花园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:5199",
       "garden_id": "qi-yuan",
       "garden_name": "启园",
-      "alias": "席家花园",
-      "normalized": "席家花园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:5199",
+      "normalized": "席家花园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "天平山庄",
+      "evidence": "src/data/gardensFlagshipClassic.ts:5458",
       "garden_id": "gaoyi-yuan",
       "garden_name": "高义园",
-      "alias": "天平山庄",
-      "normalized": "天平山庄",
       "kind": "historical-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:5458",
+      "normalized": "天平山庄",
       "note": "档案 alias 字段；明万历范允临营天平山庄",
       "verification": "A"
     },
     {
+      "alias": "吴江静思园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:5725",
       "garden_id": "jingsi-yuan",
       "garden_name": "静思园",
-      "alias": "吴江静思园",
-      "normalized": "吴江静思园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:5725",
+      "normalized": "吴江静思园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "贝聿铭片石假山园",
+      "evidence": "src/data/gardensFlagshipClassic.ts:5981",
       "garden_id": "suzhou-museum-garden",
       "garden_name": "苏州博物馆花园",
-      "alias": "贝聿铭片石假山园",
-      "normalized": "贝聿铭片石假山园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensFlagshipClassic.ts:5981",
+      "normalized": "贝聿铭片石假山园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "报恩寺塔",
+      "evidence": "src/data/gardensRegistryBatch12.ts:104",
       "garden_id": "beisi-ta",
       "garden_name": "北寺塔",
-      "alias": "报恩寺塔",
-      "normalized": "报恩寺塔",
       "kind": "historical-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:104",
+      "normalized": "报恩寺塔",
       "note": "档案 alias「报恩寺塔花园」",
       "verification": "A"
     },
     {
+      "alias": "慕家花园",
+      "evidence": "src/data/gardensRegistryBatch12.ts:381",
       "garden_id": "sui-yuan",
       "garden_name": "遂园",
-      "alias": "慕家花园",
-      "normalized": "慕家花园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:381",
+      "normalized": "慕家花园",
       "note": "档案 alias「慕家花园·荫庐」",
       "verification": "A"
     },
     {
+      "alias": "荫庐",
+      "evidence": "src/data/gardensRegistryBatch12.ts:381",
       "garden_id": "sui-yuan",
       "garden_name": "遂园",
-      "alias": "荫庐",
-      "normalized": "荫庐",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:381",
+      "normalized": "荫庐",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "慕王府旧址花园",
+      "evidence": "src/data/gardensRegistryBatch12.ts:658",
       "garden_id": "mu-yuan",
       "garden_name": "慕园",
-      "alias": "慕王府旧址花园",
-      "normalized": "慕王府旧址花园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:658",
+      "normalized": "慕王府旧址花园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "玉燕堂",
+      "evidence": "src/data/gardensRegistryBatch12.ts:1211",
       "garden_id": "zhang-ting",
       "garden_name": "张厅",
-      "alias": "玉燕堂",
-      "normalized": "玉燕堂",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:1211",
+      "normalized": "玉燕堂",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "袁学澜故居",
+      "evidence": "src/data/gardensRegistryBatch12.ts:1851",
       "garden_id": "shuangtaying-yuan",
       "garden_name": "双塔影园",
-      "alias": "袁学澜故居",
-      "normalized": "袁学澜故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:1851",
+      "normalized": "袁学澜故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "桃花坞唐寅故居",
+      "evidence": "src/data/gardensRegistryBatch12.ts:2033",
       "garden_id": "tangyin-guju",
       "garden_name": "唐寅故居遗址",
-      "alias": "桃花坞唐寅故居",
-      "normalized": "桃花坞唐寅故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:2033",
+      "normalized": "桃花坞唐寅故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "余庄",
+      "evidence": "src/data/gardensRegistryBatch12.ts:2127",
       "garden_id": "yu-zhuang",
       "garden_name": "渔庄",
-      "alias": "余庄",
-      "normalized": "余庄",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:2127",
+      "normalized": "余庄",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "赵宦光寒山别业",
+      "evidence": "src/data/gardensRegistryBatch12.ts:2402",
       "garden_id": "hanshan-bieye",
       "garden_name": "寒山别业遗址",
-      "alias": "赵宦光寒山别业",
-      "normalized": "赵宦光寒山别业",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch12.ts:2402",
+      "normalized": "赵宦光寒山别业",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "昭明太子读书台",
+      "evidence": "src/data/gardensRegistryBatch34.ts:104",
       "garden_id": "dushu-tai",
       "garden_name": "读书台",
-      "alias": "昭明太子读书台",
-      "normalized": "昭明太子读书台",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:104",
+      "normalized": "昭明太子读书台",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "清奇古怪古柏园",
+      "evidence": "src/data/gardensRegistryBatch34.ts:1843",
       "garden_id": "situmiao-houhuayuan",
       "garden_name": "司徒庙后花园",
-      "alias": "清奇古怪古柏园",
-      "normalized": "清奇古怪古柏园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:1843",
+      "normalized": "清奇古怪古柏园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "冯桂芬故居",
+      "evidence": "src/data/gardensRegistryBatch34.ts:1936",
       "garden_id": "bangyan-fudi",
       "garden_name": "榜眼府第",
-      "alias": "冯桂芬故居",
-      "normalized": "冯桂芬故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:1936",
+      "normalized": "冯桂芬故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "勤园",
+      "evidence": "src/data/gardensRegistryBatch34.ts:2490",
       "garden_id": "daoqin-xiaozhu",
       "garden_name": "道勤小筑",
-      "alias": "勤园",
-      "normalized": "勤园",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:2490",
+      "normalized": "勤园",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "柳亚子故居",
+      "evidence": "src/data/gardensRegistryBatch34.ts:2858",
       "garden_id": "nanshe-jiuzhi",
       "garden_name": "南社通讯处旧址",
-      "alias": "柳亚子故居",
-      "normalized": "柳亚子故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:2858",
+      "normalized": "柳亚子故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "苏州工艺美术博物馆",
+      "evidence": "src/data/gardensRegistryBatch34.ts:2951",
       "garden_id": "shangzhitang-wuzhai",
       "garden_name": "尚志堂吴宅",
-      "alias": "苏州工艺美术博物馆",
-      "normalized": "苏州工艺美术博物馆",
       "kind": "institution-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:2951",
+      "normalized": "苏州工艺美术博物馆",
       "note": "今址馆名",
       "verification": "A"
     },
     {
+      "alias": "中国昆曲博物馆",
+      "evidence": "src/data/gardensRegistryBatch34.ts:3043",
       "garden_id": "quanjin-huiguan",
       "garden_name": "全晋会馆",
-      "alias": "中国昆曲博物馆",
-      "normalized": "中国昆曲博物馆",
       "kind": "institution-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:3043",
+      "normalized": "中国昆曲博物馆",
       "note": "今址馆名",
       "verification": "A"
     },
     {
+      "alias": "秦奎元故居",
+      "evidence": "src/data/gardensRegistryBatch34.ts:3501",
       "garden_id": "jiezhou-yuan",
       "garden_name": "芥舟园",
-      "alias": "秦奎元故居",
-      "normalized": "秦奎元故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:3501",
+      "normalized": "秦奎元故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "王鏊故居",
+      "evidence": "src/data/gardensRegistryBatch34.ts:3864",
       "garden_id": "huihe-tang",
       "garden_name": "惠和堂",
-      "alias": "王鏊故居",
-      "normalized": "王鏊故居",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:3864",
+      "normalized": "王鏊故居",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "春在楼",
+      "evidence": "src/data/gardensRegistryBatch34.ts:4139",
       "garden_id": "dongshan-diaohualou",
       "garden_name": "东山雕花楼",
-      "alias": "春在楼",
-      "normalized": "春在楼",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:4139",
+      "normalized": "春在楼",
       "note": "档案 alias 字段",
       "verification": "A"
     },
     {
+      "alias": "西山雕花楼",
+      "evidence": "src/data/gardensRegistryBatch34.ts:4233",
       "garden_id": "renbentang-diaohualou",
       "garden_name": "雕花楼（任本堂）",
-      "alias": "西山雕花楼",
-      "normalized": "西山雕花楼",
       "kind": "alternate-name",
-      "evidence": "src/data/gardensRegistryBatch34.ts:4233",
+      "normalized": "西山雕花楼",
       "note": "档案 alias 字段",
       "verification": "A"
+    }
+  ],
+  "counts": {
+    "aliases": 62,
+    "exclusions": 20,
+    "gardens_with_alias": 50,
+    "landmark_exclusions": 6
+  },
+  "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
+  "kb_version": "2.3.0-phase3",
+  "kinds": {
+    "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
+    "historical-name": "史载曾用名/古称（本园档案明确记载）",
+    "institution-name": "今址场馆名（仅作地点指代）"
+  },
+  "landmark_exclusions": [
+    {
+      "garden_id": "huanxiushanzhuang",
+      "garden_name": "环秀山庄",
+      "landmark": "环秀曲廊",
+      "reason": "景点名含别名「曲廊」为泛称：YY-05-16 论「古之曲廊，俱曲尺曲…」泛指曲廊形制；CWZ-04-003 论禽鸟「或扵曲廊之下雕籠畵檻」为《長物志》卷四论鸟语境。二者均非指环秀山庄环秀曲廊（正名「环秀曲廊」在语料中 0 命中）",
+      "term": "曲廊"
+    },
+    {
+      "entryId": "CWZ-01-000",
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "landmark": "山水间",
+      "reason": "《長物志》卷一〈室廬〉卷首小引「居山水間者為上」为泛论，非耦园「山水间」水阁",
+      "term": "山水间"
+    },
+    {
+      "entryId": "GR-wxylj-027",
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "landmark": "藏书楼",
+      "reason": "《吳興園林記》倪氏玉湖園「中有藏書樓」为湖州倪文節別墅（他园），非耦园藏书楼",
+      "term": "藏书楼"
+    },
+    {
+      "entryId": "LYCH-007",
+      "garden_id": "zhuozhengyuan",
+      "garden_name": "拙政园",
+      "landmark": "小飞虹",
+      "reason": "《履園叢話》卷二十〈獅子林〉条列獅子林諸勝含「小飛虹」，非拙政园小飞虹（该条已归狮子林）",
+      "term": "小飞虹"
+    },
+    {
+      "entryId": "LYCH-023",
+      "garden_id": "canglangting",
+      "garden_name": "沧浪亭",
+      "landmark": "看山楼",
+      "reason": "《履園叢話》卷二十〈小玲瓏山館〉条记扬州「有看山樓」，非沧浪亭看山楼",
+      "term": "看山楼"
+    },
+    {
+      "entryId": "FSLJ-04-003",
+      "garden_id": "shizilin",
+      "garden_name": "狮子林",
+      "landmark": "湖心亭",
+      "reason": "《浮生六記》卷四記西湖「湖心亭」（「其餘湖心亭、六一泉諸景」），非狮子林湖心亭",
+      "term": "湖心亭"
     }
   ],
   "mention_exclusions": [
     {
       "garden_id": "taicang-nanyuan",
       "garden_name": "南园",
-      "term": "南园",
       "ifContains": "江南园",
-      "reason": "「江南园林／江南園林」中的「南园」二字，非太仓南园"
+      "reason": "「江南园林／江南園林」中的「南园」二字，非太仓南园",
+      "term": "南园"
     },
     {
-      "garden_id": "taicang-nanyuan",
-      "garden_name": "南园",
-      "term": "南园",
       "entryId": "GR-lymyj-010",
-      "reason": "《洛阳名园记》「河南園宅」含「南园」二字，非太仓南园"
-    },
-    {
       "garden_id": "taicang-nanyuan",
       "garden_name": "南园",
-      "term": "南园",
+      "reason": "《洛阳名园记》「河南園宅」含「南园」二字，非太仓南园",
+      "term": "南园"
+    },
+    {
       "entryId": "GR-wxylj-004",
-      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园"
-    },
-    {
       "garden_id": "taicang-nanyuan",
       "garden_name": "南园",
-      "term": "南园",
+      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园",
+      "term": "南园"
+    },
+    {
       "entryId": "GR-wxylj-005",
-      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园"
-    },
-    {
       "garden_id": "taicang-nanyuan",
       "garden_name": "南园",
-      "term": "南园",
+      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园",
+      "term": "南园"
+    },
+    {
       "entryId": "GR-wxylj-007",
-      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园"
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吴兴园林记》记湖州南园（北宋），非太仓南园",
+      "term": "南园"
     },
     {
-      "garden_id": "ke-yuan",
-      "garden_name": "可园",
-      "term": "可园",
       "entryId": "YY-03-03",
-      "ifContains": "不可园",
-      "reason": "《园冶·相地》「市井不可園也」中「不可園」含「可园」二字，非园名"
-    },
-    {
       "garden_id": "ke-yuan",
       "garden_name": "可园",
-      "term": "可园",
+      "ifContains": "不可园",
+      "reason": "《园冶·相地》「市井不可園也」中「不可園」含「可园」二字，非园名",
+      "term": "可园"
+    },
+    {
       "entryId": "YLSP-03-041",
+      "garden_id": "ke-yuan",
+      "garden_name": "可园",
       "ifContains": "百可园",
-      "reason": "《云林石谱》「百可園」为石主园名，非苏州可园"
+      "reason": "《云林石谱》「百可園」为石主园名，非苏州可园",
+      "term": "可园"
     },
     {
       "garden_id": "xi-yuan",
       "garden_name": "西园",
-      "term": "西园",
       "ifContains": "拙政园西园",
-      "reason": "「拙政园西园」指拙政园西部园区，非西园（戒幢律寺）"
+      "reason": "「拙政园西园」指拙政园西部园区，非西园（戒幢律寺）",
+      "term": "西园"
     },
     {
       "garden_id": "xi-yuan",
       "garden_name": "西园",
-      "term": "西园",
       "ifContains": "留园西园",
-      "reason": "「留园西园」指留园西部园区，非西园"
+      "reason": "「留园西园」指留园西部园区，非西园",
+      "term": "西园"
     },
     {
       "garden_id": "xi-yuan",
       "garden_name": "西园",
-      "term": "西园",
       "ifContains": "董氏西园",
-      "reason": "《洛阳名园记》「董氏西園」，非苏州西园"
+      "reason": "《洛阳名园记》「董氏西園」，非苏州西园",
+      "term": "西园"
     },
     {
       "garden_id": "qi-yuan",
       "garden_name": "启园",
-      "term": "启园",
       "ifContains": "开启园",
-      "reason": "「开启《园冶》」中「启园」二字，非启园"
+      "reason": "「开启《园冶》」中「启园」二字，非启园",
+      "term": "启园"
     },
     {
-      "garden_id": "yipu",
-      "garden_name": "艺圃",
-      "term": "药圃",
       "entryId": "GR-lymyj-014",
-      "reason": "《洛阳名园记》「文潞公東園，本藥圃也」（洛阳），非苏州艺圃旧名药圃"
-    },
-    {
       "garden_id": "yipu",
       "garden_name": "艺圃",
-      "term": "药圃",
+      "reason": "《洛阳名园记》「文潞公東園，本藥圃也」（洛阳），非苏州艺圃旧名药圃",
+      "term": "药圃"
+    },
+    {
       "entryId": "GR-lymyj-018",
-      "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃"
+      "garden_id": "yipu",
+      "garden_name": "艺圃",
+      "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃",
+      "term": "药圃"
+    },
+    {
+      "entryId": "LYCH-054",
+      "garden_id": "wufeng-yuan",
+      "garden_name": "五峰园",
+      "reason": "《履園叢話》卷二十「二十五峰園，在嘉善縣城內」（浙江嘉善），非苏州五峰园",
+      "term": "五峰园"
+    },
+    {
+      "entryId": "FSLJ-02-017",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《浮生六記》卷二「蘇城有南園、北園二處」为蘇城南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "FSLJ-04-029",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《浮生六記》卷四「南園老人彭某」，指彭氏老人（號南園），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "LYCH-053",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《履園叢話》卷二十「所居南園，即王復旦梅墅舊跡」（嘉興王店），非太仓南园（太倉南園為 LYCH-043）",
+      "term": "南园"
+    },
+    {
+      "entryId": "LYCH-042",
+      "garden_id": "yu-zhuang",
+      "garden_name": "渔庄",
+      "reason": "《履園叢話》卷二十「三泖漁莊在青浦縣之朱家角」（青浦），非苏州渔庄",
+      "term": "渔庄"
+    },
+    {
+      "entryId": "LYCH-039",
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
+      "term": "涉园"
+    },
+    {
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "ifContains": "西园曲水",
+      "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
+      "term": "西园"
     }
   ],
-  "landmark_exclusions": [
-    {
-      "garden_id": "huanxiushanzhuang",
-      "garden_name": "环秀山庄",
-      "landmark": "环秀曲廊",
-      "term": "曲廊",
-      "reason": "景点名含别名「曲廊」为泛称：YY-05-16 论「古之曲廊，俱曲尺曲…」泛指曲廊形制；CWZ-04-003 论禽鸟「或扵曲廊之下雕籠畵檻」为《長物志》卷四论鸟语境。二者均非指环秀山庄环秀曲廊（正名「环秀曲廊」在语料中 0 命中）"
-    },
-    {
-      "garden_id": "ouyuan",
-      "garden_name": "耦园",
-      "landmark": "山水间",
-      "term": "山水间",
-      "entryId": "CWZ-01-000",
-      "reason": "《長物志》卷一〈室廬〉卷首小引「居山水間者為上」为泛论，非耦园「山水间」水阁"
-    },
-    {
-      "garden_id": "ouyuan",
-      "garden_name": "耦园",
-      "landmark": "藏书楼",
-      "term": "藏书楼",
-      "entryId": "GR-wxylj-027",
-      "reason": "《吳興園林記》倪氏玉湖園「中有藏書樓」为湖州倪文節別墅（他园），非耦园藏书楼"
-    }
-  ]
+  "schema_version": "1.0.0"
 }

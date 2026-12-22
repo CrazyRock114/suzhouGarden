@@ -48,14 +48,16 @@
         "literal": {
           "by_layer": {
             "CNG": 3,
+            "LYCH": 3,
             "YD": 10,
             "YYF": 110,
             "YYG": 1
           },
           "by_tier": {
-            "editorial": 124
+            "editorial": 124,
+            "original": 3
           },
-          "count": 124
+          "count": 127
         },
         "paragraphs": [
           "YY-00-06",
@@ -192,9 +194,19 @@
       "isWorldHeritage": true,
       "kb_mentions": {
         "alias": {
-          "by_layer": {},
-          "count": 0,
-          "terms": []
+          "by_layer": {
+            "LYCH": 1
+          },
+          "count": 1,
+          "terms": [
+            {
+              "alias": "寒碧山庄",
+              "by_layer": {
+                "LYCH": 1
+              },
+              "count": 1
+            }
+          ]
         },
         "chapters": [
           "YYC-01",
@@ -377,13 +389,15 @@
         "literal": {
           "by_layer": {
             "CNG": 1,
+            "LYCH": 1,
             "YD": 1,
             "YYF": 58
           },
           "by_tier": {
-            "editorial": 60
+            "editorial": 60,
+            "original": 1
           },
-          "count": 60
+          "count": 61
         },
         "paragraphs": [
           "YY-00-08",
@@ -689,13 +703,16 @@
         "literal": {
           "by_layer": {
             "CNG": 1,
+            "FSLJ": 1,
+            "LYCH": 2,
             "YD": 3,
             "YYF": 43
           },
           "by_tier": {
-            "editorial": 47
+            "editorial": 47,
+            "original": 3
           },
-          "count": 47
+          "count": 50
         },
         "paragraphs": [
           "YY-03-01",
@@ -867,9 +884,26 @@
       "isWorldHeritage": true,
       "kb_mentions": {
         "alias": {
-          "by_layer": {},
-          "count": 0,
-          "terms": []
+          "by_layer": {
+            "LYCH": 2
+          },
+          "count": 2,
+          "terms": [
+            {
+              "alias": "涉园",
+              "by_layer": {
+                "LYCH": 1
+              },
+              "count": 1
+            },
+            {
+              "alias": "小郁林",
+              "by_layer": {
+                "LYCH": 1
+              },
+              "count": 1
+            }
+          ]
         },
         "chapters": [
           "YYC-01",
@@ -886,7 +920,7 @@
           "YYC-14"
         ],
         "count": 29,
-        "excluded": 0,
+        "excluded": 1,
         "literal": {
           "by_layer": {
             "CNG": 2,
@@ -1168,7 +1202,7 @@
         },
         "chapters": [],
         "count": 0,
-        "excluded": 0,
+        "excluded": 1,
         "literal": {
           "by_layer": {},
           "by_tier": {},
@@ -1203,7 +1237,7 @@
           "YYC-02"
         ],
         "count": 3,
-        "excluded": 5,
+        "excluded": 6,
         "literal": {
           "by_layer": {
             "YD": 2,
@@ -1545,9 +1579,19 @@
       "isWorldHeritage": false,
       "kb_mentions": {
         "alias": {
-          "by_layer": {},
-          "count": 0,
-          "terms": []
+          "by_layer": {
+            "LYCH": 1
+          },
+          "count": 1,
+          "terms": [
+            {
+              "alias": "燕谷园",
+              "by_layer": {
+                "LYCH": 1
+              },
+              "count": 1
+            }
+          ]
         },
         "chapters": [],
         "count": 0,
@@ -1654,11 +1698,15 @@
         },
         "chapters": [],
         "count": 0,
-        "excluded": 16,
+        "excluded": 19,
         "literal": {
-          "by_layer": {},
-          "by_tier": {},
-          "count": 0
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1
         },
         "paragraphs": [],
         "sections": []
@@ -1755,9 +1803,13 @@
         "count": 0,
         "excluded": 0,
         "literal": {
-          "by_layer": {},
-          "by_tier": {},
-          "count": 0
+          "by_layer": {
+            "FSLJ": 2
+          },
+          "by_tier": {
+            "original": 2
+          },
+          "count": 2
         },
         "paragraphs": [],
         "sections": []
@@ -2034,9 +2086,13 @@
         "count": 0,
         "excluded": 0,
         "literal": {
-          "by_layer": {},
-          "by_tier": {},
-          "count": 0
+          "by_layer": {
+            "LYCH": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1
         },
         "paragraphs": [],
         "sections": []
@@ -2626,7 +2682,7 @@
         },
         "chapters": [],
         "count": 0,
-        "excluded": 0,
+        "excluded": 1,
         "literal": {
           "by_layer": {},
           "by_tier": {},

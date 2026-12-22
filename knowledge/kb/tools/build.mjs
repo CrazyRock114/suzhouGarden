@@ -261,7 +261,7 @@ if (fs.existsSync(classicsPath)) {
         ...(e.skchar_variants ? { skchar_variants: e.skchar_variants } : {}),
         ...(e.skchar_placeholders ? { skchar_placeholders: e.skchar_placeholders } : {}),
         copyright: 'public-domain',
-        verification: 'A',
+        verification: w.verification || 'A',
       });
     }
     if (count !== w.entry_count) warnings.push(`典籍 ${w.id} entry_count ${w.entry_count} ≠ 实际条目 ${count}`);

@@ -36,7 +36,7 @@ const layerLabel = (id: string): string => LAYER_LABEL[kbLayerOf(id)] || '知识
 
 const entryTitle = (id: string): string => {
   const t = KB_ENTRY_TITLES[id] || id;
-  return t.includes(id) ? t.replace(id, '').trim() || id : t;
+  return t.includes(id) ? t.replace(id, '').replace(/[・\s]+$/, '').trim() || id : t;
 };
 
 const byLayerCount = (ids: string[]): Array<[KbLayer, number]> => {

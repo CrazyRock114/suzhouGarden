@@ -97,6 +97,11 @@ function resolveTemplate(nameRaw, args, ctx) {
   }
   if (name === '!') return String(args[0] ?? '').trim();       // {{!|字|描述}} → 字
   if (name === 'YL') return String(args[0] ?? '').trim();      // {{YL|紹聖乙亥}} → 紹聖乙亥
+  if (name === '另') {                                         // {{另|南|寧}} → 南（一作「寧」）
+    const a = String(args[0] ?? '').trim();
+    const b = String(args[1] ?? '').trim();
+    return b ? `${a}（一作「${b}」）` : a;
+  }
   if (name === 'SK anchor') return String(args[0] ?? '').trim();
   // 其余一律丢弃：Header/header、SKQS header/footer、footer、PD-old、作品模板、Textquality、align、see also、{{:转写}}
   return '';
@@ -134,8 +139,8 @@ function decodeEntities(s) {
 function toPlain(text, ctx) {
   let s = String(text).replace(/<!--[\s\S]*?-->/g, '');
   s = processTemplates(s, ctx);
-  // 语言转换标记 -{云}- / -{zh-hans:X;zh-hant:Y}-
-  s = s.replace(/-\{[^{}|]+\}-/g, '');
+  // 语言转换标记 -{zh-hans:X;zh-hant:Y}- / -{云}-
+  // 注意：单字转换标记 -{云}- 必须保留文字（早期版本整段删除会丢「云」字，2026-12-23 修复）
   s = s.replace(/-\{zh(?:-[a-z]+)?:([^;{}]+);[^{}]*\}-/g, '$1');
   s = s.replace(/-\{([^{}|]+)\}-/g, '$1');
   // include 标签
@@ -579,6 +584,151 @@ function parseSingleEssay({ slug, workId, idPrefix }) {
   return { ctx, entries, divisions: [], notes };
 }
 
+// ───────────────────────── 9. 《履園叢話》卷二十・園林 ─────────────────────────
+
+function parseLvyuanConghua() {
+  const ctx = newCtx();
+  const slug = 'lvyuan-conghua-20';
+  const raw = readText(path.join(WS_DIR, `${slug}.wikitext`));
+  const body = (raw.match(/<onlyinclude>([\s\S]*?)<\/onlyinclude>/) || [])[1] ?? raw;
+  const plain = toPlain(body, ctx);
+  const sections = [];
+  let cur = null;
+  let buf = [];
+  const flush = () => {
+    const blocks = splitBlocks(buf.join('\n'));
+    buf = [];
+    if (!blocks.length) return;
+    if (!cur) { cur = { heading: null, blocks: [] }; sections.push(cur); }
+    for (const b of blocks) cur.blocks.push(b);
+  };
+  for (const rawLine of plain.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) { flush(); continue; }
+    if (/^=([^=].*?)=$/.test(line)) { flush(); continue; }       // 一级章题「=叢話二十•園林=」
+    const h2 = line.match(/^==\s*([^=].*?)\s*==$/);
+    if (h2) { flush(); cur = { heading: h2[1].trim(), blocks: [] }; sections.push(cur); continue; }
+    buf.push(line);
+  }
+  flush();
+  const entries = [];
+  for (const s of sections) {
+    if (!s.blocks.length) continue;
+    entries.push(mkEntry('lvyuan-conghua', {
+      id: `LYCH-${String(entries.length + 1).padStart(3, '0')}`,
+      division_no: null, division: null,
+      heading: s.heading, heading_source: s.heading ? 'source' : null, kind: 'section',
+      paragraphs: s.blocks, source_slug: slug,
+    }));
+  }
+  return { ctx, entries, divisions: [] };
+}
+
+// ───────────────────────── 10. 《浮生六記》卷二・卷四 ─────────────────────────
+
+function parseFushengLiuji() {
+  const ctx = newCtx();
+  const entries = [];
+  const divisions = [];
+  const parts = [
+    { slug: 'fusheng-liuji-02', no: 2, label: '卷二 閑情記趣' },
+    { slug: 'fusheng-liuji-04', no: 4, label: '卷四 浪遊記快' },
+  ];
+  for (const { slug, no, label } of parts) {
+    const raw = readText(path.join(WS_DIR, `${slug}.wikitext`));
+    const body = (raw.match(/<onlyinclude>([\s\S]*?)<\/onlyinclude>/) || [])[1] ?? raw;
+    const plain = toPlain(body, ctx);
+    const blocks = splitBlocks(plain);
+    let order = 0;
+    for (const b of blocks) {
+      order += 1;
+      entries.push(mkEntry('fusheng-liuji', {
+        id: `FSLJ-${String(no).padStart(2, '0')}-${String(order).padStart(3, '0')}`,
+        division_no: no, division: label, part: '浮生六記', chapter: label,
+        heading: null, heading_source: null, kind: 'section',
+        paragraphs: [b], source_slug: slug,
+      }));
+    }
+    divisions.push({ no, label, slug, entry_count: order });
+  }
+  return { ctx, entries, divisions };
+}
+
+// ───────────────────────── 11. 《瓶史》 ─────────────────────────
+
+function parsePingshi() {
+  const ctx = newCtx();
+  const slug = 'pingshi';
+  const raw = readText(path.join(WS_DIR, `${slug}.wikitext`));
+  const plain = toPlain(raw, ctx);
+  const secs = [];
+  let cur = { heading: '小序', heading_source: 'editor', kind: 'preface', paragraphs: [] };
+  secs.push(cur);
+  let buf = [];
+  const flush = () => {
+    const t = joinBlockLines(normText(buf.join('\n')));
+    buf = [];
+    if (!t) return;
+    cur.paragraphs.push(t);
+  };
+  for (const rawLine of plain.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) { flush(); continue; }
+    const hm = line.match(/^=+\s*([^=].*?)\s*=+$/);
+    if (hm) { flush(); cur = { heading: hm[1].trim(), heading_source: 'source', kind: 'section', paragraphs: [] }; secs.push(cur); continue; }
+    buf.push(line);
+  }
+  flush();
+  const entries = [];
+  for (const s of secs) {
+    if (!s.paragraphs.length) continue;
+    entries.push(mkEntry('pingshi', {
+      id: `PS-${String(entries.length + 1).padStart(3, '0')}`,
+      division_no: null, division: null,
+      heading: s.heading, heading_source: s.heading_source, kind: s.kind,
+      paragraphs: s.paragraphs, source_slug: slug,
+    }));
+  }
+  return { ctx, entries, divisions: [] };
+}
+
+// ───────────────────────── 12. 《瓶花譜》 ─────────────────────────
+
+function parsePinghuapu() {
+  const ctx = newCtx();
+  const slug = 'pinghuapu';
+  const raw = readText(path.join(WS_DIR, `${slug}.wikitext`));
+  const plain = toPlain(raw, ctx);
+  const secs = [];
+  let cur = { heading: '小引', heading_source: 'editor', kind: 'preface', paragraphs: [] };
+  secs.push(cur);
+  for (const rawLine of plain.split('\n')) {
+    let line = rawLine.trim();
+    if (!line) continue;
+    const hm = line.match(/^=+\s*([^=].*?)\s*=+$/);
+    if (hm) { cur = { heading: hm[1].trim(), heading_source: 'source', kind: 'section', paragraphs: [] }; secs.push(cur); continue; }
+    // 維基文庫本漏「==== 品花 ====」標題，「品花」二字黏在品瓶節末句「…插供亦得。品花」末尾
+    if (cur.heading === '品瓶' && line.endsWith('亦得。品花')) {
+      cur.paragraphs.push(line.slice(0, -2));
+      cur = { heading: '品花', heading_source: 'editor', kind: 'section', paragraphs: [] };
+      secs.push(cur);
+      continue;
+    }
+    cur.paragraphs.push(line.replace(/^\*\s*/, ''));
+  }
+  const entries = [];
+  for (const s of secs) {
+    if (!s.paragraphs.length) continue;
+    entries.push(mkEntry('pinghuapu', {
+      id: `PH-${String(entries.length + 1).padStart(3, '0')}`,
+      division_no: null, division: null,
+      heading: s.heading, heading_source: s.heading_source, kind: s.kind,
+      paragraphs: s.paragraphs, source_slug: slug,
+    }));
+  }
+  return { ctx, entries, divisions: [] };
+}
+
 // ───────────────────────── 作品元数据 ─────────────────────────
 
 function pagesFor(workKey) {
@@ -743,6 +893,95 @@ const WORKS = [];
     verification: 'A',
     description: '鍾惺記友人許玄祐（許自昌）甫里梅花墅，文中並及姑蘇徐氏拙政、范氏天平、趙氏寒山諸園，七段。',
     scope_note: '正文 7 段；文末「沈刻《隱秀軒集·文辰集·記二》止此」為維基文庫編者注，已移至 work.notes，不計入正文單元。',
+  }, p));
+}
+
+// 9) 履園叢話（卷二十・園林）
+{
+  const p = parseLvyuanConghua();
+  WORKS.push(finalizeWork({
+    id: 'lvyuan-conghua', namespace: 'LYCH', title: '履園叢話（卷二十・園林）', author: '清·錢泳', author_name: '錢泳', times: '清',
+    edition: '維基文庫本（僅〈叢話二十・園林〉一卷；頁面標記 Textquality 0%，rev 2536061）',
+    genre: '筆記・園林',
+    source_ids: ['ws-lvyuan-conghua'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'B',
+    quality_flag: 'Textquality 0%',
+    description: '清錢泳《履園叢話》卷二十〈園林〉：記京師、江寧、蘇州、常熟、揚州、松江、上海、太倉、杭州、嘉興、紹興等地園林園墅 56 處（含同名「南園」二處），末附〈造園〉總論一篇，共 57 條。',
+    scope_note: '僅收卷二十〈園林〉一卷（57 條），非《履園叢話》全書；各條含非蘇州園林（京師、揚州、杭州等地），供比較參照，不可全部當作蘇州園林。',
+    quality_note: '維基文庫頁面分類標 Category:0%（Textquality 0%，未經校對），錄文可能有訛字脫字；本庫照錄不改字，未與刻本對校，work 級標 verification: B（不視為已校勘底本），引用須注明。頁面未掛 Category:PD-old（僅 Category:清朝、Category:園林 等），原文 PD 性依作者錢泳（1759–1844）逝世年代判定。',
+    notes: [
+      '底本為維基文庫 2026-12-23 快照（rev 2536061）。維基標記轉寫：{{YL|…}} 保留年號文字；{{*|…}} 轉為「〔注：…〕」（各組末的「以上京師」「以上蘇州」等 10 條地域小注照錄為該條末段）；{{另|南|寧}} 轉為「南（一作「寧」）」並保留正文用字。',
+      '卷末〈造園〉（LYCH-057）為通論性文字，非記某一園。',
+      'Textquality 0%：本卷未經維基文庫校對，本庫未與刻本對校，條目引用時應注明「未校勘」。',
+    ],
+  }, p));
+}
+
+// 10) 浮生六記（卷二・卷四）
+{
+  const p = parseFushengLiuji();
+  WORKS.push(finalizeWork({
+    id: 'fusheng-liuji', namespace: 'FSLJ', title: '浮生六記（卷二・卷四）', author: '清·沈復', author_name: '沈復', times: '清',
+    edition: '維基文庫本（卷二 rev 14197382、卷四 rev 2155592；頁面分類 Category:PD-old、Category:沈復）',
+    genre: '自傳・記趣',
+    source_ids: ['ws-fusheng-liuji'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'A',
+    description: '清沈復《浮生六記》卷二〈閑情記趣〉17 段、卷四〈浪遊記快〉42 段，共 59 段；原文照錄，按原頁空行分段，每段一條（原頁無小標題）。',
+    scope_note: '僅收卷二、卷四（《浮生六記》現存四卷中的兩卷；卷一〈閨房記樂〉、卷三〈坎坷記愁〉未收；卷五、卷六為後人偽續，不收）。',
+    quality_note: '維基文庫《浮生六記》卷二、卷四為現代標點整理本，頁面掛 Category:PD-old；本庫照錄不改字、不加標點。',
+    notes: [
+      '底本為維基文庫 2026-12-23 快照；原頁 <onlyinclude> 內無小標題，按空行分段（卷二 17 段、卷四 42 段），每段一條，heading 為空；段首全角空格已去除。',
+      '卷二頁面標題作「卷二 閑情記趣」（頁內 header 作「閒情記趣」），本庫分卷名從頁面標題用字「閑」。',
+      '卷二「蘇城有南園、北園」之「南園」為蘇城南園、卷四「南園老人」亦非太倉南園，均已在 garden-aliases.json 排除；卷四記獅子林、高義園（范文正公墓／天平山白雲精舍）等蘇州園林。',
+    ],
+  }, p));
+}
+
+// 11) 瓶史
+{
+  const p = parsePingshi();
+  WORKS.push(finalizeWork({
+    id: 'pingshi', namespace: 'PS', title: '瓶史', author: '明·袁宏道', author_name: '袁宏道', times: '明',
+    edition: '維基文庫本（rev 1663283；頁面分類 Category:明朝、Category:袁宏道，未掛 PD-old）',
+    genre: '瓶花譜錄・清玩',
+    source_ids: ['ws-pingshi'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'A',
+    description: '明袁宏道《瓶史》：小序 1 篇 + 花目、品第、器具、擇水、宜稱、屏俗、花祟、洗沐、使令、好事、清賞、監戒 12 節，共 13 條。',
+    scope_note: '全書（小序 + 12 節）；小序原頁無標題，本庫擬題「小序」（heading_source: editor）。',
+    quality_note: '頁面未掛 Category:PD-old，僅 Category:明朝、Category:袁宏道（另有維護分類 Category:有跨維基鏈接需要清理）；原文 PD 性依作者袁宏道（1568–1610）逝世年代判定。',
+    notes: [
+      '底本為維基文庫 2026-12-23 快照（rev 1663283）；原頁第 1 行為 {{Header}} 模板（已去），第 2 行小序無標題，本庫擬題「小序」（heading_source: editor）。',
+      '原文用字照錄未改（如「鐘於山水花竹」「遷徒無常」「餘於諸花」等，「餘」當作「余」、疑為維基文庫錄入訛字），本庫未校勘，引用須注明。',
+    ],
+  }, p));
+}
+
+// 12) 瓶花譜
+{
+  const p = parsePinghuapu();
+  WORKS.push(finalizeWork({
+    id: 'pinghuapu', namespace: 'PH', title: '瓶花譜', author: '明·張謙德', author_name: '張謙德', times: '明',
+    edition: '維基文庫本（rev 2264132；頁面分類 Category:張謙德、Category:明朝，未掛 PD-old）',
+    genre: '瓶花譜錄・清玩',
+    source_ids: ['ws-pinghuapu'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'A',
+    description: '明張謙德《瓶花譜》：小引 + 品瓶、品花、折枝、插貯、滋養、事宜、花忌、護瓶 8 節，共 9 條。',
+    scope_note: '全書（小引 + 8 節）。維基文庫本漏「品花」節標題（「品花」二字黏在品瓶節末句「…插供亦得。品花」末尾），本庫依文意析出「品花」一節（heading_source: editor）；品花節九品列表逐行成段並去「*」標記。',
+    quality_note: '頁面未掛 Category:PD-old，僅 Category:張謙德、Category:明朝；原文 PD 性依作者張謙德（1577–1643）逝世年代判定。',
+    notes: [
+      '底本為維基文庫 2026-12-23 快照（rev 2264132）；原頁無空行、每行自成一段。',
+      '品瓶節末行「…斫大枝梅花插供亦得。品花」中「品花」為下節標題（維基文庫本漏標題），本庫將此二字析出為節題「品花」（heading_source: editor），該行正文止於「…插供亦得。」。',
+      '「《花經九命升降》…片楮矣今譜瓶花…」原文「矣今」之間無標點，照錄。',
+      '原頁錄文有疑似訛字（如「可兔破裂之患」「侯既冷」），本庫未校勘、照錄不改字。',
+    ],
   }, p));
 }
 

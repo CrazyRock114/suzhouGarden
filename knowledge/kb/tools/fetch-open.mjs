@@ -20,7 +20,7 @@ const OPEN_DIR = path.join(SOURCES_DIR, 'open');
 const WS_DIR = path.join(OPEN_DIR, 'wikisource');
 const WS_INDEX = path.join(WS_DIR, 'index.json');
 const WD_FILE = path.join(OPEN_DIR, 'wikidata-gardens.json');
-const FETCH_DATE = '2026-12-22';
+const FETCH_DATE = '2026-12-23';
 
 // ───────────────────────── 抓取清单 ─────────────────────────
 
@@ -55,6 +55,15 @@ export const WIKISOURCE_PAGES = [
   { slug: 'meihuasuo', work: 'meihuasuo', title: '梅花墅記' },
   // 《雲林石譜》（宋·杜綰）
   { slug: 'yunlinshipu', work: 'yunlinshipu', title: '雲林石譜' },
+  // 《履園叢話》卷二十〈園林〉（清·錢泳）—— 二批首批（2026-12-23 增補），按 == 小標題 == 分條
+  { slug: 'lvyuan-conghua-20', work: 'lvyuan-conghua', volume: 20, title: '履園叢話/20' },
+  // 《浮生六記》卷二〈閑情記趣〉、卷四〈浪遊記快〉（清·沈復）—— 按段分條
+  { slug: 'fusheng-liuji-02', work: 'fusheng-liuji', part: '卷二 閑情記趣', order: 2, title: '浮生六記/卷二 閑情記趣' },
+  { slug: 'fusheng-liuji-04', work: 'fusheng-liuji', part: '卷四 浪遊記快', order: 4, title: '浮生六記/卷四 浪遊記快' },
+  // 《瓶史》（明·袁宏道）—— 按 ==== 小題 ==== 分條
+  { slug: 'pingshi', work: 'pingshi', title: '瓶史' },
+  // 《瓶花譜》（明·張謙德）—— 按 ==== 小題 ==== 分條
+  { slug: 'pinghuapu', work: 'pinghuapu', title: '瓶花譜' },
 ];
 
 /** Wikidata 园林实体（九园 QID；名称以抓取回的 zh 标签为准，与 108 园注册表对账） */
