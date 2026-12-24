@@ -1,4 +1,4 @@
-# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
+# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.4.0-phase3）
 
 本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
 
@@ -7,6 +7,8 @@
 > 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
 >
 > 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
+>
+> 三期 M3（2026-12-25，`kb_version = 2.4.0-phase3`）：**向后兼容的新增**，`schema_version` 保持 `2.0.0`。① 修复 `schema/kb-schema.md` 重复副本损坏（M2 提交 9507684 中 H1/§1 标题被粘进表格行、文档 77,502 B 重复 12 次；已恢复为单一文档 1 个 H1 / 7 节，并补入 M3 字段说明后为 48,530 B），并新增 `schema:single-doc` 审计守卫；② 拓展书目对账：新增人工维护输入 `backlog-progress.json`（6 条已入库书目 BK-001/002/006/009/010/013 的 works/coverage/note/collation_refs），`build.mjs` 回写 `corpus/backlog.books.jsonl` 的 `status` / `ingested_works` / `ingested_coverage` / `ingested_note` / `collation_refs`，`manifest.counts` 增 `backlog_by_status` / `backlog_ingested`；③ 开放资源对校（OR-003/004/005）：`fetch-open.mjs --only=collation` 抓取 5 页四库本/别本快照到 `knowledge/sources/open/collation/`（独立于维基文库 34 页索引，`index.json` 记录 revid/sha256/categories/license），新增离线确定性工具 `tools/collate-open.mjs` 生成 `kb/collations.json`（COL-001/002/003，含对齐、dice/lcs、差异片段与结论），OR-003/004/005 转 `evaluated-not-adopted` 并挂 `collation_record`（不替换主本）；④ 新增人工维护输入 `image-sources.json`（古画元数据 IMG-001..005↔BK-033..037，均 `image_downloaded: false`，仅元数据未下载图像）、`anatomy-map.json`（拆解视图：6 层 / 4 构件 / 31 形制 → 126 条 KB 锚点，`direct`/`related`，石舫 `stone_boat` 无原典锚点未映射）、`design-motifs.json`（漏窗 10 / 铺地 7 → 49 条锚点 + 工坊《园冶》评语 2 条）、`poetic-quote-sources.json`（机位 poeticQuote 只读扫描记录 437 机位 / 386 条引文 / 唯一 381 / 逐字命中 0，`entries: []`）；⑤ 新增人工维护文档 `kb/source-evaluations.md`（二批 9 部开放典籍源评估：PD/可切分/主题相关各 0–2 分，门槛三项 ≥1 且总分 ≥4，本轮 9 部均不入库，给出 M4 排序）；⑥ 第二导出文件 `src/data/kb.views.generated.ts`（见 §5），`export.mjs --check` 双文件逐字节校验；⑦ 审计 76 → **86 项**（新增 §11 共 10 项：`schema:single-doc`、`backlog:reconciliation`、`backlog:status-summary`、`collation-snapshots:hash`、`collations:valid`、`image-sources:valid`、`anatomy-map:valid`、`design-motifs:valid`、`poetic-quote-sources:valid`、`manifest:m3-inputs`）。
 
 ## 1. 命名空间（`ontology.json`）
 
@@ -20,277 +22,15 @@
 | `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
 | `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
 | `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
+| `WORK` | `^[a-z]+(-[a-z]+)*$` | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
 | `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
 | `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
 | `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
-| `LYCH` | `^LYCH-\d{3}# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
-| `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
-| `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
-| `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
- | `classic.entry` | 《履園叢話》卷二十〈園林〉：`LYCH-<001..057>`（56 处园林条目 + 卷末〈造園〉总论；Textquality 0%，`verification: B`） | `public-domain` | 57 |
-| `FSLJ` | `^FSLJ-0[24]-\d{3}# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
-| `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
-| `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
-| `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
- | `classic.entry` | 《浮生六記》卷二/卷四：`FSLJ-<02 卷二 閑情記趣 \| 04 卷四 浪遊記快>-<001..>`（原页无小标题，按空行分段，每段一条） | `public-domain` | 59 |
-| `PS` | `^PS-\d{3}# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
-| `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
-| `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
-| `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
- | `classic.entry` | 《瓶史》：`PS-001` 小序（拟题）+ `PS-002..013` 十二节（花目…監戒） | `public-domain` | 13 |
-| `PH` | `^PH-\d{3}# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
-| `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
-| `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
-| `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
- | `classic.entry` | 《瓶花譜》：`PH-001` 小引（拟题）+ `PH-002..009` 品瓶、品花（依文意析出拟题）、折枝、插貯、滋養、事宜、花忌、護瓶 | `public-domain` | 9 |
-| `GR` | `^GR-[a-z]+-\d{3}# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
-| `WORK` | `^[a-z]+(-[a-z]+)*# 知识库 v2 数据模式（kb-schema 2.0.0 · KB 2.3.0-phase3）
-
-本文件说明 `knowledge/kb/` 下语料（JSONL）、索引与元数据的记录结构、ID 规范、核验层级与不变量。所有生成物由 `knowledge/kb/tools/build.mjs` 产出，**请勿手改生成物**；改数据源后重跑 `npm run kb:build && npm run kb:export && npm run kb:audit`。
-
-> 二期（2026-12-22，`kb_version = 2.1.0-phase2`）为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 6 个命名空间（WORK/CWZ/XQOJ/YLSP/GR/OR）、4 条关系、3 个语料文件、2 个索引汇总字段与 5 个生成物/清单项（均在本文档登记）。
->
-> 三期 M1（2026-12-22 晚，`kb_version = 2.2.0-phase3`）同为**向后兼容的新增**：`schema_version` 保持 `2.0.0`；新增 1 个命名空间（`CIT`，引文核验记录）、4 条关系（`citation_targets_compendium_item` / `citation_references_entry` / `alias_resolves_to_garden` / `literal_mention_of_garden`）；新增人工维护输入 `citations.json`（47 条）、`garden-aliases.json`（62 条别名 + 13 条误配排除）、`data/trad2simp.tsv`（3221 条单字繁→简）；新增输出 `index/citations.json`、`generated/citations.report.md`；`index/crossrefs.json` 与 `index/gardens.json` 增字面提及字段（不改既有字段语义）；新增导出层 `src/data/kb.generated.ts`（`src/types/kb.ts` 定义类型）。
->
-> 三期 M2（2026-12-23，`kb_version = 2.3.0-phase3`）：开放典籍层增补 4 部 138 条——履園叢話卷二十 `lvyuan-conghua`（LYCH 57 条，Textquality 0% → work 与条目 `verification: B`）、浮生六記卷二/卷四 `fusheng-liuji`（FSLJ 59 条）、瓶史 `pingshi`（PS 13 条）、瓶花譜 `pinghuapu`（PH 9 条）；`ontology.namespaces` 增 4 个命名空间（LYCH/FSLJ/PS/PH）；`garden-aliases.json` 误配排除 13→20 条园名（新增 7 条）与 3→6 条景点（新增 3 条）；修復 `parse-open.mjs` 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。`schema_version` 保持 `2.0.0`。
-
-## 1. 命名空间（`ontology.json`）
-
-| 前缀 | 模式 | 记录类型 | 含义 | 版权状态 | 数量 |
-| :--- | :--- | :--- | :--- | :--- | ---: |
-| `YY` | `^YY-\d{2}-\d{2}$` | `yuanye.paragraph` | 《园冶》原文段：`YY-<篇 00–14>-<段 01–nn>`，篇内连续 | `public-domain` | 170 |
-| `YYC` | `^YYC-\d{2}$` | `yuanye.chapter` | 《园冶》篇目：`YYC-00`…`YYC-14` | `public-domain`（篇首说明与校记为本库原创） | 15 |
-| `YYG` | `^YYG-\d{3}$` | `yuanye.glossary` | 《园冶》术语（按 `glossary.json` 顺序；释义原创） | `original-cc` | 101 |
-| `YYF` | `^YYF-[a-z]+-\d{3}$` | `yuanye.figure` | 《园冶》原刊图式，沿用 `figures/catalog.json` 主键 | `public-domain-scan` | 235 |
-| `YD` | `^YD-\d{2}-\d{2}$` | `yuandao.section` | 《园道》章节条目：`YD-<章 00/01–09/10>-<节>` | `original-summary-of-copyrighted-work` | 52 |
-| `CNG` | `^CNG-\d{3}$` | `general.entry` | 中国园林总论条目 | `original-compilation` | 16 |
-| `BK` | `^BK-\d{3}$` | `backlog.book` | 拓展书目（来自 `reading-list.md`） | `metadata-only` | 41 |
-| `G` | `^(unesco\|flagship\|registry)-` | `garden.record` | 108 园索引副本（`id` 为源数据 slug；检索文档 id 为 `G:<园名>`） | `project-data` | 108 |
- | `classic.work` | 开放典籍作品（以 work id 直接标识，检索文档 id = work id，不带前缀）：`changwuzhi`、`xianqingouji`、`yunlinshipu`、`luoyang-mingyuanji`、`wuxing-yuanlinji`、`canglangting-su`、`canglangting-gui`、`meihuasuo`、`lvyuan-conghua`、`fusheng-liuji`、`pingshi`、`pinghuapu` | `public-domain` | 8 |
-| `CWZ` | `^CWZ-\d{2}-\d{3}$` | `classic.entry` | 《長物志》四庫全書本：`CWZ-<卷 01–12>-<000 卷首小引 / 001.. 门类>`（`{{SK anchor}}` 行级标题） | `public-domain` | 277 |
-| `XQOJ` | `^XQOJ-(JS\|ZZ)-\d{2}-\d{3}$` | `classic.entry` | 《閑情偶寄》：`XQOJ-<JS 居室部 \| ZZ 種植部>-<篇 01–05>-<条 001..>`；居室部按 `○` 小题、種植部按 `=== 植物名 ===` 分条 | `public-domain` | 110 |
-| `YLSP` | `^YLSP-\d{2}-\d{3}$` | `classic.entry` | 《雲林石譜》：`YLSP-<00 序 \| 01 卷上 \| 02 卷中 \| 03 卷下 \| 04 跋>-<条 001..>` | `public-domain` | 118 |
- | `classic.entry` | 園記五篇：`GR-<lymyj 洛陽名園記 \| wxylj 吳興園林記 \| cltsq 滄浪亭記·蘇舜欽 \| cltgy 滄浪亭記·歸有光 \| mhs 梅花墅記>-<条 001..>` | `public-domain` | 72 |
+| `LYCH` | `^LYCH-\d{3}$` | `classic.entry` | 《履園叢話》卷二十〈園林〉：`LYCH-<001..057>`（56 处园林条目 + 卷末〈造園〉总论；Textquality 0%，`verification: B`） | `public-domain` | 57 |
+| `FSLJ` | `^FSLJ-0[24]-\d{3}$` | `classic.entry` | 《浮生六記》卷二/卷四：`FSLJ-<02 卷二 閑情記趣 \| 04 卷四 浪遊記快>-<001..>`（原页无小标题，按空行分段，每段一条） | `public-domain` | 59 |
+| `PS` | `^PS-\d{3}$` | `classic.entry` | 《瓶史》：`PS-001` 小序（拟题）+ `PS-002..013` 十二节（花目…監戒） | `public-domain` | 13 |
+| `PH` | `^PH-\d{3}$` | `classic.entry` | 《瓶花譜》：`PH-001` 小引（拟题）+ `PH-002..009` 品瓶、品花（依文意析出拟题）、折枝、插貯、滋養、事宜、花忌、護瓶 | `public-domain` | 9 |
+| `GR` | `^GR-[a-z]+-\d{3}$` | `classic.entry` | 園記五篇：`GR-<lymyj 洛陽名園記 \| wxylj 吳興園林記 \| cltsq 滄浪亭記·蘇舜欽 \| cltgy 滄浪亭記·歸有光 \| mhs 梅花墅記>-<条 001..>` | `public-domain` | 72 |
 | `OR` | `^OR-\d{3}$` | `open.resource` | 开放资源登记（`kb/open-sources.json`：`classic-text` / `dataset` / `website` / `repo`；`status` 四态） | `metadata-only` | 19 |
 | `CIT` | `^CIT-\d{3}$` | `citation.record` | 引文核验记录（`kb/citations.json`）：compendium 47 条引文型字段的核验登记，逐段锚定 KB 条目 | `metadata-only` | 47 |
 
@@ -510,24 +250,32 @@ JSONL：UTF-8，每行一个 JSON 对象，键按 `stableStringify` 排序，行
 
 | 文件 | 结构 |
 | :--- | :--- |
-| `search.json` | `{ schema_version, tokenizer, doc_count, docs: [{ id, type, title }], postings: { token: number[] } }`。文档类型（11 种，合计 **1484**，词项 **93977**）：`yuanye.chapter`（15）、`yuanye.paragraph`（170）、`yuanye.glossary`（101）、`yuanye.figure`（235）、`yuandao.section`（52）、`general.entry`（16）、`backlog.book`（41）、`garden.record`（108）、二期新增 `classic.work`（12，id = work id）、`classic.entry`（715）、`open.resource`（19）。分词：中文单字 + 双字 bigram + ASCII 词（小写）；扩展区（CJK Ext-B 等）生僻字暂未纳入倒排。 |
+| `search.json` | `{ schema_version, tokenizer, doc_count, docs: [{ id, type, title }], postings: { token: number[] } }`。文档类型（11 种，合计 **1484**，词项 **94039**）：`yuanye.chapter`（15）、`yuanye.paragraph`（170）、`yuanye.glossary`（101）、`yuanye.figure`（235）、`yuandao.section`（52）、`general.entry`（16）、`backlog.book`（41）、`garden.record`（108）、二期新增 `classic.work`（12，id = work id）、`classic.entry`（715）、`open.resource`（19）。分词：中文单字 + 双字 bigram + ASCII 词（小写）；扩展区（CJK Ext-B 等）生僻字暂未纳入倒排。 |
 | `crossrefs.json` | `chapter_paragraphs`、`chapter_figures`、`chapter_terms`、`paragraph_terms`、`paragraph_sections`（段→引用它的《园道》节）、`term_paragraphs`、`section_refs`（节→段/图式/术语/园林/模块/图谱数组/解析状态）、`garden_mentions`（园→节/章/段）、`unmatched_garden_tokens`、`counts`；二期新增 `classics`（`{ works: 12, entries: 715, by_work: {...}, by_kind: {...}, source_pages: 34 }`）与 `open_resources`（`{ total: 19, by_status: {...}, by_category: {...} }`），`counts` 增 `classic_works` / `classic_entries` / `open_resources`；三期 M1 新增 `garden_mentions_literal`（园→`{ garden_id, name: { term, count, by_layer, by_tier, hits:[{id,layer,tier,ctx}] }, aliases:[{ alias, normalized, kind, count, by_layer, by_tier, hits, excluded }], excluded:[{ entryId, layer, tier, ctx, reason, rule_index }] }`，只记录有命中或有排除的园）、`garden_literal_counts`（`records_scanned` / `gardens_with_name_hits` / `gardens_with_alias_hits` / `gardens_with_any_hits` / `name_hits` / `alias_hits` / `excluded_hits` / `name_hits_by_layer` / `name_hits_by_tier` / `alias_hits_by_layer` / `alias_hits_by_tier`）、`garden_literal_exclusion_usage`（`[{ index, garden_id, term, entryId, ifContains, hits, reason }]`），`counts` 增 `gardens_with_literal_mentions` / `garden_literal_name_hits` / `garden_literal_alias_hits` / `garden_literal_excluded_hits`。 |
 | `gardens.json` | `{ schema_version, total: 108, unesco_nine: string[9], by_batch, by_tier, gardens: [...] }`，每园附 `kb_mentions: { chapters, sections, paragraphs, count, literal: { count, by_layer, by_tier }, alias: { count, by_layer, terms: [{ alias, count, by_layer }] }, excluded }`（编目字段 `paragraphs`/`sections`/`count` 语义与二期一致；`literal`/`alias`/`excluded` 为三期 M1 新增字面子段）。 |
 | `citations.json` | `{ schema_version: "1.0.0", kb_version, total: 47, by_status: {...}, by_array: {...}, segment_status: {...}, citations: [citation.record × 47] }`（由 `kb/citations.json` 投影 + 统计；字段见 §5 元数据文件）。 |
 
 ## 5. 元数据文件
 
-- **`manifest.json`**：`schema_version`、`kb_version`（`2.3.0-phase3`）、`generated_by`、`deterministic: true`、`inputs`（77 个文件+sha256，含维基文库原始快照 34 wikitext + index.json + skchar-map.json、classics.json、wikidata-gardens.json、open-sources.json、citations.json、garden-aliases.json、data/trad2simp.tsv）、`outputs`（21 个：路径+字节数+sha256；三期 M1 新增 `index/citations.json`、`generated/citations.report.md`）、`counts`（一期计数 + 二期 `classic_works: 12`、`classic_entries: 715`、`classic_hanzi: 103446`、`classic_by_work`、`classic_by_kind`、`open_resources: 19`、`open_resources_by_status`、`open_resources_by_category` + 三期 `citations_total: 47`、`citations_by_status`、`citations_by_array`、`citation_segment_status`、`garden_aliases: 62`、`garden_alias_gardens: 50`、`garden_alias_exclusions: 20`、`garden_literal_name_hits: 574`、`garden_literal_alias_hits: 9`、`garden_literal_excluded_hits: 34`、`gardens_with_literal_mentions: 19`）、`yuanye_totals`（`original_hanzi: 12189`、`original_chars: 15383`）、`warnings`（数组，正常为 0）。无时间戳。
-- **`citations.json`**（三期 M1，人工维护）：`{ schema_version: "1.0.0", kb_version: "2.3.0-phase3", scope, method, status_definitions: {verbatim, partial, adapted, editorial, unresolved}, segment_status_values: ["verbatim","adapted","editorial","unresolved"], revision_notes: string[], citations: [citation.record × 47] }`。每条 `citation.record`：`{ id: "CIT-001".."CIT-047", target: { kind: "compendium.item", array, array_label, ref, label, field }, quote, attribution_claim: string|null, status, verified: boolean, segments: [{ text, status, kb_refs: string[] }], kb_refs: string[], attribution_note }`。不变量：`quote` 与 `src/data/compendium.ts` 对应字段逐字一致；`segments` 按序完整覆盖 `quote` 正文 CJK（`normCjk`）；verbatim 段在 `kb_refs` 条目原文归一后子串命中；adapted 段无完整子串但最长连续重合 ≥ 8 字且 `kb_refs` 非空；editorial/unresolved 段 `kb_refs` 为空；`kb_refs` = 分段并集；`status` 推导（全 verbatim→verbatim；含 verbatim→partial；含 adapted→adapted；含 unresolved→unresolved；否则 editorial）；`verified = (status === "verbatim")`；`attribution_note` 非空。当前分布：verbatim 1 / partial 9 / adapted 1 / editorial 34 / unresolved 2（分段 verbatim 12 / adapted 6 / editorial 44 / unresolved 2）。
+- **`manifest.json`**：`schema_version`、`kb_version`（`2.4.0-phase3`）、`generated_by`、`deterministic: true`、`inputs`（89 个文件+sha256，含维基文库原始快照 34 wikitext + index.json + skchar-map.json、classics.json、wikidata-gardens.json、open-sources.json、citations.json、garden-aliases.json、data/trad2simp.tsv；三期 M3 新增 6 个输入 `backlog-progress.json` / `collations.json` / `image-sources.json` / `anatomy-map.json` / `design-motifs.json` / `poetic-quote-sources.json` + `sources/open/collation/` 5 页快照 + `index.json`）、`outputs`（21 个：路径+字节数+sha256；三期 M1 新增 `index/citations.json`、`generated/citations.report.md`）、`counts`（一期计数 + 二期 `classic_works: 12`、`classic_entries: 715`、`classic_hanzi: 103446`、`classic_by_work`、`classic_by_kind`、`open_resources: 19`、`open_resources_by_status`、`open_resources_by_category` + 三期 M1 `citations_total: 47`、`citations_by_status`、`citations_by_array`、`citation_segment_status`、`garden_aliases: 62`、`garden_alias_gardens: 50`、`garden_alias_exclusions: 20`、`garden_literal_name_hits: 574`、`garden_literal_alias_hits: 9`、`garden_literal_excluded_hits: 34`、`gardens_with_literal_mentions: 19` + 三期 M3 `backlog_by_status: {backlog: 35, ingested: 6}`、`backlog_ingested: 6`、`collations_total: 3`、`collation_snapshots: 5`、`image_sources_total: 5`、`anatomy_map_layers: 6`、`anatomy_map_parts: 4`、`anatomy_map_kinds: 31`、`anatomy_map_anchors: 126`、`design_motif_lattice: 10`、`design_motif_paving: 7`、`design_motif_anchors: 49`、`design_motif_studio_quotes: 2`、`poetic_quote_sources_entries: 0`）、`yuanye_totals`（`original_hanzi: 12189`、`original_chars: 15383`）、`warnings`（数组，正常为 0）。无时间戳。
+- **`citations.json`**（三期 M1，人工维护）：`{ schema_version: "1.0.0", kb_version: "2.4.0-phase3", scope, method, status_definitions: {verbatim, partial, adapted, editorial, unresolved}, segment_status_values: ["verbatim","adapted","editorial","unresolved"], revision_notes: string[], citations: [citation.record × 47] }`。每条 `citation.record`：`{ id: "CIT-001".."CIT-047", target: { kind: "compendium.item", array, array_label, ref, label, field }, quote, attribution_claim: string|null, status, verified: boolean, segments: [{ text, status, kb_refs: string[] }], kb_refs: string[], attribution_note }`。不变量：`quote` 与 `src/data/compendium.ts` 对应字段逐字一致；`segments` 按序完整覆盖 `quote` 正文 CJK（`normCjk`）；verbatim 段在 `kb_refs` 条目原文归一后子串命中；adapted 段无完整子串但最长连续重合 ≥ 8 字且 `kb_refs` 非空；editorial/unresolved 段 `kb_refs` 为空；`kb_refs` = 分段并集；`status` 推导（全 verbatim→verbatim；含 verbatim→partial；含 adapted→adapted；含 unresolved→unresolved；否则 editorial）；`verified = (status === "verbatim")`；`attribution_note` 非空。当前分布：verbatim 1 / partial 9 / adapted 1 / editorial 34 / unresolved 2（分段 verbatim 12 / adapted 6 / editorial 44 / unresolved 2）。
 - **`garden-aliases.json`**（三期 M1，人工维护）：`{ schema_version: "1.0.0", kb_version, description, kinds: ["historical-name","alternate-name","institution-name"], counts: { aliases: 62, gardens_with_alias: 50, exclusions: 13 }, aliases: [{ garden_id, garden_name, alias, normalized, kind, evidence: "src/data/gardens*.ts:<line>", note, verification: "A" }], mention_exclusions: [{ garden_id, garden_name, term?, entryId?, ifContains?, reason }] }`。不变量：`normalized = normCjk(alias)` 且 ≥ 2 字；别名不与任何 108 园正名相同、不与其他园别名重复；`evidence` 行存在且该行包含该别名；每条排除规则至少命中 1 处（否则 `kb:build` warning / `kb:audit` FAIL），`entryId` 若存在须可解析到语料。
 - **`data/trad2simp.tsv`**（三期 M1）：3 行 `#` 注释头 + 3221 行 `繁<TAB>简`（OpenCC TSCharacters 首候选，Apache-2.0），仅用于 `normCjk` / `toSimpFull` 匹配归一化，不用于 UI 转写。
-- **导出层 `src/data/kb.generated.ts`**（三期 M1 F0，生成物，勿手改）：由 `tools/export.mjs` 生成（95,787 B；`--check` 逐字节校验），类型契约在 `src/types/kb.ts`。导出常量：`KB_META`（`{ kbVersion, schemaVersion, generatedBy, deterministic, counts }`）、`KB_ENTRY_TITLES`（404 个条目 id → 编号+标题）、`KB_QUOTE_TEXT`（13 个引文锚定条目的 KB 原文，YY 取 `original_clean`、典籍取 `paragraphs.join("\n")`）、`COMPENDIUM_CITATIONS`（47 条，key = compendium item id → `{ id, status, entryIds, attributionClaim, note, segments: [{ status, text, entryIds }] }`）、`GARDEN_KB_LINKS`（18 园，key = 园名 → `{ gardenId, curated: string[], literal: { original, editorial }, alias: [{ term, original, editorial }] }`）、`LANDMARK_KB_LINKS`（86 个景点，key = `${gardenId}:${landmarkName}` → `{ original, editorial }`）。无时间戳，重复运行字节一致。
+- **导出层 `src/data/kb.generated.ts`**（三期 M1 F0，生成物，勿手改）：由 `tools/export.mjs` 生成（110,351 B；`--check` 逐字节校验），类型契约在 `src/types/kb.ts`。导出常量：`KB_META`（`{ kbVersion, schemaVersion, generatedBy, deterministic, counts }`）、`KB_ENTRY_TITLES`（404 个条目 id → 编号+标题）、`KB_QUOTE_TEXT`（13 个引文锚定条目的 KB 原文，YY 取 `original_clean`、典籍取 `paragraphs.join("\n")`）、`COMPENDIUM_CITATIONS`（47 条，key = compendium item id → `{ id, status, entryIds, attributionClaim, note, segments: [{ status, text, entryIds }] }`）、`GARDEN_KB_LINKS`（18 园，key = 园名 → `{ gardenId, curated: string[], literal: { original, editorial }, alias: [{ term, original, editorial }] }`）、`LANDMARK_KB_LINKS`（86 个景点，key = `${gardenId}:${landmarkName}` → `{ original, editorial }`）。无时间戳，重复运行字节一致。
+- **视图导出层 `src/data/kb.views.generated.ts`**（三期 M3 F3/F4，生成物，勿手改）：由 `tools/export.mjs` 同时生成（76,420 B；`--check` 对两份导出逐字节校验），类型契约 `KbViewsMeta` / `KbAnatomyMap` / `KbMotifMap` / `KbStudioQuote` / `KbPoeticQuoteSource` 在 `src/types/kb.ts`。导出常量：`KB_VIEW_META`（`counts`：`entryTitles: 99`、`texts: 99`、`anatomyLayers: 6`、`anatomyParts: 4`、`anatomyKinds: 31`、`motifLattice: 10`、`motifPaving: 7`、`studioQuotes: 2`、`poeticQuoteSources: 0`）、`KB_VIEW_ENTRY_TITLES`（99 个被锚定条目 id → 标题）、`KB_VIEW_TEXTS`（99 条 KB 原文/图式描述；YY 取 `original_clean`、典籍取 `paragraphs.join("\n")`、图式 YYF 取 `description`（编者编目，非原典文字））、`ANATOMY_KB_MAP`（`{ layers, parts, kinds }`，值均为 `KbAnchorRef[] = [{ id, relation: 'direct'|'related', note }]`，126 条锚点）、`MOTIF_KB_MAP`（`{ lattice, paving }`，49 条锚点）、`STUDIO_QUOTES`（`[{ entryId, note }]`，2 条已核《园冶》原文句）、`POETIC_QUOTE_SOURCES`（key = 机位 `poeticQuote` 原文 → `{ entryId, note? }`，仅登记逐字可核命中；M3 扫描 0 命中，故为空对象 `{}`）。口径：`relation: 'related'` 的 `note` 须含「相关/非专述/批评」，UI 必须在摘要行标「相关」并展示说明；`direct` 方可作为直接依据展示。
 - **`sources.json`**：`{ schema_version: "2.0.0", accessed, note, sources: [{ id, kind, title, author?, publisher?, date?, url?, isbn?, copyright, in_kb, verification, pages?, price?, notes?, full_text_status?, edition?, license? }] }`，共 **27** 条（一期 19 条 + 二期维基文库 `ws-*` 8 条，`kind: "open-classic-text"`，`copyright: "public-domain"`，`verification: "A"`，`edition` / `license` / `in_kb` 记录底本与快照位置）。`yuandao-2012.full_text_status` 必须含「未收录」。
 - **`open-sources.json`**（二期，人工维护）：`{ schema_version: "2.0.0", updated, note, status_definitions: { ingested, queued, linked, evaluated-not-adopted }, license_classes: { public-domain, cc0, cc-by-sa-4.0, cc-by-sa, mit, gpl-3.0, varies-free, unclear, copyrighted }, resources: [{ id, category, title, organization, url, license, license_class, status, evidence, kb_refs?, repo_meta?, notes }] }`，共 19 项。
 - **`modules.json`**：`{ schema_version, updated, project, note, modules: [{ code, name, views[], data_files[]?, kb_inputs[], upgrade_hooks[] }], compendium_arrays: [{ symbol, file, line, count, kb_sources? }], garden_crosswalk, integration_paths, open_sources }`。`kb_inputs` 二期追加经典层映射；`integration_paths` 为四阶段数组（一期已完成 / 二期本轮 / 下一期建议 / 后续）；`open_sources` 为 `{ registry, corpus, classics_works, classics_entries, desc }`。行号基线 `main@1a69284`。
-- **`ontology.json`**：`{ schema_version, kb: { name, slug, version: "2.3.0-phase3", scope, layers[] }, namespaces[]（19：M1 新增 CIT；M2 新增 LYCH/FSLJ/PS/PH）, relations[]（20：新增 4 条引文/别名关系）, module_codes[], verification_levels[] }`。
+- **`ontology.json`**：`{ schema_version, kb: { name, slug, version: "2.4.0-phase3", scope, layers[] }, namespaces[]（19：M1 新增 CIT；M2 新增 LYCH/FSLJ/PS/PH）, relations[]（20：新增 4 条引文/别名关系）, module_codes[], verification_levels[] }`。
+- **`backlog-progress.json`**（三期 M3，人工维护）：`{ schema_version: "1.0.0", description, coverage_values: { full, partial }, entries: [{ bk, status: "ingested", works: string[], coverage, note, collation_refs?: string[] }] }`，6 条（BK-001《長物志》277 条、BK-002《閑情偶寄》居室部/種植部 110 条、BK-006《雲林石譜》118 条 + collation_refs OR-003、BK-009《洛陽名園記》23 条 + OR-004、BK-010《滄浪亭記》蘇舜欽 4 条 + 歸有光 2 条 + OR-005、BK-013《吳興園林記》36 条）。不变量：`bk` 唯一且存在于 `corpus/backlog.books.jsonl`；`status` 必须为 `ingested` 且与 corpus 一致；`coverage ∈ coverage_values`；`works` 均存在于 `corpus/classics.works.jsonl` 且与 corpus `ingested_works` 完全一致；`note` 与 corpus `ingested_note`、`collation_refs` 与 corpus `collation_refs` 完全一致；未列入的 35 条不得带入库字段。
+- **`collations.json`**（三期 M3，由 `tools/collate-open.mjs` 离线确定性生成，勿手改）：`{ schema_version: "1.0.0", description, generated_by, inputs[7], collations: [collation.record × 3] }`。每条 `collation.record`：`{ id: "COL-001".."COL-003", or_id: "OR-003"|"OR-004"|"OR-005", work_ids: string[], main_edition, collation_edition, method, snapshots: [{ slug, volume, revid, sha256 }], stats: { main_entries, snapshot_sections, matched, matched_exact, matched_contain, matched_content_similarity, identical_after_norm, identical_ids, differing, main_unmatched, snapshot_unmatched, main_cjk_chars, snapshot_cjk_chars, avg_dice, avg_lcs_ratio }, examples[9], main_unmatched: [{ id, heading }], snapshot_unmatched: [{ heading, volume }], conclusion, replaced_main_text: false }`。快照本体在 `knowledge/sources/open/collation/`（5 个 `.txt` + `index.json`，独立于维基文库 34 页索引）。不变量：快照 sha256/revid 与 index 一致；`or_id` 存在于 `open-sources.json` 且 `status: "evaluated-not-adopted"`、`collation_record` 互相指向；`work_ids` 均存在；`matched = identical_after_norm + differing` 且 `matched > 0`；`conclusion` 非空；`replaced_main_text: false`（对校只登记不替换主本）。
+- **`image-sources.json`**（三期 M3，人工维护）：`{ schema_version: "1.0.0", description, registration_date, metadata_source, verification_note, entries: [{ id: "IMG-001".."IMG-005", bk: "BK-033".."BK-037", title, artist, date, medium, holdings: [{ institution, collection, accession_no }], original_copyright, digital_reuse, urls: string[], image_downloaded: false, notes }] }`。不变量：`id` 为 IMG-001..005 且 `bk` 依次对应 BK-033..037（存在于 backlog）；字段齐备、`holdings` 完整、`urls` 为 https；`image_downloaded` 必须为 `false`；`verification_note` 须说明本轮未联网复核（元数据转录自 `reading-list.md`，不下载古画大图）。
+- **`anatomy-map.json`**（三期 M3，人工维护）：`{ schema_version: "1.0.0", description, relation_definitions: { direct, related }, layers: { terrain..flora: anchor[] }, parts: { roof|timber|lattice|foundation: anchor[] }, kinds: { <ElementKind>: anchor[] } }`，anchor = `{ id, relation: "direct"|"related", note }`。6 层 / 4 构件 / 31 形制，共 126 条锚点；`stone_boat`（石舫）无原典锚点未映射。不变量：键集合合法（layers 覆盖 6 层、parts 覆盖 4 构件、kinds 为 35 个 ElementKind 之一且映射数 ≥30）；锚点 `id` 均可解析到语料且同组不重复；`note` 非空；`relation: "related"` 的 `note` 须含「相关/非专述/批评」；`ARCHITECTURE_TYPOLOGIES` 11 个代表形制中未映射项仅允许 `stone_boat`；manifest 计数（6/4/31/126）一致。
+- **`design-motifs.json`**（三期 M3，人工维护）：`{ schema_version: "1.0.0", description, relation_definitions, lattice: { <LATTICE_MOTIFS id>: anchor[] }, paving: { <PAVING_PATTERNS id>: anchor[] }, studio_quotes: [{ entry_id, note }] }`，漏窗 10 式 + 铺地 7 式共 49 条锚点，评语 2 条（`YY-01-03` 興造論、`YY-02-01` 園說，须为《园冶》原文段且逐字可核）。不变量：key 与 `src/data/compendium.ts` 的 `LATTICE_MOTIFS` / `PAVING_PATTERNS` id 一一对应；锚点 `id` 可解析；`note` 非空；related 时含「相关/非专述/批评」；manifest 计数（10/7/2）一致。
+- **`poetic-quote-sources.json`**（三期 M3，人工维护）：`{ schema_version: "1.0.0", description, match_rule, scan_record: { scanned_on, source, viewpoints_total: 437, quotes_with_poeticQuote: 386, unique_quotes: 381, quotes_scanned: 386, exact_substring_hits: 0, longest_common_substring_min_chars: 0, note }, entries: [{ quote, entry_id, note? }] }`。本轮只读扫描全部机位 `poeticQuote`（437 机位 / 386 条 / 唯一 381），`normCjk` 逐字命中 0 条、5 字滑窗最长公共子串 0 命中，`entries: []`；仅逐字可核命中者可登记，不硬凑。不变量：`scan_record` 口径与代码复算一致；0 命中时 `entries` 必须为空；`entries` 存在时 `normCjk(quote)` 须为 `entry_id` 原文归一化文本的子串且 `entry_id` 可解析。
+- **`source-evaluations.md`**（三期 M3，人工维护，非 JSON）：二批开放典籍源评估文档——评分口径（PD/可切分/主题相关 各 0–2 分，门槛三项 ≥1 且总分 ≥4，主题 0 一律不入库）、9 部候选源（陶庵夢憶、遵生八牋、揚州畫舫錄、武林舊事、吳郡志、吳門表隱、東京夢華錄、帝京景物略、廣羣芳譜）的维基文库元数据表（revid / root 字节 / 子页数 / 子页字节 / Textquality / categories，来自 2026-12-25 API 元数据复核，未逐页抓正文）、逐部评估与 M4 排序结论；本轮 9 部均不入库（不改 corpus 与 open-sources.json）。
 
-## 6. 审计不变量摘要（76 项，见 `tools/audit.mjs`）
+## 6. 审计不变量摘要（86 项，见 `tools/audit.mjs`）
 
 - **计数（8）**：`counts:{yuanye,expected,yuandao,general,backlog,gardens,classics,open-resources}`；`yuanye = 15/170/101/235`、`yuandao ≥ 47`、`general ≥ 10`、`backlog ≥ 30`、`gardens = 108`、`classics = 12 部 / 715 条 / 103446 汉字`、`open-resources = 19`。
 - **ID（14）**：`ids:{paragraphs-unique,paragraphs-continuous,chapters,glossary,figures-unique,figures-continuous,yuandao-unique,general,backlog,gardens-unique}`；二期 `ids:{classics-unique,classics-pattern,classics-sequence,classics-seq-per-work}`。
@@ -543,14 +291,28 @@ JSONL：UTF-8，每行一个 JSON 对象，键按 `stableStringify` 排序，行
   - `citations:{coverage,ids-unique,targets-exist,kb-refs-resolve,kb-refs-verification,status-distribution}`（47 条；逐条与 `src/data/compendium.ts` 比对、分段复算 verbatim 子串 / adapted LCS≥8 非子串 / 按序覆盖 / status 推导 / `verified` / note；`index/citations.json` 与 `manifest.counts` 三处一致）；
   - `garden-aliases:{valid,exclusions}`（62 条 / 50 园 / 20 规则；正名冲突与重复检查、`evidence` 行号与内容校验；排除规则全部命中且重算一致，共排除 34 处）；`landmark-exclusions:valid`（6 条景点误配规则全部命中并剔除）；
   - `index:gardens-literal`（重算 `buildLiteralIndex` 与 `crossrefs.json` / `gardens.json` / `manifest.counts` 一致：正名 574 / 别名 9 / 34 排除 / 19 园命中 / 扫描 1459 条记录；108 园编目 `count = paragraphs + sections` 不受影响）；
-  - `manifest:phase3-outputs`（3 个新输入 + 2 个新输出已登记；`kb_version = 2.3.0-phase3`）；
+  - `manifest:phase3-outputs`（3 个新输入 + 2 个新输出已登记；`kb_version = KB_VERSION`（当前 `2.4.0-phase3`））；
   - `export:in-sync`（`src/data/kb.generated.ts` 与 `renderKbGenerated()` 逐字节一致）。
+- **三期 M3（10）**：
+  - `schema:single-doc`（`kb-schema.md` 单一文档：1 个 H1、无重复标题、≥7 节、同时含 `KB 2.4.0-phase3` 与 `kb-schema 2.0.0`）；
+  - `backlog:reconciliation`（`backlog-progress.json` 6 条 ↔ `corpus/backlog.books.jsonl` 的 status / coverage / ingested_works / ingested_note / collation_refs 一致；未列入条目不写入库字段）；
+  - `backlog:status-summary`（状态分布 `{ingested: 6, backlog: 35}` 与 manifest / `kb-stats.md` 一致）；
+  - `collation-snapshots:hash`（`sources/open/collation/` 5 页快照 sha256 与 `index.json` 一致，独立于 wikisource 34 页索引）；
+  - `collations:valid`（3 条对校记录字段完整、对齐数自洽、`replaced_main_text: false`、OR 状态与 `collation_record` 互指）；
+  - `image-sources:valid`（5 条古画元数据登记，BK 引用可解析、`image_downloaded: false`、含未联网复核说明）；
+  - `anatomy-map:valid`（6 层 / 4 构件 / 31 形制锚点全部可解析且同组不重复、`related` note 含「相关/非专述/批评」、`ARCHITECTURE_TYPOLOGIES` 11 形制中未映射项仅 `stone_boat`）；
+  - `design-motifs:valid`（漏窗 10 / 铺地 7 与 compendium id 一一对应、锚点可解析、related note 合规、评语 2 条 entry 存在）；
+  - `poetic-quote-sources:valid`（扫描记录口径 437/386/381/0 与 `entries` 自洽，登记 0 条）；
+  - `manifest:m3-inputs`（6 个新输入 + collation 快照 5 页 + index 已登记，`kb_version = 2.4.0-phase3`）。
+  - `export:in-sync` 在 M3 起同时校验 `kb.generated.ts` 与 `kb.views.generated.ts` 两份导出。
 
 ## 7. 版本演进约定
 
 - `schema_version` 主版本号变更才允许破坏性改字段；新增字段须在 `build.mjs` 中给默认值并更新本文件。
 - 新增命名空间须先登记 `ontology.json.namespaces`，再在 `build.mjs` 输出并在 `audit.mjs` 增加计数/ID/引用校验。
 - 二期（`2.1.0-phase2`）按此约定执行：`schema_version` 保持 `2.0.0`，只做新增（6 命名空间、4 关系、3 语料、2 索引汇总、5 输出清单项）；`KB_VERSION` 与 `ontology.kb.version` 同步为 `2.1.0-phase2`。
-- 三期 M1（`2.2.0-phase3`）按同约定执行：`schema_version` 保持 `2.0.0`，只做新增（1 命名空间 CIT、4 关系、`citations.json` / `garden-aliases.json` / `trad2simp.tsv` 输入、`index/citations.json` / `generated/citations.report.md` 输出、crossrefs/gardens 新字段、导出层 `src/data/kb.generated.ts`）；`KB_VERSION` 与 `ontology.kb.version` 同步为 `2.2.0-phase3`（M2 升至 `2.3.0-phase3`）。后续修订引文文案前须先改 `citations.json` 的 `quote` 与分段，再 `kb:build` → `kb:export` → `kb:audit`。
+- 三期 M1（`2.2.0-phase3`）按同约定执行：`schema_version` 保持 `2.0.0`，只做新增（1 命名空间 CIT、4 关系、`citations.json` / `garden-aliases.json` / `trad2simp.tsv` 输入、`index/citations.json` / `generated/citations.report.md` 输出、crossrefs/gardens 新字段、导出层 `src/data/kb.generated.ts`）；`KB_VERSION` 与 `ontology.kb.version` 同步为 `2.2.0-phase3`（M2 升至 `2.3.0-phase3`，M3 升至 `2.4.0-phase3`）。后续修订引文文案前须先改 `citations.json` 的 `quote` 与分段，再 `kb:build` → `kb:export` → `kb:audit`。
+- 三期 M3（`2.4.0-phase3`）同为向后兼容新增：`schema_version` 保持 `2.0.0`；新增 6 个人工维护输入（`backlog-progress.json` / `image-sources.json` / `anatomy-map.json` / `design-motifs.json` / `poetic-quote-sources.json` + 生成物 `collations.json`）、对校快照目录 `sources/open/collation/`、第二导出层 `src/data/kb.views.generated.ts`、10 项审计（§6）；`KB_VERSION`、`ontology.kb.version`、`citations.json` / `garden-aliases.json` 的 `kb_version` 同步为 `2.4.0-phase3`。
+- 开放资源对校（M3 已执行 OR-003/004/005）：`node knowledge/kb/tools/fetch-open.mjs --only=collation` 抓 5 页 → `node knowledge/kb/tools/collate-open.mjs` 重生成 `kb/collations.json` → 更新 `open-sources.json`（`status: evaluated-not-adopted` + `collation_record`）→ `kb:build` → `kb:audit`。对校只登记差异，不替换主本；新版本如要替换主本须另立评估并改 `replaced_main_text` 校验。
 - 升级《园道》条目为「已核原书」需另立 `verification.content = "verified-against-book"` 并同步修改 `audit.mjs` 的 `copyright:yuandao-unverified-flag`（仅在合法取得原书并人工核对后）。
 - 开放典籍层后续扩展（`queued` 的 OR-003 四庫本《雲林石譜》對校、OR-004《洛陽名園記》四庫本、OR-005《震川先生集》卷十五）：在 `fetch-open.mjs` 的 `WIKISOURCE_PAGES` 增页 → `parse-open.mjs` 支持新作品/对校 → `sources.json` / `open-sources.json` / `ontology.json` 登记 → `build.mjs` / `audit.mjs` 增校验。

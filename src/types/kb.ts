@@ -80,6 +80,60 @@ export interface KbMeta {
   };
 }
 
+/* ===== M3 视图层契约（src/data/kb.views.generated.ts）===== */
+
+/** direct = 原典/图式与该构件或纹样直接对应；related = 相关而非专述（UI 必须标「相关」并展示 note） */
+export type KbRelation = 'direct' | 'related';
+
+export interface KbAnchorRef {
+  id: string;
+  relation: KbRelation;
+  note: string;
+}
+
+/** 拆解映射：层（terrain…flora）/ 构件（roof/timber/lattice/foundation）/ 形制（ElementKind）→ KB 锚点 */
+export interface KbAnatomyMap {
+  layers: Record<string, KbAnchorRef[]>;
+  parts: Record<string, KbAnchorRef[]>;
+  kinds: Record<string, KbAnchorRef[]>;
+}
+
+/** 纹样与铺地映射：id 同 compendium 的 LATTICE_MOTIFS / PAVING_PATTERNS */
+export interface KbMotifMap {
+  lattice: Record<string, KbAnchorRef[]>;
+  paving: Record<string, KbAnchorRef[]>;
+}
+
+/** 工坊《园冶》评语卡条目（entryId 指向 kb 条目；note 为所引原文句） */
+export interface KbStudioQuote {
+  entryId: string;
+  note: string;
+}
+
+/** 机位 poeticQuote → KB 出处（仅可核命中；key 为机位 poeticQuote 原文） */
+export interface KbPoeticQuoteSource {
+  entryId: string;
+  note?: string;
+}
+
+export interface KbViewsMeta {
+  kbVersion: string;
+  schemaVersion: string;
+  generatedBy: string;
+  deterministic: boolean;
+  counts: {
+    entryTitles: number;
+    texts: number;
+    anatomyLayers: number;
+    anatomyParts: number;
+    anatomyKinds: number;
+    motifLattice: number;
+    motifPaving: number;
+    studioQuotes: number;
+    poeticQuoteSources: number;
+  };
+}
+
 const KB_LAYER_PREFIXES: ReadonlyArray<[string, KbLayer]> = [
   ['YYF-', 'YYF'], ['YYG-', 'YYG'], ['YYC-', 'YYC'], ['YY-', 'YY'],
   ['YD-', 'YD'], ['CNG-', 'CNG'], ['CWZ-', 'CWZ'], ['XQOJ-', 'XQOJ'], ['YLSP-', 'YLSP'],

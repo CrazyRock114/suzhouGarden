@@ -333,6 +333,7 @@ function cmdGet() {
     out(`URL：${r.url}`);
     out(`\n【依據】\n${r.evidence}`);
     if (r.notes) out(`\n【說明】\n${r.notes}`);
+    if (r.collation_record) out(`\n【對校記錄】${r.collation_record}（見 knowledge/kb/collations.json）`);
     if ((r.kb_refs && r.kb_refs.sources && r.kb_refs.sources.length) || (r.kb_refs && r.kb_refs.works && r.kb_refs.works.length)) out(`\n【關聯】${[...(r.kb_refs.sources || []), ...(r.kb_refs.works || [])].join('、')}`);
     return;
   }
@@ -562,8 +563,8 @@ function cmdList() {
     if (asJson) return j(D.general.map((e) => ({ id: e.id, domain: e.domain, title: e.title, verification: e.verification })));
     D.general.forEach((e) => out(`${e.id} ${e.domain}・${e.title} [${e.verification}]`));
   } else if (type === 'backlog') {
-    if (asJson) return j(D.backlog.map((b) => ({ id: b.id, grade: b.grade, title: b.title })));
-    D.backlog.forEach((b) => out(`${b.id} [${b.grade}] ${b.title}（${b.section}）`));
+    if (asJson) return j(D.backlog.map((b) => ({ id: b.id, grade: b.grade, status: b.status, title: b.title, ...(b.ingested_works ? { ingested_works: b.ingested_works, ingested_coverage: b.ingested_coverage } : {}) })));
+    D.backlog.forEach((b) => out(`${b.id} [${b.grade}/${b.status}] ${b.title}（${b.section}）${b.ingested_works ? ` → ${b.ingested_works.join('+')}（${b.ingested_coverage}）` : ''}`));
   } else if (type === 'gardens') {
     if (asJson) return j(D.gardens.map((g) => ({ id: g.id, name: g.name, tier: g.tier })));
     D.gardens.forEach((g) => out(`${g.id} ${g.name} [${g.tier}]`));

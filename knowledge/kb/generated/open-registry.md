@@ -1,16 +1,16 @@
 # 開放資源登記表（自動生成）
 
 > 由 knowledge/kb/open-sources.json 經 knowledge/kb/tools/build.mjs 生成，請勿手改。
-> 共 19 項：ingested 2 / queued 3 / evaluated-not-adopted 3 / linked 11；類別：classic-text 5 / dataset 1 / website 10 / repo 3。
+> 共 19 項：ingested 2 / evaluated-not-adopted 6 / linked 11；類別：classic-text 5 / dataset 1 / website 10 / repo 3。
 > status 四態：ingested 已入庫 / queued 候選入庫（許可開放、待抓取）/ linked 僅登記鏈接（許可未核實或受版權保護）/ evaluated-not-adopted 已評估不採用。
 
 | ID | 類別 | 狀態 | 名稱 | 許可（license_class） | URL |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | OR-001 | classic-text | ingested | 維基文庫（中文）zh.wikisource.org | 古籍原文 PD-old（公有領域）；維基文庫轉錄文本 CC BY-SA 4.0（cc-by-sa-4.0） | https://zh.wikisource.org/ |
 | OR-002 | dataset | ingested | Wikidata：蘇州園林九園實體（Q1076650 等 9 項） | CC0-1.0（cc0） | https://www.wikidata.org/wiki/Q1144337 |
-| OR-003 | classic-text | queued | 維基文庫《雲林石譜 (四庫全書本)》卷上、卷中、卷下 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E9%9B%B2%E6%9E%97%E7%9F%B3%E8%AD%9C_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)/%E5%8D%B7%E4%B8%8A |
-| OR-004 | classic-text | queued | 維基文庫《洛陽名園記 (四庫全書本)》 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E6%B4%9B%E9%99%BD%E5%90%8D%E5%9C%92%E8%A8%98_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC) |
-| OR-005 | classic-text | queued | 維基文庫《震川先生集》卷十五 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E9%9C%87%E5%B7%9D%E5%85%88%E7%94%9F%E9%9B%86/%E5%8D%B7%E5%8D%81%E4%BA%94 |
+| OR-003 | classic-text | evaluated-not-adopted | 維基文庫《雲林石譜 (四庫全書本)》卷上、卷中、卷下 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E9%9B%B2%E6%9E%97%E7%9F%B3%E8%AD%9C_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)/%E5%8D%B7%E4%B8%8A |
+| OR-004 | classic-text | evaluated-not-adopted | 維基文庫《洛陽名園記 (四庫全書本)》 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E6%B4%9B%E9%99%BD%E5%90%8D%E5%9C%92%E8%A8%98_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC) |
+| OR-005 | classic-text | evaluated-not-adopted | 維基文庫《震川先生集》卷十五 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E9%9C%87%E5%B7%9D%E5%85%88%E7%94%9F%E9%9B%86/%E5%8D%B7%E5%8D%81%E4%BA%94 |
 | OR-006 | classic-text | evaluated-not-adopted | 維基文庫《營造法式 (四庫全書本)》 | PD-old（原文）/ CC BY-SA 4.0（轉錄）（public-domain） | https://zh.wikisource.org/wiki/%E7%87%9F%E9%80%A0%E6%B3%95%E5%BC%8F_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)/%E5%8D%B701 |
 | OR-007 | website | linked | 中國哲學書電子化計劃（Chinese Text Project, ctext.org） | 站點條款未核實（未見開放許可聲明）（unclear） | https://ctext.org/zh |
 | OR-008 | website | linked | 書格（Shuge） | 站點條款未核實（unclear） | https://www.shuge.org/ |
@@ -37,18 +37,21 @@
   - 許可：CC0-1.0 ｜ class: cc0
   - 依據：2026-12-22 經 wbgetentities 抓取 9 實體（拙政園 Q1076650、留園 Q6553852、網師園 Q1193715、環秀山莊 Q6925405、滄浪亭 Q5600169、獅子林 Q6555424、藝圃 Q5522381、耦園 Q3372384、退思園 Q2459376）；數據含標籤、描述、中英文維基鏈接、坐標、P31/P1435 聲明，見 knowledge/sources/open/wikidata-gardens.json。
   - 說明：退思園 QID 經 wbsearchentities（zh）查得 Q2459376；九園 label_zh 與 108 園註冊表園名逐一致。Q1144337 為「Classical Gardens of Suzhou」總條目。
-- **OR-003 維基文庫《雲林石譜 (四庫全書本)》卷上、卷中、卷下**（classic-text / queued）
+- **OR-003 維基文庫《雲林石譜 (四庫全書本)》卷上、卷中、卷下**（classic-text / evaluated-not-adopted）
   - 許可：PD-old（原文）/ CC BY-SA 4.0（轉錄） ｜ class: public-domain
-  - 依據：2026-12-22 API 查詢：卷上 rev 626783（14968B）、卷中 rev 626787（14647B）、卷下 rev 626791（8527B），Category:PD-old。
-  - 說明：作已入庫《雲林石譜》（說郛系維基文庫本，Textquality 50%）的對校本；文字有異同，待抓取對校。
-- **OR-004 維基文庫《洛陽名園記 (四庫全書本)》**（classic-text / queued）
+  - 依據：2026-12-22 API 查詢：卷上 rev 626783（14968B）、卷中 rev 626787（14647B）、卷下 rev 626791（8527B），Category:PD-old。 2026-12-25 抓取對校快照（action=parse 以 oldid 固定修訂版：卷上 rev 626783、卷中 rev 626787、卷下 rev 626791，Category:PD-old；見 knowledge/sources/open/collation/index.json），並以 knowledge/kb/tools/collate-open.mjs 離線對校（見 knowledge/kb/collations.json COL-001）。
+  - 說明：已入庫《雲林石譜》（說郛系維基文庫本，Textquality 50%）的對校本。2026-12-25 對校（COL-001）：四庫本 3 卷 116 節（無序、跋、縐雲石記），與主本 118 條對齊 115 條（精確標題 85 / 標題包含 3 / 正文相似度 27），歸一後僅 1 條逐字全同、114 條有異（平均 Dice 0.804），差異主為異體/省筆字與個別字句，且分卷、石名與拆分不同（說郛本多「又」子條、將鎮江石合黃山/峴山為一條；四庫本另有黃山石）。不替換主本。
+  - 對校記錄：COL-001（見 knowledge/kb/collations.json）
+- **OR-004 維基文庫《洛陽名園記 (四庫全書本)》**（classic-text / evaluated-not-adopted）
   - 許可：PD-old（原文）/ CC BY-SA 4.0（轉錄） ｜ class: public-domain
-  - 依據：2026-12-22 API：rev 14234065，694B，Category:PD-old；正文以 {{transclude pages}} 嵌入《文淵閣四庫全書》0587 冊 DjVu 掃描頁（244–252 頁，含提要/原序/正文）。
-  - 說明：掃描頁轉錄本，可作《說郛》本（已入庫）的對校本；抓取需處理 transclude pages 展開，本輪未抓。
-- **OR-005 維基文庫《震川先生集》卷十五**（classic-text / queued）
+  - 依據：2026-12-22 API：rev 14234065，694B，Category:PD-old；正文以 {{transclude pages}} 嵌入《文淵閣四庫全書》0587 冊 DjVu 掃描頁（244–252 頁，含提要/原序/正文）。 2026-12-25 以 action=parse（oldid 14234065）展開 transclude 頁並渲染為純文本快照（見 knowledge/sources/open/collation/index.json），collate-open.mjs 對校（見 knowledge/kb/collations.json COL-002）。
+  - 說明：掃描頁轉錄本，可作《說郛》本（已入庫）的對校本。2026-12-25 對校（COL-002）：四庫本一巻（提要 + 原序 + 19 園 + 論曰 + 邵博記 + 陳瑗書）與主本 23 條逐條對齊，歸一後 0 條全同、23 條有異（Dice 0.843–0.961，均值 0.908），差異為異體/省筆字與個別詞句（「予故嘗曰／予故曰」「千有餘所／千有餘邸」「集為一編／為一編」等），四庫本另含四庫提要。不替換主本。
+  - 對校記錄：COL-002（見 knowledge/kb/collations.json）
+- **OR-005 維基文庫《震川先生集》卷十五**（classic-text / evaluated-not-adopted）
   - 許可：PD-old（原文）/ CC BY-SA 4.0（轉錄） ｜ class: public-domain
-  - 依據：2026-12-22 API：rev 1524111，2923B；卷內含《滄浪亭記》全文（inline，作「治南園於子城之西南」等）及多篇記文 transclusion。
-  - 說明：歸有光《滄浪亭記》另一版本，與已入庫《古文觀止》本（「治園於子城之西南」）文字略異，可作對校；全卷另含《見村樓記》等十餘篇，可作明代園記擴展來源。
+  - 依據：2026-12-22 API：rev 1524111，2923B；卷內含《滄浪亭記》全文（inline，作「治南園於子城之西南」等）及多篇記文 transclusion。 2026-12-25 以 action=parse（oldid 1524111）取卷十五渲染純文本快照（含 inline〈滄浪亭記〉全文；見 knowledge/sources/open/collation/index.json），collate-open.mjs 對校（見 knowledge/kb/collations.json COL-003）。
+  - 說明：歸有光《滄浪亭記》另一版本，與已入庫《古文觀止》本（「治園於子城之西南」）文字略異。2026-12-25 對校（COL-003）：卷十五本〈滄浪亭記〉303 字 vs 主本 2 條合併 298 字，Dice 0.965，LCS 115，逐字差異 6 處（含「治南園於子城之西南」「迨淮海納土」「垂名於千載之後」）。全卷另含《見村樓記》等 30 篇 transclusion（可作明代園記擴展來源，尚未評估入庫）。不替換主本。
+  - 對校記錄：COL-003（見 knowledge/kb/collations.json）
 - **OR-006 維基文庫《營造法式 (四庫全書本)》**（classic-text / evaluated-not-adopted）
   - 許可：PD-old（原文）/ CC BY-SA 4.0（轉錄） ｜ class: public-domain
   - 依據：2026-12-22 API：卷01 rev 1427375 僅 473B，分類 Category:PD-old + Category:嵌入不存在部分的頁面（正文殘缺）。

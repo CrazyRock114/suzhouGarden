@@ -290,6 +290,7 @@ if (fs.existsSync(openRegistryPath)) {
       evidence: r.evidence,
       kb_refs: r.kb_refs || {},
       ...(r.repo_meta ? { repo_meta: r.repo_meta } : {}),
+      ...(r.collation_record ? { collation_record: r.collation_record } : {}),
       notes: r.notes || '',
     });
   }
@@ -328,6 +329,41 @@ for (const c of citations) {
 const citationsByStatus = tally(citations, (c) => c.status);
 const citationsByArray = tally(citations, (c) => c.target?.array || 'unknown');
 const citationSegmentStatus = tally(citations.flatMap((c) => c.segments || []), (s) => s.status);
+
+// ────────────────────────── 4e. M3 人工维护输入（对账 / 对校 / 图像 / 映射 / 机位出处） ──────────────────────────
+
+const backlogProgressPath = path.join(KB_DIR, 'backlog-progress.json');
+const collationsPath = path.join(KB_DIR, 'collations.json');
+const imageSourcesPath = path.join(KB_DIR, 'image-sources.json');
+const anatomyMapPath = path.join(KB_DIR, 'anatomy-map.json');
+const designMotifsPath = path.join(KB_DIR, 'design-motifs.json');
+const poeticQuoteSourcesPath = path.join(KB_DIR, 'poetic-quote-sources.json');
+const backlogProgressDoc = fs.existsSync(backlogProgressPath) ? readJson(backlogProgressPath) : null;
+const collationsDoc = fs.existsSync(collationsPath) ? readJson(collationsPath) : null;
+const imageSourcesDoc = fs.existsSync(imageSourcesPath) ? readJson(imageSourcesPath) : null;
+const anatomyMapDoc = fs.existsSync(anatomyMapPath) ? readJson(anatomyMapPath) : null;
+const designMotifsDoc = fs.existsSync(designMotifsPath) ? readJson(designMotifsPath) : null;
+const poeticQuoteSourcesDoc = fs.existsSync(poeticQuoteSourcesPath) ? readJson(poeticQuoteSourcesPath) : null;
+for (const [p, doc, name] of [
+  [backlogProgressPath, backlogProgressDoc, 'backlog-progress.json'],
+  [collationsPath, collationsDoc, 'collations.json'],
+  [imageSourcesPath, imageSourcesDoc, 'image-sources.json'],
+  [anatomyMapPath, anatomyMapDoc, 'anatomy-map.json'],
+  [designMotifsPath, designMotifsDoc, 'design-motifs.json'],
+  [poeticQuoteSourcesPath, poeticQuoteSourcesDoc, 'poetic-quote-sources.json'],
+]) {
+  if (!doc) warnings.push(`缺 kb/${name}`);
+}
+const collationIdMap = new Map((collationsDoc?.collations || []).map((c) => [c.id, c]));
+const openResourceIds = new Set(openResources.map((r) => r.id));
+for (const r of openResources) {
+  if (!r.collation_record) continue;
+  const c = collationIdMap.get(r.collation_record);
+  if (!c) warnings.push(`开放资源 ${r.id} collation_record ${r.collation_record} 不存在于 collations.json`);
+  else if (c.or_id !== r.id) warnings.push(`开放资源 ${r.id} collation_record ${r.collation_record} 的 or_id=${c.or_id} 不符`);
+}
+// 供 build 校验 KB 条目锚点 id 的全集（原文段 / 图式 / 开放典籍条目）
+const kbAnchorIdSet = new Set([...seenPara, ...figures.map((f) => f.id), ...classicEntryIds]);
 
 // ────────────────────────── 5. 拓展书目（reading-list → backlog） ──────────────────────────
 
@@ -372,6 +408,61 @@ for (const e of rl) {
     status: 'backlog',
   });
 }
+
+// 5b. 入库状态对账（backlog-progress.json）：仅回写 status / ingested_* / collation_refs，不改书目原始字段
+const backlogById = new Map(backlog.map((b) => [b.id, b]));
+const backlogProgressUsed = new Set();
+if (backlogProgressDoc) {
+  const covValues = backlogProgressDoc.coverage_values || {};
+  for (const e of backlogProgressDoc.entries || []) {
+    const b = backlogById.get(e.bk);
+    if (!b) { warnings.push(`backlog-progress 引用不存在的书目 ${e.bk}`); continue; }
+    if (backlogProgressUsed.has(e.bk)) { warnings.push(`backlog-progress 重复条目 ${e.bk}`); continue; }
+    backlogProgressUsed.add(e.bk);
+    if (e.status !== 'ingested') { warnings.push(`backlog-progress ${e.bk} status 非 ingested（${e.status}）`); continue; }
+    if (!(e.coverage in covValues)) warnings.push(`backlog-progress ${e.bk} coverage 非法：${e.coverage}`);
+    for (const wid of e.works || []) {
+      if (!classicWorks.some((w) => w.id === wid)) warnings.push(`backlog-progress ${e.bk} 引用不存在作品 ${wid}`);
+    }
+    for (const ref of e.collation_refs || []) {
+      if (!openResourceIds.has(ref)) warnings.push(`backlog-progress ${e.bk} collation_refs 引用不存在开放资源 ${ref}`);
+    }
+    b.status = 'ingested';
+    b.ingested_works = e.works || [];
+    b.ingested_coverage = e.coverage;
+    b.ingested_note = e.note || '';
+    if ((e.collation_refs || []).length) b.collation_refs = e.collation_refs;
+  }
+}
+const backlogByStatus = tally(backlog, (b) => b.status);
+const backlogIngested = backlog.filter((b) => b.status === 'ingested').length;
+
+// 5c. M3 输入轻校验（仅告警；完整不变量在 audit.mjs）
+const checkAnchorRefs = (label, refs) => {
+  if (!Array.isArray(refs) || !refs.length) { warnings.push(`${label} 空锚点列表`); return; }
+  for (const r of refs) {
+    if (!kbAnchorIdSet.has(r.id)) warnings.push(`${label} 引用不存在的条目 ${r.id}`);
+    if (!['direct', 'related'].includes(r.relation)) warnings.push(`${label} relation 非法：${r.relation}`);
+    if (!r.note) warnings.push(`${label} ${r.id} 缺 note`);
+  }
+};
+if (anatomyMapDoc) {
+  for (const [layer, refs] of Object.entries(anatomyMapDoc.layers || {})) checkAnchorRefs(`anatomy-map.layers.${layer}`, refs);
+  for (const [part, refs] of Object.entries(anatomyMapDoc.parts || {})) checkAnchorRefs(`anatomy-map.parts.${part}`, refs);
+  for (const [kind, refs] of Object.entries(anatomyMapDoc.kinds || {})) checkAnchorRefs(`anatomy-map.kinds.${kind}`, refs);
+}
+if (designMotifsDoc) {
+  for (const [k, refs] of Object.entries(designMotifsDoc.lattice || {})) checkAnchorRefs(`design-motifs.lattice.${k}`, refs);
+  for (const [k, refs] of Object.entries(designMotifsDoc.paving || {})) checkAnchorRefs(`design-motifs.paving.${k}`, refs);
+  for (const q of designMotifsDoc.studio_quotes || []) {
+    if (!kbAnchorIdSet.has(q.entry_id)) warnings.push(`design-motifs.studio_quotes 引用不存在的条目 ${q.entry_id}`);
+  }
+}
+function countAnchorRefs(grouped) {
+  return Object.values(grouped || {}).reduce((sum, refs) => sum + (Array.isArray(refs) ? refs.length : 0), 0);
+}
+const anatomyAnchorCount = countAnchorRefs(anatomyMapDoc?.layers) + countAnchorRefs(anatomyMapDoc?.parts) + countAnchorRefs(anatomyMapDoc?.kinds);
+const motifAnchorCount = countAnchorRefs(designMotifsDoc?.lattice) + countAnchorRefs(designMotifsDoc?.paving);
 
 // ────────────────────────── 6. 108 园注册表索引 ──────────────────────────
 
@@ -770,6 +861,7 @@ for (const r of openResources) {
   orLines.push(`  - 許可：${r.license} ｜ class: ${r.license_class}`);
   orLines.push(`  - 依據：${r.evidence}`);
   if (r.notes) orLines.push(`  - 說明：${r.notes}`);
+  if (r.collation_record) orLines.push(`  - 對校記錄：${r.collation_record}（見 knowledge/kb/collations.json）`);
   if (r.kb_refs && (r.kb_refs.sources?.length || r.kb_refs.works?.length)) {
     orLines.push(`  - 關聯：${[...(r.kb_refs.sources || []), ...(r.kb_refs.works || [])].join('、')}`);
   }
@@ -848,10 +940,15 @@ statLines.push(`| 《园冶》术语 | ${glossary.length} | 原创释义，锚�
 statLines.push(`| 《园冶》原刊图式 | ${figures.length} | 6 篇图式篇：${Object.entries(chapterFigures).map(([k, v]) => `${k}:${v.length}`).join(' ')} |`);
 statLines.push(`| 《园道》章节条目 | ${yuandaoSections.length} | public-source ${coverageCounts['public-source'] || 0} / outline-only ${coverageCounts['outline-only'] || 0} / edition-note ${coverageCounts['edition-note'] || 0} |`);
 statLines.push(`| 中国园林总论条目 | ${generalEntries.length} | 通论框架，逐条标注核验层级 |`);
-statLines.push(`| 拓展书目 backlog | ${backlog.length} | 来自 reading-list.md 的 [S]/[A]/[B] 条目 |`);
+statLines.push(`| 拓展书目 backlog | ${backlog.length} | 来自 reading-list.md 的 [S]/[A]/[B] 条目；状态：${Object.entries(backlogByStatus).map(([k, v]) => `${k} ${v}`).join(' / ')}（对照 backlog-progress.json） |`);
 statLines.push(`| 108 园注册表索引 | ${gardens.length} | unesco ${gardensIndex.by_tier.unesco} / flagship ${gardensIndex.by_tier.flagship} / registry ${gardensIndex.by_tier.registry}；批次 ${JSON.stringify(gardensIndex.by_batch)} |`);
 statLines.push(`| 开放典籍（公有领域全文） | ${classicEntries.length} | ${classicWorks.length} 部：${classicWorks.map((w) => `${w.id} ${w.entry_count}`).join(' / ')}；纯汉字 ${classicsHanzi} |`);
 statLines.push(`| 开放资源登记 | ${openResources.length} | ${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}；${Object.entries(openCategoryCounts).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
+statLines.push(`| 开放资源对校 collations | ${(collationsDoc?.collations || []).length} | ${(collationsDoc?.collations || []).map((c) => `${c.id}（${c.or_id} ${c.work_ids.join('+')}：对齐 ${c.stats.matched} / 全同 ${c.stats.identical_after_norm} / 有异 ${c.stats.differing}；不替换主本）`).join('；')} |`);
+statLines.push(`| 古画图像登记 image-sources | ${(imageSourcesDoc?.entries || []).length} | BK-033～BK-037 元数据登记（作品/馆藏/版权/数字复用条款）；image_downloaded=false，未下载任何图像 |`);
+statLines.push(`| F3a 拆解映射 anatomy-map | ${Object.keys(anatomyMapDoc?.layers || {}).length} 层 / ${Object.keys(anatomyMapDoc?.parts || {}).length} 构件 / ${Object.keys(anatomyMapDoc?.kinds || {}).length} 形制 | 锚点 ${countAnchorRefs(anatomyMapDoc)} 条；stone_boat（石舫）无原典锚点未映射 |`);
+statLines.push(`| F4 纹样铺地锚点 design-motifs | ${Object.keys(designMotifsDoc?.lattice || {}).length} 漏窗 / ${Object.keys(designMotifsDoc?.paving || {}).length} 铺地 | 锚点 ${countAnchorRefs(designMotifsDoc?.lattice || {}) + countAnchorRefs(designMotifsDoc?.paving || {})} 条；工坊《园冶》评语 ${(designMotifsDoc?.studio_quotes || []).length} 条 |`);
+statLines.push(`| 机位引文出处 poetic-quote-sources | ${(poeticQuoteSourcesDoc?.entries || []).length} | 扫描 ${poeticQuoteSourcesDoc?.scan_record?.quotes_scanned ?? '?'} 条 poeticQuote（${poeticQuoteSourcesDoc?.scan_record?.viewpoints_total ?? '?'} 机位），逐字子串命中 ${poeticQuoteSourcesDoc?.scan_record?.exact_substring_hits ?? '?'} 条 |`);
 statLines.push(`| 引文核验登记 citations | ${citations.length} | ${CIT_STATUS_COLS.map((s) => `${s} ${citationsByStatus[s] || 0}`).join(' / ')}；分段 ${Object.entries(citationSegmentStatus).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
 statLines.push(`| 园名别名 garden-aliases | ${aliasDoc?.aliases?.length || 0} | ${new Set((aliasDoc?.aliases || []).map((a) => a.garden_id)).size} 园有别名；误配排除规则 ${aliasDoc?.mention_exclusions?.length || 0} 条（命中 ${literalIndex.counts.excluded_hits} 处） |`);
 statLines.push(`| 园名字面提及（正名+别名） | ${literalIndex.counts.name_hits + literalIndex.counts.alias_hits} | 正名 ${literalIndex.counts.name_hits} / 别名 ${literalIndex.counts.alias_hits}；${literalIndex.counts.gardens_with_any_hits} 园命中；已排除误配 ${literalIndex.counts.excluded_hits} 处；扫描记录 ${literalIndex.counts.records_scanned} 条 |`);
@@ -888,8 +985,15 @@ const inputs = [
   ...(fs.existsSync(citationsPath) ? [citationsPath] : []),
   ...(fs.existsSync(aliasesPath) ? [aliasesPath] : []),
   ...(fs.existsSync(trad2simpPath) ? [trad2simpPath] : []),
+  ...(fs.existsSync(backlogProgressPath) ? [backlogProgressPath] : []),
+  ...(fs.existsSync(collationsPath) ? [collationsPath] : []),
+  ...(fs.existsSync(imageSourcesPath) ? [imageSourcesPath] : []),
+  ...(fs.existsSync(anatomyMapPath) ? [anatomyMapPath] : []),
+  ...(fs.existsSync(designMotifsPath) ? [designMotifsPath] : []),
+  ...(fs.existsSync(poeticQuoteSourcesPath) ? [poeticQuoteSourcesPath] : []),
   ...(fs.existsSync(path.join(SOURCES_DIR, 'open', 'wikidata-gardens.json')) ? [path.join(SOURCES_DIR, 'open', 'wikidata-gardens.json')] : []),
   ...walkFiles(path.join(SOURCES_DIR, 'open', 'wikisource'), (f) => f.endsWith('.wikitext') || f.endsWith('.json')),
+  ...walkFiles(path.join(SOURCES_DIR, 'open', 'collation'), (f) => f.endsWith('.txt') || f.endsWith('.json')),
   path.join(KB_DIR, 'ontology.json'),
   path.join(KB_DIR, 'sources.json'),
   path.join(KB_DIR, 'modules.json'),
@@ -932,6 +1036,21 @@ const manifest = {
     garden_literal_alias_hits: literalIndex.counts.alias_hits,
     garden_literal_excluded_hits: literalIndex.counts.excluded_hits,
     gardens_with_literal_mentions: literalIndex.counts.gardens_with_any_hits,
+    backlog_by_status: backlogByStatus,
+    backlog_ingested: backlogIngested,
+    collations_total: (collationsDoc?.collations || []).length,
+    collation_snapshots: fs.existsSync(path.join(SOURCES_DIR, 'open', 'collation', 'index.json'))
+      ? readJson(path.join(SOURCES_DIR, 'open', 'collation', 'index.json')).pages?.length || 0 : 0,
+    image_sources_total: (imageSourcesDoc?.entries || []).length,
+    anatomy_map_layers: Object.keys(anatomyMapDoc?.layers || {}).length,
+    anatomy_map_parts: Object.keys(anatomyMapDoc?.parts || {}).length,
+    anatomy_map_kinds: Object.keys(anatomyMapDoc?.kinds || {}).length,
+    anatomy_map_anchors: anatomyAnchorCount,
+    design_motif_lattice: Object.keys(designMotifsDoc?.lattice || {}).length,
+    design_motif_paving: Object.keys(designMotifsDoc?.paving || {}).length,
+    design_motif_anchors: motifAnchorCount,
+    design_motif_studio_quotes: (designMotifsDoc?.studio_quotes || []).length,
+    poetic_quote_sources_entries: (poeticQuoteSourcesDoc?.entries || []).length,
     search_docs: searchDocs.length,
     search_tokens: Object.keys(postings).length,
   },
@@ -947,8 +1066,9 @@ writeJson(path.join(KB_DIR, 'manifest.json'), manifest);
 log(`✓ KB build 完成：`);
 log(`  《园冶》 篇 ${chapters.length} / 段 ${paragraphs.length} / 术语 ${glossary.length} / 图式 ${figures.length} ｜ 原文纯汉字 ${totalHanzi}，含标点 ${totalChars}`);
 log(`  《园道》 章节条目 ${yuandaoSections.length} ｜ ${JSON.stringify(coverageCounts)}`);
-log(`  总论 ${generalEntries.length} ｜ 拓展书目 ${backlog.length} ｜ 108 园索引 ${gardens.length} ｜ 检索文档 ${searchDocs.length}（词项 ${Object.keys(postings).length}）`);
+log(`  总论 ${generalEntries.length} ｜ 拓展书目 ${backlog.length}（${Object.entries(backlogByStatus).map(([k, v]) => `${k} ${v}`).join(' / ')}）｜ 108 园索引 ${gardens.length} ｜ 检索文档 ${searchDocs.length}（词项 ${Object.keys(postings).length}）`);
 log(`  开放典籍 ${classicWorks.length} 部 / ${classicEntries.length} 条（纯汉字 ${classicsHanzi}）｜ 开放资源 ${openResources.length}（${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}）`);
+log(`  对校 ${(collationsDoc?.collations || []).length} 条（${(collationsDoc?.collations || []).map((c) => `${c.id}:${c.stats.matched}对齐`).join(' / ')}）｜ 古画登记 ${(imageSourcesDoc?.entries || []).length} ｜ 拆解映射锚点 ${anatomyAnchorCount}（${Object.keys(anatomyMapDoc?.kinds || {}).length} 形制）｜ 纹样铺地锚点 ${motifAnchorCount} ｜ 机位出处 ${(poeticQuoteSourcesDoc?.entries || []).length}`);
 log(`  引文核验 ${citations.length}（${CIT_STATUS_COLS.map((s) => `${s} ${citationsByStatus[s] || 0}`).join(' / ')}）｜ 园名别名 ${aliasDoc?.aliases?.length || 0}（${new Set((aliasDoc?.aliases || []).map((a) => a.garden_id)).size} 园）｜ 字面提及 正名 ${literalIndex.counts.name_hits} / 别名 ${literalIndex.counts.alias_hits}（${literalIndex.counts.gardens_with_any_hits} 园命中；排除误配 ${literalIndex.counts.excluded_hits} 处）`);
 const claimed = { hanzi: 12189, chars: 15383 };
 if (totalHanzi !== claimed.hanzi || totalChars !== claimed.chars) {

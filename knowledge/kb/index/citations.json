@@ -1287,7 +1287,7 @@
       "verified": false
     }
   ],
-  "kb_version": "2.3.0-phase3",
+  "kb_version": "2.4.0-phase3",
   "schema_version": "1.0.0",
   "segment_status": {
     "adapted": 6,

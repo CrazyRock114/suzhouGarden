@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "description": "古画/图像元数据登记（M3-10 / KB-P2-B）：BK-033～BK-037 五条古画书目之馆藏、版权与数字复用条款登记。仅登记元数据与链接，不下载图像二进制、不入库大图。",
+  "registration_date": "2026-12-25",
+  "metadata_source": "knowledge/reading-list.md（2026-12-22 核验记录）",
+  "verification_note": "本轮（2026-12-25）未重新联网打开馆藏页复核：馆藏号、链接与数字许可条款均转录自 reading-list.md 既有记录；正式复用图像前须按各条 digital_reuse 逐件复核馆方页面。",
+  "entries": [
+    {
+      "id": "IMG-001",
+      "bk": "BK-033",
+      "title": "文徵明《拙政园三十一景图》（1533）与《拙政园图咏》八开册（1551）",
+      "artist": "[明] 文徵明（1470–1559）",
+      "date": "1533 年；1551 年",
+      "medium": "册页（诗书画）",
+      "holdings": [
+        {
+          "institution": "苏州博物馆",
+          "collection": "嘉靖十二年（1533）三十一景全本",
+          "accession_no": null
+        },
+        {
+          "institution": "纽约大都会艺术博物馆（The Metropolitan Museum of Art）",
+          "collection": "嘉靖三十年（1551）晚年重绘八开册（Garden of the Inept Administrator）",
+          "accession_no": "1979.458.1a–ii"
+        }
+      ],
+      "original_copyright": "公有领域（作者卒于 1559 年）",
+      "digital_reuse": "大都会艺术博物馆 1551 年八开册实行 Open Access（CC0，可下载入库并注明馆藏号）；苏州博物馆藏 1533 年本须遵守馆方数字版权规定，未取得明确复用许可前仅收录编目与参考链接。",
+      "urls": [
+        "https://www.metmuseum.org/art/collection",
+        "https://www.szmuseum.com/"
+      ],
+      "image_downloaded": false,
+      "notes": "现存最早、最权威的拙政园实景图像档案；与清代重建后格局形成历史对照。"
+    },
+    {
+      "id": "IMG-002",
+      "bk": "BK-034",
+      "title": "倪瓒（款）《狮子林图》卷与徐贲《狮子林十二景图》册",
+      "artist": "款署 [元] 倪瓒（学界多考为明摹本）；[明] 徐贲（1335–1380）",
+      "date": "款署洪武六年（1373）；洪武七年（1374）",
+      "medium": "卷；册",
+      "holdings": [
+        {
+          "institution": "北京故宫博物院",
+          "collection": "倪瓒（款）《狮子林图》卷（清《石渠宝笈》初编著录）",
+          "accession_no": null
+        },
+        {
+          "institution": "台北故宫博物院",
+          "collection": "徐贲《狮子林十二景图》册（师子峰、含晖峰、吐月峰、小飞虹、禅窝、竹谷、卧云室、问梅阁、指柏轩、玉鉴池、冰壶井等十二景）",
+          "accession_no": null
+        }
+      ],
+      "original_copyright": "公有领域（作者为元末明初人，逝世远超保护期）",
+      "digital_reuse": "台北故宫博物院「故宫 Open Data 专区」对开放清单文物提供明确开放授权，下载前须逐幅核验该文物页面是否标注开放下载及署名要求；北京故宫数字文物库仅供在线浏览，不擅自下载复用。",
+      "urls": [
+        "https://theme.npm.edu.tw/opendata/",
+        "https://digicol.dpm.org.cn/"
+      ],
+      "image_downloaded": false,
+      "notes": "现存苏州狮子林最早期的图像史料；倪瓒图卷为清乾隆于圆明园长春园及避暑山庄仿建狮子林的画本。"
+    },
+    {
+      "id": "IMG-003",
+      "bk": "BK-035",
+      "title": "张宏《止园图》册",
+      "artist": "[明] 张宏（约 1577–1660，吴门画派）",
+      "date": "明天启七年至崇祯元年（1627–1628）",
+      "medium": "设色纸本二十开册页",
+      "holdings": [
+        {
+          "institution": "洛杉矶郡立美术馆（LACMA）",
+          "collection": "止园图册页（分藏）",
+          "accession_no": "M.81.176.1、AC1995.166.1–.4"
+        },
+        {
+          "institution": "柏林亚洲艺术博物馆（Museum für Asiatische Kunst，SMB）",
+          "collection": "止园图册页（分藏）",
+          "accession_no": null
+        }
+      ],
+      "original_copyright": "公有领域（作者卒于约 1660 年）",
+      "digital_reuse": "LACMA 馆藏页明确标注 Public Domain / Open Access，高清图像可直接下载入库并规范标注馆藏号；柏林 SMB 馆藏须逐件核验其数字馆藏条款后使用。",
+      "urls": [
+        "https://collections.lacma.org/",
+        "https://recherche.smb.museum/"
+      ],
+      "image_downloaded": false,
+      "notes": "写实记录明末江南大园（常州吴亮止园，非苏州园林）的池岸、曲廊、亭轩与漏墙，可作形制与铺装参考，须标明「常州止园」。"
+    },
+    {
+      "id": "IMG-004",
+      "bk": "BK-036",
+      "title": "仇英《独乐园图》卷",
+      "artist": "[明] 仇英（约 1494–1552，吴门四家之一）",
+      "date": "约明正德至嘉靖间（约 1515–1552）",
+      "medium": "绢本设色手卷",
+      "holdings": [
+        {
+          "institution": "克利夫兰艺术博物馆（Cleveland Museum of Art）",
+          "collection": "《独乐园图》卷",
+          "accession_no": "1978.67"
+        }
+      ],
+      "original_copyright": "公有领域（作者卒于约 1552 年）",
+      "digital_reuse": "克利夫兰艺术博物馆实行 Open Access（CC0，可直接下载超高分辨率图像入库）。",
+      "urls": [
+        "https://www.clevelandart.org/art/1978.67"
+      ],
+      "image_downloaded": false,
+      "notes": "题材为北宋司马光洛阳独乐园，画面建筑装修与家具细节反映明代吴门工笔风格，可作建筑拆解参考图像（非苏州实景）。"
+    },
+    {
+      "id": "IMG-005",
+      "bk": "BK-037",
+      "title": "徐扬《姑苏繁华图》（又名《盛世滋生图》）",
+      "artist": "[清] 徐扬（苏州人，乾隆朝宫廷画家）",
+      "date": "清乾隆二十四年（1759）",
+      "medium": "绢本设色长卷（长逾 12 米）",
+      "holdings": [
+        {
+          "institution": "辽宁省博物馆",
+          "collection": "《姑苏繁华图》卷",
+          "accession_no": null
+        }
+      ],
+      "original_copyright": "公有领域（作者为清乾隆朝人）",
+      "digital_reuse": "馆藏高清影像版权归属辽宁省博物馆；仅可引用 Wikimedia Commons 等明确标注公有领域复用许可的版本，未经授权不搬运受保护的商业扫描。",
+      "urls": [
+        "https://commons.wikimedia.org/"
+      ],
+      "image_downloaded": false,
+      "notes": "全景描绘清乾隆盛世苏州自灵岩、木渎、山塘、虎丘至城内的水巷市井与园林宅第；须逐件核验 Commons 图像许可标记。"
+    }
+  ]
+}

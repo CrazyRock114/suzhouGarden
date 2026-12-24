@@ -1,6 +1,15 @@
 {
   "counts": {
+    "anatomy_map_anchors": 126,
+    "anatomy_map_kinds": 31,
+    "anatomy_map_layers": 6,
+    "anatomy_map_parts": 4,
     "backlog_books": 41,
+    "backlog_by_status": {
+      "backlog": 35,
+      "ingested": 6
+    },
+    "backlog_ingested": 6,
     "citation_segment_status": {
       "adapted": 6,
       "editorial": 44,
@@ -46,6 +55,12 @@
     "classic_entries": 715,
     "classic_hanzi": 103446,
     "classic_works": 12,
+    "collation_snapshots": 5,
+    "collations_total": 3,
+    "design_motif_anchors": 49,
+    "design_motif_lattice": 10,
+    "design_motif_paving": 7,
+    "design_motif_studio_quotes": 2,
     "garden_alias_exclusions": 20,
     "garden_alias_gardens": 50,
     "garden_aliases": 62,
@@ -55,6 +70,7 @@
     "gardens": 108,
     "gardens_with_literal_mentions": 19,
     "general_entries": 16,
+    "image_sources_total": 5,
     "open_resources": 19,
     "open_resources_by_category": {
       "classic-text": 5,
@@ -63,13 +79,13 @@
       "website": 10
     },
     "open_resources_by_status": {
-      "evaluated-not-adopted": 3,
+      "evaluated-not-adopted": 6,
       "ingested": 2,
-      "linked": 11,
-      "queued": 3
+      "linked": 11
     },
+    "poetic_quote_sources_entries": 0,
     "search_docs": 1484,
-    "search_tokens": 93977,
+    "search_tokens": 94039,
     "yuandao_coverage": {
       "edition-note": 2,
       "outline-only": 31,
@@ -170,9 +186,9 @@
       "sha256": "1721b656705b7d3c256c473c4cddd9f24f8fe387b3d3a7d260a2bc00df781013"
     },
     {
-      "bytes": 12943,
+      "bytes": 12910,
       "path": "knowledge/sources/yuanye/figures/LICENSES.md",
-      "sha256": "8cc9888e63ed6402c43dd9956fcfa88c3812d497f5e27006baf3edd742997940"
+      "sha256": "2c474a2b6a37bfb5ffa021432209b3febd66c30a13decde88e1288c65d50bc09"
     },
     {
       "bytes": 47080,
@@ -230,24 +246,54 @@
       "sha256": "e5f636cee68dc9db03ae11a57c628a5a8f2a66d82b2820ab52f3870920396692"
     },
     {
-      "bytes": 17537,
+      "bytes": 20117,
       "path": "knowledge/kb/open-sources.json",
-      "sha256": "c00c03d6b19a42370e76bfacd8bc6c0c58d9d338b973cdd78f08462cdd961a79"
+      "sha256": "72bd4ffb06cc63875237c5cae259430770731fe4bcb1f2ac6f087868e804b4d2"
     },
     {
       "bytes": 61111,
       "path": "knowledge/kb/citations.json",
-      "sha256": "f78013f6a85dad1bf74c33039eebb713998c59d5a527c7c41892742316a8607e"
+      "sha256": "1b88b21444dbdee4d45d3a792653755b09eb42773d3b852de276fb306b6586a2"
     },
     {
       "bytes": 27151,
       "path": "knowledge/kb/garden-aliases.json",
-      "sha256": "a00e4ae556d05771318faa53b448ef1e007f01f53c3e8c24eac3d03eaa8615bc"
+      "sha256": "9933a28d7f7a11cc4795d4aff263a04f013791f68e9f49aacd3cf00d168d42e5"
     },
     {
       "bytes": 26464,
       "path": "knowledge/kb/data/trad2simp.tsv",
       "sha256": "af4d1419958a5829c4fd54c4bd40b59e24cb0a3ff8b86af848fa56800913426b"
+    },
+    {
+      "bytes": 2540,
+      "path": "knowledge/kb/backlog-progress.json",
+      "sha256": "afdd2d8d6858d4994a2a35dfed121061ca276a69ef263cc0de61ecfde734b7c1"
+    },
+    {
+      "bytes": 16869,
+      "path": "knowledge/kb/collations.json",
+      "sha256": "d2a0ef9d7ee96495fa953d60d845f048dfe846d1d865e6d7c570e479e58d4278"
+    },
+    {
+      "bytes": 6938,
+      "path": "knowledge/kb/image-sources.json",
+      "sha256": "193a20006c05ae2d8efd32637d79155742bd17c41b6e56d21e5ab137b7062f5b"
+    },
+    {
+      "bytes": 17974,
+      "path": "knowledge/kb/anatomy-map.json",
+      "sha256": "8438377078bf53a84a65cbd89e78ce3164a2372a9d1f7bed9b77991b1675b084"
+    },
+    {
+      "bytes": 7765,
+      "path": "knowledge/kb/design-motifs.json",
+      "sha256": "0bffe8cbac32b8974c79c84a9ae573536a5b41709c44dd3f5036f5d86e188cbc"
+    },
+    {
+      "bytes": 1430,
+      "path": "knowledge/kb/poetic-quote-sources.json",
+      "sha256": "8ad43b2b2bf0684579da6951a6b3ff5d1d79313cfd615fc5720be0e8694f01fa"
     },
     {
       "bytes": 6168,
@@ -435,9 +481,39 @@
       "sha256": "9bbbbee9eb63dd68b2406fc3940b96aad98ee2cf99c19527fa6e3af60f842535"
     },
     {
+      "bytes": 13581,
+      "path": "knowledge/sources/open/collation/collation-luoyang-mingyuanji-siku.txt",
+      "sha256": "d57cc18aa6360a3b011d28276b5c012daea17660d6c1ce7c4d75667e1a80eab8"
+    },
+    {
+      "bytes": 13654,
+      "path": "knowledge/sources/open/collation/collation-yunlinshipu-siku-01.txt",
+      "sha256": "2ffa0a391c61ae02fd59fbca62495d6dc1a5b4649c9eec3119bbbd5a1b695766"
+    },
+    {
+      "bytes": 12975,
+      "path": "knowledge/sources/open/collation/collation-yunlinshipu-siku-02.txt",
+      "sha256": "36c7fc370761baebf282933d3a195b650e8c2bcbc8363fcf5c5563bf9ad79799"
+    },
+    {
+      "bytes": 7293,
+      "path": "knowledge/sources/open/collation/collation-yunlinshipu-siku-03.txt",
+      "sha256": "635b2c3710be3529f303cd2b828a957c16c08e140e1f84f9f64e0af4e0e67f1d"
+    },
+    {
+      "bytes": 47927,
+      "path": "knowledge/sources/open/collation/collation-zhenchuan-15.txt",
+      "sha256": "fcc1c943d234eb619e780690c56d4a86e254429df5bdd27a5ee81d7f567f432d"
+    },
+    {
+      "bytes": 6431,
+      "path": "knowledge/sources/open/collation/index.json",
+      "sha256": "114dfe069a923b179492c049aba1d50eda035b9c4376d817f0cfed6224e62bbf"
+    },
+    {
       "bytes": 14443,
       "path": "knowledge/kb/ontology.json",
-      "sha256": "e2d9982c57bd937b56023a909fe71f416a3dafeb1ff23b940f5f10c386ed3f20"
+      "sha256": "0e6419858f8ebbe2593d7faae9e998afd5d6671fe304c6a95662d64613a970c1"
     },
     {
       "bytes": 19866,
@@ -470,12 +546,12 @@
       "sha256": "1eeaaf4113310204aeb9402b0d75217680945d1a20f5670481a1ef40369c122f"
     }
   ],
-  "kb_version": "2.3.0-phase3",
+  "kb_version": "2.4.0-phase3",
   "outputs": [
     {
-      "bytes": 48472,
+      "bytes": 50084,
       "path": "knowledge/kb/corpus/backlog.books.jsonl",
-      "sha256": "0576faf769d259728ddf3cc33bfdb62cca6675ba34145023b102ece5a8681cf7"
+      "sha256": "ceec034bcab0941775f755a2c499b2eef4d427b541d5f114bb0384734a47ac0d"
     },
     {
       "bytes": 658901,
@@ -498,9 +574,9 @@
       "sha256": "83ff10a6df3f9a948aa3cfbb0f0750080016ceaab1df2a64fe96e169443bbcff"
     },
     {
-      "bytes": 14541,
+      "bytes": 16758,
       "path": "knowledge/kb/corpus/open.resources.jsonl",
-      "sha256": "894d40972ab94b4ce9641429ce63a02189480fd3ec3786a648a7c8730bde6dcf"
+      "sha256": "0b0f712e407bf7b3f9b19620937919412960d04af75437134afcf14482774ba3"
     },
     {
       "bytes": 54175,
@@ -530,12 +606,12 @@
     {
       "bytes": 58825,
       "path": "knowledge/kb/index/citations.json",
-      "sha256": "6320c9950cd0be382af7eb366fc06bd2cd4f52acaa8177fee5b7f64c301c987d"
+      "sha256": "d03d7acfa75e551523a306059c5934111a38f5c20691c51ab14f6ee9314c43db"
     },
     {
-      "bytes": 218137,
+      "bytes": 218118,
       "path": "knowledge/kb/index/crossrefs.json",
-      "sha256": "ee39cb24dda5e67014dff70e9911caf408f537fd52afcb67fa5da0e21577240f"
+      "sha256": "04dfeb3fabe89352f640eb4288d356f74a3e918862c23f33a143703f282b849c"
     },
     {
       "bytes": 108382,
@@ -543,9 +619,9 @@
       "sha256": "a69763767ddd977d5670a512acccca0fb7d54caf88bb363d786f701f1f20c2ac"
     },
     {
-      "bytes": 1924973,
+      "bytes": 1926483,
       "path": "knowledge/kb/index/search.json",
-      "sha256": "b848bb81d54f83a4381e202c55e2b19ecb5d48e5ae507a472d37b3dc715b7e4c"
+      "sha256": "98254bf02128603dea8cc5e6848a23941fa11c156fbeea626bd1e5e2ad12e74a"
     },
     {
       "bytes": 39767,
@@ -558,14 +634,14 @@
       "sha256": "27f618a98b56d1572caf74c46bfebd238c031ede1f8914f4e1c92f1411fe1237"
     },
     {
-      "bytes": 2819,
+      "bytes": 3717,
       "path": "knowledge/kb/generated/kb-stats.md",
-      "sha256": "7a715112b2c685043bad9909002b5dc82aff9bf9a5e154a982d819f05d367312"
+      "sha256": "34dd6c99ae6e2ed7a961b2eeb0748a746069bf67baee306335d831e291a33365"
     },
     {
-      "bytes": 14735,
+      "bytes": 16836,
       "path": "knowledge/kb/generated/open-registry.md",
-      "sha256": "5dc6daf3cbed4b132d23bfaed9e9a725e2dfc315c052dc3db8030ce702f22d9e"
+      "sha256": "3a7963a1662fe27762c7efb00b40e1126667ed51e5ae6423735db226b3b7b418"
     },
     {
       "bytes": 15990,

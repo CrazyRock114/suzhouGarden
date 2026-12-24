@@ -180,6 +180,59 @@ export const LandmarkCitationNote: React.FC<{
   );
 };
 
+/** F3c：园林卡片徽标计数（与 GardenKnowledgeBasis 同口径：正名 + 别名，按条目 id 去重） */
+export interface GardenKbCounts {
+  /** 原典原文述及（original 层）去重条目数 */
+  original: number;
+  /** 编目关联（编者标注）去重条目数 */
+  curated: number;
+  /** 编述层提及（editorial 层）去重条目数 */
+  editorial: number;
+  /** 三层去重合并后的总条目数 */
+  total: number;
+  kbVersion: string;
+}
+
+export function getGardenKbCounts(gardenName: string): GardenKbCounts | null {
+  const links = GARDEN_KB_LINKS[gardenName];
+  if (!links) return null;
+  const original = new Set([
+    ...links.literal.original,
+    ...links.alias.flatMap((a) => a.original),
+  ]);
+  const editorial = new Set([
+    ...links.literal.editorial,
+    ...links.alias.flatMap((a) => a.editorial),
+  ]);
+  const curated = new Set(links.curated);
+  const total = new Set<string>([...original, ...editorial, ...curated]);
+  return {
+    original: original.size,
+    curated: curated.size,
+    editorial: editorial.size,
+    total: total.size,
+    kbVersion: KB_META.kbVersion,
+  };
+}
+
+/** F3c：园林卡片「古典依据 N 条」徽标（仅知识库有记录且 N>0 时渲染；点击无动作，悬停见细分） */
+export const GardenKbBadge: React.FC<{ gardenName: string; className?: string }> = ({
+  gardenName,
+  className = '',
+}) => {
+  const counts = getGardenKbCounts(gardenName);
+  if (!counts || counts.total === 0) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded border border-[#B88B4A]/35 bg-[#FBF9F4] px-1.5 py-0.5 text-[10px] leading-4 text-[#7A5722] ${className}`}
+      title={`知识库关联（去重合计 ${counts.total} 条）：原典原文述及 ${counts.original} 条 · 编目关联 ${counts.curated} 条 · 编述层提及 ${counts.editorial} 条（KB ${counts.kbVersion}）。原典原文经繁简归一后与园名/别名逐字匹配；编目关联与编述层为编者标注或今译，非原典直述。`}
+    >
+      <BookOpen className="h-2.5 w-2.5" />
+      古典依据 {counts.total} 条
+    </span>
+  );
+};
+
 /** 档案 · 古典依据卡片：仅对 GARDEN_KB_LINKS 有记录的园林渲染（无记录返回 null） */
 export const GardenKnowledgeBasis: React.FC<{
   gardenName: string;
@@ -190,13 +243,20 @@ export const GardenKnowledgeBasis: React.FC<{
   if (!links) return null;
 
   const aliasOriginal = links.alias.filter((a) => a.original.length > 0);
-  const originalRefs: OriginalRef[] = [
+  // 正名与别名字面命中可能指向同一条目：按条目 id 去重（保留首次出现的「别名」标注）
+  const originalRefs: OriginalRef[] = [];
+  const seenOriginal = new Set<string>();
+  for (const ref of [
     ...links.literal.original.map((id) => ({ id, term: null as string | null })),
-    ...aliasOriginal.flatMap((a) => a.original.map((id) => ({ id, term: a.term }))),
-  ];
+    ...aliasOriginal.flatMap((a) => a.original.map((id) => ({ id, term: a.term as string | null }))),
+  ]) {
+    if (seenOriginal.has(ref.id)) continue;
+    seenOriginal.add(ref.id);
+    originalRefs.push(ref);
+  }
   const aliasEditorial = links.alias.flatMap((a) => a.editorial);
   const editorialAll = [...new Set([...links.literal.editorial, ...aliasEditorial])];
-  const curated = links.curated;
+  const curated = [...new Set(links.curated)];
   const editorialCount = editorialAll.length;
   const curatedPreview = curated.slice(0, 24);
   const editorialPreview = editorialAll.slice(0, 16);

@@ -5914,10 +5914,9 @@
       "website": 10
     },
     "by_status": {
-      "evaluated-not-adopted": 3,
+      "evaluated-not-adopted": 6,
       "ingested": 2,
-      "linked": 11,
-      "queued": 3
+      "linked": 11
     },
     "total": 19
   },

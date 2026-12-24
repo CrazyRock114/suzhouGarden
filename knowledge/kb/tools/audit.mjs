@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import {
   KB_DIR, KNOWLEDGE_DIR, REPO_ROOT, SOURCES_DIR, CORPUS_DIR, INDEX_DIR, GENERATED_DIR,
   readText, readJson, readJsonl, rel, countCjk, charLen,
-  KB_VERSION, normCjk, lcsLength, stableStringify,
+  KB_VERSION, SCHEMA_VERSION, normCjk, lcsLength, stableStringify,
   buildLiteralRecords, buildLiteralIndex, extractCompendiumQuotes, quoteBodyOf, quoteAttributionOf,
 } from './lib.mjs';
 import { checkExport, EXPORT_TS_PATH, buildLandmarkLinks, parseOfficialLandmarks } from './export.mjs';
@@ -606,12 +606,242 @@ export function runAudit() {
   add('manifest:phase3-outputs', miss3.length === 0 && manifest.kb_version === KB_VERSION && manifest.schema_version === '2.0.0',
     miss3.length ? `缺：${miss3.join(', ')}` : `3 个新输入 + 2 个新输出已登记（kb_version ${manifest.kb_version}）`);
 
-  // 10.11 导出层：src/data/kb.generated.ts 与 KB 重渲染逐字节一致
+  // 10.11 导出层：src/data/kb.generated.ts + kb.views.generated.ts 与 KB 重渲染逐字节一致
   const expRes = checkExport();
+  const expFiles = expRes.files || [];
   add('export:in-sync', expRes.ok,
     expRes.ok
-      ? `${rel(EXPORT_TS_PATH)} 与 KB 重渲染逐字节一致（${expRes.bytes} B，sha256 ${expRes.sha256.slice(0, 12)}…）`
-      : `${rel(EXPORT_TS_PATH)} ${expRes.exists ? '内容不一致' : '缺失'}（请运行 npm run kb:export；期望 ${expRes.bytes} B ${expRes.sha256.slice(0, 12)}…）`);
+      ? `${expFiles.map((f) => `${f.relPath}（${f.bytes} B，sha256 ${f.sha256.slice(0, 12)}…）`).join(' + ')} 与 KB 重渲染逐字节一致`
+      : expFiles.filter((f) => !f.ok).map((f) => `${f.relPath} ${f.exists ? '内容不一致' : '缺失'}（请运行 npm run kb:export）`).join('; '));
+
+  // ── 11. M3 收尾：schema 单一文档 / backlog 对账 / 对校 / 图像登记 / 映射表 / 机位出处 ──
+  const schemaDoc = readText(path.join(KB_DIR, 'schema', 'kb-schema.md'));
+  const schemaH1 = schemaDoc.split('\n').filter((l) => l.startsWith('# ')).length;
+  const schemaTitleHits = (schemaDoc.match(/# 知识库 v2 数据模式/g) || []).length;
+  const schemaSec1Hits = (schemaDoc.match(/^## 1\. 命名空间/gm) || []).length;
+  const schemaSecCount = (schemaDoc.match(/^## \d+\. /gm) || []).length;
+  const schemaOk = schemaH1 === 1 && schemaTitleHits === 1 && schemaSec1Hits === 1 && schemaSecCount >= 7
+    && schemaDoc.includes(`KB ${KB_VERSION}`) && schemaDoc.includes(`kb-schema ${SCHEMA_VERSION}`);
+  add('schema:single-doc', schemaOk,
+    schemaOk ? `kb-schema.md 单一文档（1 个 H1、${schemaSecCount} 节、版本 KB ${KB_VERSION} / kb-schema ${SCHEMA_VERSION}，无重复副本）`
+      : `异常：H1=${schemaH1} 标题出现=${schemaTitleHits} 第1节标题=${schemaSec1Hits} 节数=${schemaSecCount} 版本串=${schemaDoc.includes(`KB ${KB_VERSION}`)}`);
+
+  // 11.1 backlog 对账（backlog-progress.json ↔ corpus/backlog.books.jsonl ↔ manifest）
+  const backlogProgress = readJson(path.join(KB_DIR, 'backlog-progress.json'));
+  const backlogById = new Map(backlog.map((b) => [b.id, b]));
+  const bpProblems = [];
+  const bpIds = new Set();
+  const covValues = backlogProgress.coverage_values || {};
+  for (const e of backlogProgress.entries || []) {
+    if (bpIds.has(e.bk)) bpProblems.push(`${e.bk} 重复`);
+    bpIds.add(e.bk);
+    const b = backlogById.get(e.bk);
+    if (!b) { bpProblems.push(`${e.bk} 不存在于 backlog`); continue; }
+    if (e.status !== 'ingested' || b.status !== 'ingested') bpProblems.push(`${e.bk} status 不一致（progress=${e.status} corpus=${b.status}）`);
+    if (!(e.coverage in covValues) || b.ingested_coverage !== e.coverage) bpProblems.push(`${e.bk} coverage 不一致`);
+    if (stableStringify(b.ingested_works || []) !== stableStringify(e.works || [])) bpProblems.push(`${e.bk} ingested_works 不一致`);
+    if ((b.ingested_note || '') !== (e.note || '')) bpProblems.push(`${e.bk} ingested_note 不一致`);
+    if (stableStringify(b.collation_refs || []) !== stableStringify(e.collation_refs || [])) bpProblems.push(`${e.bk} collation_refs 不一致`);
+    for (const wid of e.works || []) if (!classicWorks.some((w) => w.id === wid)) bpProblems.push(`${e.bk} work ${wid} 不存在`);
+  }
+  for (const b of backlog) {
+    if (bpIds.has(b.id)) continue;
+    if (b.status !== 'backlog' || b.ingested_works || b.ingested_coverage || b.ingested_note) bpProblems.push(`${b.id} 未列入 progress 但被写入入库字段`);
+  }
+  add('backlog:reconciliation', bpProblems.length === 0 && (backlogProgress.entries || []).length === 6 && bpIds.size === 6,
+    bpProblems.slice(0, 5).join('; ') || `${(backlogProgress.entries || []).length} 条已入库书目（${[...bpIds].join('、')}）与 corpus/backlog.books.jsonl 字段一致；其余 ${backlog.length - bpIds.size} 条保持 backlog`);
+
+  // 11.2 backlog 状态分布（corpus ↔ manifest ↔ kb-stats.md）
+  const blByStatus = tallyBy(backlog, (b) => b.status);
+  const statsMd = readText(path.join(GENERATED_DIR, 'kb-stats.md'));
+  const blStatusOk = backlog.every((b) => ['backlog', 'ingested'].includes(b.status))
+    && (blByStatus.ingested || 0) === 6
+    && stableStringify(manifest.counts.backlog_by_status) === stableStringify(blByStatus)
+    && manifest.counts.backlog_ingested === (blByStatus.ingested || 0)
+    && statsMd.includes(`ingested ${blByStatus.ingested || 0}`);
+  add('backlog:status-summary', blStatusOk, `状态分布 ${JSON.stringify(blByStatus)}（manifest 与 kb-stats.md 一致）`);
+
+  // 11.3 对校快照哈希（sources/open/collation，独立于 wikisource 34 页索引）
+  const collationIndex = readJson(path.join(SOURCES_DIR, 'open', 'collation', 'index.json'));
+  const colPages = collationIndex.pages || [];
+  const colProblems = [];
+  for (const p of colPages) {
+    const f = path.join(REPO_ROOT, p.file);
+    if (!fs.existsSync(f)) { colProblems.push(`${p.slug} 文件缺失`); continue; }
+    if (crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') !== p.sha256) colProblems.push(`${p.slug} sha256 不一致`);
+    if (!p.revid || !p.oldid_url) colProblems.push(`${p.slug} 缺 revid/oldid_url`);
+  }
+  const colHashOk = colPages.length === 5 && colProblems.length === 0
+    && wsIndex.pages.every((p) => !colPages.some((c) => c.slug === p.slug))
+    && inputPathSet.has('knowledge/sources/open/collation/index.json');
+  add('collation-snapshots:hash', colHashOk,
+    colProblems.slice(0, 4).join('; ') || `${colPages.length} 个对校快照 sha256 与 index 一致（revid ${colPages.map((p) => p.revid).join('/')}），独立于 wikisource ${wsIndex.pages.length} 页索引`);
+
+  // 11.4 对校记录（collations.json ↔ open-sources.json ↔ collation index）
+  const collationsDoc = readJson(path.join(KB_DIR, 'collations.json'));
+  const collationsList = collationsDoc.collations || [];
+  const colCheck = [];
+  const colIdsExpected = ['COL-001', 'COL-002', 'COL-003'];
+  if (stableStringify(collationsList.map((c) => c.id)) !== stableStringify(colIdsExpected)) colCheck.push(`collations 应为 COL-001..003（实为 ${collationsList.map((c) => c.id).join(',')}）`);
+  const openById = new Map(openResources.map((r) => [r.id, r]));
+  for (const c of collationsList) {
+    const s = c.stats || {};
+    if (c.replaced_main_text !== false) colCheck.push(`${c.id} replaced_main_text 非 false`);
+    if (!(c.work_ids || []).length || (c.work_ids || []).some((w) => !classicWorks.some((x) => x.id === w))) colCheck.push(`${c.id} work_ids 非法`);
+    if (s.matched !== (s.identical_after_norm || 0) + (s.differing || 0)) colCheck.push(`${c.id} matched≠全同+有异`);
+    if (!(s.matched > 0)) colCheck.push(`${c.id} 无对齐条目`);
+    if (!c.conclusion || c.conclusion.length < 20) colCheck.push(`${c.id} 缺 conclusion`);
+    if (!(c.snapshots || []).length) colCheck.push(`${c.id} 缺 snapshots`);
+    for (const sn of c.snapshots || []) {
+      const ip = colPages.find((p) => p.slug === sn.slug);
+      if (!ip) colCheck.push(`${c.id} 快照 ${sn.slug} 不在 collation index`);
+      else if (ip.revid !== sn.revid || ip.sha256 !== sn.sha256) colCheck.push(`${c.id} 快照 ${sn.slug} revid/sha256 与 index 不符`);
+    }
+    const or = openById.get(c.or_id);
+    if (!or) colCheck.push(`${c.id} or_id ${c.or_id} 不在开放资源登记`);
+    else {
+      if (or.collation_record !== c.id) colCheck.push(`${or.id} collation_record≠${c.id}`);
+      if (or.status !== 'evaluated-not-adopted') colCheck.push(`${or.id} status=${or.status}（应为 evaluated-not-adopted）`);
+    }
+  }
+  for (const r of openResources) {
+    if (r.collation_record && !collationsList.some((c) => c.id === r.collation_record && c.or_id === r.id)) colCheck.push(`${r.id} collation_record ${r.collation_record} 无效`);
+  }
+  add('collations:valid', colCheck.length === 0 && manifest.counts.collations_total === collationsList.length,
+    colCheck.slice(0, 5).join('; ') || `${collationsList.length} 条对校（${collationsList.map((c) => `${c.id}:${c.or_id}:${c.stats.matched}对齐/${c.stats.differing}有异`).join('；')}），不替换主本；OR 状态 evaluated-not-adopted`);
+
+  // 11.5 古画图像元数据登记（image-sources.json）
+  const imageSourcesDoc = readJson(path.join(KB_DIR, 'image-sources.json'));
+  const imgEntries = imageSourcesDoc.entries || [];
+  const imgProblems = [];
+  const expImgIds = ['IMG-001', 'IMG-002', 'IMG-003', 'IMG-004', 'IMG-005'];
+  if (stableStringify(imgEntries.map((e) => e.id)) !== stableStringify(expImgIds)) imgProblems.push('IMG id 应为 IMG-001..005');
+  const backlogIds = new Set(backlog.map((b) => b.id));
+  for (const [i, e] of imgEntries.entries()) {
+    const expBk = `BK-0${33 + i}`;
+    if (e.bk !== expBk) imgProblems.push(`${e.id} bk=${e.bk}（应 ${expBk}）`);
+    if (!backlogIds.has(e.bk)) imgProblems.push(`${e.id} bk=${e.bk} 不在 backlog`);
+    for (const f of ['title', 'artist', 'date', 'medium', 'original_copyright', 'digital_reuse']) {
+      if (!e[f] || String(e[f]).trim().length < 2) imgProblems.push(`${e.id} 缺 ${f}`);
+    }
+    if (!Array.isArray(e.holdings) || !e.holdings.length || e.holdings.some((h) => !h.institution || !h.collection)) imgProblems.push(`${e.id} holdings 不完整`);
+    if (!Array.isArray(e.urls) || !e.urls.length || e.urls.some((u) => !/^https:\/\//.test(u))) imgProblems.push(`${e.id} urls 非法`);
+    if (e.image_downloaded !== false) imgProblems.push(`${e.id} image_downloaded 应为 false`);
+  }
+  const imgOk = imgProblems.length === 0 && imgEntries.length === 5
+    && typeof imageSourcesDoc.verification_note === 'string' && imageSourcesDoc.verification_note.length > 10
+    && manifest.counts.image_sources_total === imgEntries.length;
+  add('image-sources:valid', imgOk, imgProblems.slice(0, 5).join('; ') || `${imgEntries.length} 条古画元数据登记（BK-033～BK-037），均 image_downloaded=false、含未联网复核说明`);
+
+  // 11.6 拆解映射表（anatomy-map.json）：6 层 / 4 构件 / 形制（ElementKind）
+  const ANATOMY_LAYERS = ['terrain', 'rockery', 'walls', 'corridors', 'buildings', 'flora'];
+  const ANATOMY_PARTS = ['roof', 'timber', 'lattice', 'foundation'];
+  const ELEMENT_KINDS = ['hall_main', 'hall_mandarin', 'study', 'pavilion_hex', 'pavilion_square', 'pavilion_fan', 'pavilion_half', 'tower', 'waterside_lounge', 'stone_boat',
+    'corridor_straight', 'corridor_corner', 'corridor_water', 'bridge_zigzag', 'bridge_arch', 'stepping_stones', 'wall_white', 'gate_moon', 'gate_begonia', 'wall_lattice',
+    'rock_taihu_peak', 'rock_yellow_hill', 'rock_cave', 'rock_scatter', 'tree_pine', 'tree_willow', 'tree_maple', 'bamboo_grove', 'tree_plum', 'tree_magnolia',
+    'tree_osmanthus', 'plant_banana', 'lotus_pond', 'lantern_stone', 'stone_table'];
+  const TYPOLOGY_KINDS = ['hall_main', 'hall_mandarin', 'study', 'pavilion_hex', 'pavilion_fan', 'tower', 'waterside_lounge', 'stone_boat', 'corridor_water', 'bridge_zigzag', 'gate_moon'];
+  const RELATIONS = ['direct', 'related'];
+  const anatomyMapDoc = readJson(path.join(KB_DIR, 'anatomy-map.json'));
+  const anProblems = [];
+  let anAnchorCount = 0;
+  const checkRefGroup = (label, grouped, allowedKeys) => {
+    for (const [k, refs] of Object.entries(grouped || {})) {
+      if (allowedKeys && !allowedKeys.includes(k)) anProblems.push(`${label} 非法键 ${k}`);
+      if (!Array.isArray(refs) || !refs.length) { anProblems.push(`${label}.${k} 空`); continue; }
+      const seen = new Set();
+      for (const r of refs) {
+        anAnchorCount += 1;
+        if (!allCorpusIds.has(r.id)) anProblems.push(`${label}.${k}→${r.id} 不存在`);
+        if (seen.has(r.id)) anProblems.push(`${label}.${k} 重复 ${r.id}`);
+        seen.add(r.id);
+        if (!RELATIONS.includes(r.relation)) anProblems.push(`${label}.${k}→${r.id} relation=${r.relation}`);
+        if (!r.note || r.note.trim().length < 4) anProblems.push(`${label}.${k}→${r.id} 缺 note`);
+        if (r.relation === 'related' && !/相关|非专述|批评/.test(r.note)) anProblems.push(`${label}.${k}→${r.id} related 缺「相关」说明`);
+      }
+    }
+  };
+  checkRefGroup('layers', anatomyMapDoc.layers, ANATOMY_LAYERS);
+  checkRefGroup('parts', anatomyMapDoc.parts, ANATOMY_PARTS);
+  checkRefGroup('kinds', anatomyMapDoc.kinds, ELEMENT_KINDS);
+  if (stableStringify(Object.keys(anatomyMapDoc.layers || {}).sort()) !== stableStringify([...ANATOMY_LAYERS].sort())) anProblems.push('layers 未覆盖 6 层');
+  if (stableStringify(Object.keys(anatomyMapDoc.parts || {}).sort()) !== stableStringify([...ANATOMY_PARTS].sort())) anProblems.push('parts 未覆盖 4 构件');
+  const mappedKinds = Object.keys(anatomyMapDoc.kinds || {});
+  if (mappedKinds.length < 30) anProblems.push(`kinds 仅映射 ${mappedKinds.length} 个（应 ≥30）`);
+  const typoMissing = TYPOLOGY_KINDS.filter((k) => !mappedKinds.includes(k));
+  if (typoMissing.join(',') !== 'stone_boat') anProblems.push(`ARCHITECTURE_TYPOLOGIES 未映射项应仅 stone_boat（实为 ${typoMissing.join(',') || '无'}）`);
+  const anCountsOk = manifest.counts.anatomy_map_layers === Object.keys(anatomyMapDoc.layers || {}).length
+    && manifest.counts.anatomy_map_parts === Object.keys(anatomyMapDoc.parts || {}).length
+    && manifest.counts.anatomy_map_kinds === mappedKinds.length
+    && manifest.counts.anatomy_map_anchors === anAnchorCount;
+  add('anatomy-map:valid', anProblems.length === 0 && anCountsOk,
+    anProblems.slice(0, 5).join('; ') || `6 层 / 4 构件 / ${mappedKinds.length} 形制，锚点 ${anAnchorCount} 条全部可解析；11 形制中 10 个有锚点（stone_boat 石舫无原典锚点未映射）`);
+
+  // 11.7 纹样铺地锚点（design-motifs.json ↔ LATTICE_MOTIFS / PAVING_PATTERNS）
+  const LATTICE_IDS = ['lattice-ice-crack', 'lattice-begonia', 'lattice-swastika', 'lattice-octagonal', 'lattice-rhombus', 'lattice-ruyi', 'lattice-plum', 'lattice-fan', 'lattice-vase', 'lattice-bamboo'];
+  const PAVING_IDS = ['paving-ice-crack', 'paving-crane-deer', 'paving-begonia', 'paving-bubujin', 'paving-coins', 'paving-mat-weave', 'paving-herringbone'];
+  const designMotifsDoc = readJson(path.join(KB_DIR, 'design-motifs.json'));
+  const dmProblems = [];
+  const dmCheck = (label, grouped, expectedIds) => {
+    if (stableStringify(Object.keys(grouped || {}).sort()) !== stableStringify([...expectedIds].sort())) dmProblems.push(`${label} 键与 compendium 不一致`);
+    for (const [k, refs] of Object.entries(grouped || {})) {
+      if (!expectedIds.includes(k)) continue;
+      if (!Array.isArray(refs) || !refs.length) { dmProblems.push(`${label}.${k} 空`); continue; }
+      for (const r of refs) {
+        if (!allCorpusIds.has(r.id)) dmProblems.push(`${label}.${k}→${r.id} 不存在`);
+        if (!RELATIONS.includes(r.relation)) dmProblems.push(`${label}.${k}→${r.id} relation=${r.relation}`);
+        if (!r.note || r.note.trim().length < 4) dmProblems.push(`${label}.${k}→${r.id} 缺 note`);
+        if (r.relation === 'related' && !/相关|非专述|批评/.test(r.note)) dmProblems.push(`${label}.${k}→${r.id} related 缺「相关」说明`);
+      }
+    }
+  };
+  dmCheck('lattice', designMotifsDoc.lattice, LATTICE_IDS);
+  dmCheck('paving', designMotifsDoc.paving, PAVING_IDS);
+  const sq = designMotifsDoc.studio_quotes || [];
+  if (sq.length !== 2) dmProblems.push(`studio_quotes 应为 2 条（实为 ${sq.length}）`);
+  for (const q of sq) {
+    if (!allCorpusIds.has(q.entry_id)) dmProblems.push(`studio_quotes→${q.entry_id} 不存在`);
+    else if (!paraIds.has(q.entry_id)) dmProblems.push(`studio_quotes→${q.entry_id} 非《园冶》原文段`);
+    if (!q.note || q.note.trim().length < 4) dmProblems.push(`studio_quotes ${q.entry_id} 缺 note`);
+  }
+  const dmCountsOk = manifest.counts.design_motif_lattice === Object.keys(designMotifsDoc.lattice || {}).length
+    && manifest.counts.design_motif_paving === Object.keys(designMotifsDoc.paving || {}).length
+    && manifest.counts.design_motif_studio_quotes === sq.length;
+  add('design-motifs:valid', dmProblems.length === 0 && dmCountsOk,
+    dmProblems.slice(0, 5).join('; ') || `${Object.keys(designMotifsDoc.lattice || {}).length} 漏窗 / ${Object.keys(designMotifsDoc.paving || {}).length} 铺地锚点全部可解析（related 均带「相关」说明）；工坊评语 ${sq.length} 条引已核《园冶》原文段`);
+
+  // 11.8 机位引文出处（poetic-quote-sources.json）：扫描记录一致，且仅可核命中者方可登记
+  const poeticQuoteSourcesDoc = readJson(path.join(KB_DIR, 'poetic-quote-sources.json'));
+  const pqEntries = poeticQuoteSourcesDoc.entries || [];
+  const pqScan = poeticQuoteSourcesDoc.scan_record || {};
+  const pqProblems = [];
+  for (const [k, exp] of [['viewpoints_total', 437], ['quotes_with_poeticQuote', 386], ['unique_quotes', 381], ['quotes_scanned', 386], ['exact_substring_hits', 0], ['longest_common_substring_min_chars', 0]]) {
+    if (pqScan[k] !== exp) pqProblems.push(`scan_record.${k}=${pqScan[k]}（应 ${exp}）`);
+  }
+  if (pqScan.quotes_scanned !== pqScan.quotes_with_poeticQuote) pqProblems.push('quotes_scanned 与 quotes_with_poeticQuote 不一致');
+  if (pqScan.exact_substring_hits === 0 && pqEntries.length !== 0) pqProblems.push('0 命中但 entries 非空');
+  for (const e of pqEntries) {
+    if (!e.quote || !e.entry_id) { pqProblems.push('entry 缺 quote/entry_id'); continue; }
+    if (!allCorpusIds.has(e.entry_id)) { pqProblems.push(`entry→${e.entry_id} 不存在`); continue; }
+    const nq = normCjk(e.quote);
+    if (nq.length < 2) pqProblems.push(`quote 不足 2 字：${e.quote}`);
+    else if (!normCjk(corpusTextById.get(e.entry_id) || '').includes(nq)) pqProblems.push(`quote 未逐字命中 ${e.entry_id}：${e.quote}`);
+  }
+  const pqOk = pqProblems.length === 0 && manifest.counts.poetic_quote_sources_entries === pqEntries.length;
+  add('poetic-quote-sources:valid', pqOk,
+    pqProblems.slice(0, 5).join('; ') || `scan_record 一致（${pqScan.viewpoints_total} 机位 / ${pqScan.quotes_scanned} 条引文 / 唯一 ${pqScan.unique_quotes} / 逐字命中 ${pqScan.exact_substring_hits}）；登记 ${pqEntries.length} 条（仅可核命中者可登记）`);
+
+  // 11.9 manifest：M3 输入/快照登记
+  const needInputsM3 = [
+    'knowledge/kb/backlog-progress.json', 'knowledge/kb/collations.json', 'knowledge/kb/image-sources.json',
+    'knowledge/kb/anatomy-map.json', 'knowledge/kb/design-motifs.json', 'knowledge/kb/poetic-quote-sources.json',
+    'knowledge/sources/open/collation/index.json',
+  ];
+  const needOutputsM3 = ['knowledge/kb/corpus/backlog.books.jsonl', 'knowledge/kb/generated/kb-stats.md', 'knowledge/kb/generated/open-registry.md'];
+  const missM3 = [...needInputsM3.filter((p) => !inputPathSet.has(p)), ...needOutputsM3.filter((p) => !outPaths.has(p))];
+  const collTxtInManifest = colPages.every((p) => inputPathSet.has(p.file));
+  add('manifest:m3-inputs', missM3.length === 0 && collTxtInManifest && manifest.kb_version === KB_VERSION && manifest.kb_version === '2.4.0-phase3',
+    missM3.length ? `缺：${missM3.join(', ')}` : `6 个新输入 + collation 快照 ${colPages.length} 页已登记（kb_version ${manifest.kb_version}）`);
 
   const failed = checks.filter((x) => !x.ok);
   return { ok: failed.length === 0, passed: checks.length - failed.length, total: checks.length, checks };

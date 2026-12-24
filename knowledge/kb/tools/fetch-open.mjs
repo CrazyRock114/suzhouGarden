@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// knowledge/kb/tools/fetch-open.mjs — 抓取开放来源快照（维基文库 Wikisource 文本 + Wikidata 园林实体）
-// 用法：node knowledge/kb/tools/fetch-open.mjs [--only=wikisource|wikidata] [--force]
+// knowledge/kb/tools/fetch-open.mjs — 抓取开放来源快照（维基文库 Wikisource 文本 + Wikidata 园林实体 + 对校快照）
+// 用法：node knowledge/kb/tools/fetch-open.mjs [--only=wikisource|skchar|wikidata|collation] [--force]
 //
 // 说明：
 //   - 本脚本是知识库唯一联网的抓取工具；build/audit 均离线读取本脚本产出的快照与索引。
@@ -8,6 +8,9 @@
 //   - 维基文库对匿名 API 调用限流严格（短间隔会返回纯文本 "You are making too many requests to the API."），
 //     因此按批（默认 6 页/请求）抓取并保持 ≥6s 间隔，失败时指数退避重试。
 //   - 只抓取公有领域古籍（PD-old）的转录文本；维基文库转录部分以 CC BY-SA 4.0 授权，古籍原文本身属公有领域。
+//   - 对校快照（--only=collation）与已入库语料快照分开存放于 knowledge/sources/open/collation/：
+//     用 action=parse（oldid 固定修订版）取渲染后的纯文本，供 knowledge/kb/tools/collate-open.mjs 离线对校；
+//     不进入 wikisource/index.json（那里是已入库 12 部作品的 34 页 wikitext 快照）。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,6 +81,19 @@ export const WIKIDATA_GARDENS = [
   { qid: 'Q3372384', expected: '耦园' },
   { qid: 'Q2459376', expected: '退思园' },
 ];
+
+/** 对校快照页面清单（OR-003/OR-004/OR-005；四庫全書本 / 震川先生集卷十五） */
+export const COLLATION_PAGES = [
+  { slug: 'collation-yunlinshipu-siku-01', or_id: 'OR-003', group: 'yunlinshipu-siku', volume: '卷上', title: '雲林石譜 (四庫全書本)/卷上' },
+  { slug: 'collation-yunlinshipu-siku-02', or_id: 'OR-003', group: 'yunlinshipu-siku', volume: '卷中', title: '雲林石譜 (四庫全書本)/卷中' },
+  { slug: 'collation-yunlinshipu-siku-03', or_id: 'OR-003', group: 'yunlinshipu-siku', volume: '卷下', title: '雲林石譜 (四庫全書本)/卷下' },
+  { slug: 'collation-luoyang-mingyuanji-siku', or_id: 'OR-004', group: 'luoyang-mingyuanji-siku', title: '洛陽名園記 (四庫全書本)' },
+  { slug: 'collation-zhenchuan-15', or_id: 'OR-005', group: 'zhenchuan-15', title: '震川先生集/卷十五' },
+];
+
+const COLLATION_DIR = path.join(OPEN_DIR, 'collation');
+const COLLATION_INDEX = path.join(COLLATION_DIR, 'index.json');
+const COLLATION_DATE = '2026-12-25';
 
 // ───────────────────────── 工具 ─────────────────────────
 
@@ -321,6 +337,118 @@ async function fetchWikidata({ force = false } = {}) {
   return doc;
 }
 
+// ───────────────────────── 对校快照（action=parse 渲染纯文本） ─────────────────────────
+
+/** HTML → 纯文本：SK anchor 标题转独立行；<br>/块级闭合转换行；去 style/script/零宽字符；逐行 trim 去空行 */
+export function htmlToPlainText(html) {
+  let s = String(html || '');
+  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  s = s.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  // 四庫全書本用 {{SK anchor|X}} 标记小标题，渲染为 <span id="X"><a href="#X">X</a></span> → 独立行
+  s = s.replace(/<span id="([^"]+)"><a href="#[^"]+">([^<]+)<\/a><\/span>/g, '\n$2\n');
+  s = s.replace(/<h([1-6])[^>]*>/gi, '\n');
+  s = s.replace(/<\/h[1-6]>/gi, '\n');
+  s = s.replace(/<br\s*\/?>/gi, '\n');
+  s = s.replace(/<\/(p|div|li|tr|blockquote|poem|dd|dt)>/gi, '\n');
+  s = s.replace(/<[^>]+>/g, '');
+  s = s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  s = s.replace(/&#x([0-9a-f]+);/gi, (_, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch { return ''; } });
+  s = s.replace(/&#(\d+);/g, (_, d) => { try { return String.fromCodePoint(Number(d)); } catch { return ''; } });
+  s = s.replace(/[\u200b-\u200f\u2028\u2029\ufeff]/g, '');
+  return s.split('\n').map((l) => l.replace(/[ \t\u3000]+/g, ' ').trim()).filter((l) => l.length > 0).join('\n') + '\n';
+}
+
+async function fetchCollation({ force = false, gapMs = 6500 } = {}) {
+  ensureDir(COLLATION_DIR);
+  let index = {
+    schema_version: '1.0.0', fetched: COLLATION_DATE, source: 'zh.wikisource.org', pages: [],
+  };
+  if (fs.existsSync(COLLATION_INDEX) && !force) index = readJson(COLLATION_INDEX);
+  const known = new Map((index.pages || []).map((p) => [p.slug, p]));
+  const todo = COLLATION_PAGES.filter((p) => {
+    const k = known.get(p.slug);
+    return force || !k || !fs.existsSync(path.join(COLLATION_DIR, `${p.slug}.txt`));
+  });
+  console.log(`对校快照：共 ${COLLATION_PAGES.length} 页，已有 ${COLLATION_PAGES.length - todo.length} 页，待抓 ${todo.length} 页`);
+  if (!todo.length) return index;
+
+  // 1) 一次批量查询取 revid / timestamp / pageid / categories（用于 pin oldid）
+  const metaUrl = new URL('https://zh.wikisource.org/w/api.php');
+  const metaParams = {
+    action: 'query',
+    titles: todo.map((p) => p.title).join('|'),
+    prop: 'revisions|categories|info',
+    rvprop: 'ids|timestamp|sha1|size',
+    cllimit: 'max',
+    inprop: 'url',
+    redirects: '1',
+    formatversion: '2',
+    format: 'json',
+  };
+  for (const [k, v] of Object.entries(metaParams)) metaUrl.searchParams.set(k, v);
+  const meta = await fetchJson(metaUrl, { label: '对校元数据' });
+  const byTitle = new Map();
+  for (const p of meta.query?.pages || []) byTitle.set(p.title, p);
+  const remap = new Map();
+  for (const n of meta.query?.normalized || []) remap.set(n.from, n.to);
+  for (const r of meta.query?.redirects || []) remap.set(r.from, r.to);
+
+  for (let i = 0; i < todo.length; i++) {
+    const spec = todo[i];
+    let t = spec.title;
+    for (let hop = 0; hop < 3 && remap.has(t); hop++) t = remap.get(t);
+    const p = byTitle.get(t) || byTitle.get(spec.title);
+    const rev = p?.revisions?.[0];
+    if (!p || !rev) { console.error(`  ✗ 找不到页面或修订记录：${spec.title}`); continue; }
+    if (i > 0) await sleep(gapMs);
+    // 2) action=parse 以 oldid 固定修订，取渲染后的 HTML 再转纯文本
+    const parseUrl = new URL('https://zh.wikisource.org/w/api.php');
+    for (const [k, v] of Object.entries({
+      action: 'parse', oldid: String(rev.revid), prop: 'text', disablelimitreport: '1', disableeditsection: '1', formatversion: '2', format: 'json',
+    })) parseUrl.searchParams.set(k, v);
+    const parsed = await fetchJson(parseUrl, { label: `parse ${spec.slug}` });
+    const rawText = parsed.parse?.text;
+    const html = typeof rawText === 'string' ? rawText : (rawText?.['*'] || '');
+    if (!html) { console.error(`  ✗ ${spec.slug}：parse 无 text`); continue; }
+    const text = htmlToPlainText(html);
+    const file = path.join(COLLATION_DIR, `${spec.slug}.txt`);
+    fs.writeFileSync(file, text, 'utf8');
+    const entry = {
+      slug: spec.slug,
+      or_id: spec.or_id,
+      group: spec.group,
+      ...(spec.volume ? { volume: spec.volume } : {}),
+      title: p.title,
+      requested_title: spec.title,
+      pageid: p.pageid,
+      revid: rev.revid,
+      timestamp: rev.timestamp,
+      rendered_chars: text.length,
+      rendered_bytes: Buffer.byteLength(text, 'utf8'),
+      sha256: sha256(Buffer.from(text, 'utf8')),
+      file: `knowledge/sources/open/collation/${spec.slug}.txt`,
+      url: p.fullurl || pageUrl(p.title),
+      oldid_url: `https://zh.wikisource.org/w/index.php?oldid=${rev.revid}`,
+      extract: 'action=parse&prop=text&oldid 渲染后经 htmlToPlainText() 转纯文本（SK anchor 标题为独立行；<br>/块级转行；去零宽字符）',
+      categories: (p.categories || []).map((c) => c.title).sort(),
+      license: 'public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)',
+    };
+    const idx = index.pages.findIndex((x) => x.slug === spec.slug);
+    if (idx >= 0) index.pages[idx] = entry; else index.pages.push(entry);
+    console.log(`  ✓ ${spec.slug} rev ${rev.revid} → ${entry.rendered_chars} 字 / ${entry.rendered_bytes}B`);
+  }
+
+  const order = new Map(COLLATION_PAGES.map((p, i) => [p.slug, i]));
+  index.pages.sort((a, b) => (order.get(a.slug) ?? 999) - (order.get(b.slug) ?? 999));
+  index.fetched = COLLATION_DATE;
+  index.page_count = index.pages.length;
+  index.note = 'OR-003/OR-004/OR-005 對校快照（四庫全書本 / 震川先生集卷十五）：非已入庫語料快照，獨立存放，供 collate-open.mjs 離線對校；不替換主本。';
+  index.license_note = '维基文库文本页面的转录部分以 CC BY-SA 4.0 授权；所录古籍原文本身属公有领域（PD-old）。快照为 action=parse 以 oldid 固定修订后的渲染纯文本，逐页记录 revid / timestamp / 本地 sha256。';
+  writeJson(COLLATION_INDEX, index);
+  console.log(`对校快照索引写入 ${rel(COLLATION_INDEX)}：${index.pages.length} 页`);
+  return index;
+}
+
 // ───────────────────────── CLI ─────────────────────────
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
@@ -330,4 +458,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   if (!only || only === 'wikisource') await fetchWikisource({ force });
   if (!only || only === 'skchar') await fetchSkcharMap({ force });
   if (!only || only === 'wikidata') await fetchWikidata({ force });
+  if (!only || only === 'collation') await fetchCollation({ force });
 }

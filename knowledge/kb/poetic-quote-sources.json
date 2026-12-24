@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "description": "F3b 机位导览 poeticQuote 的古典出处登记（人工维护，仅登记可核命中）。命中判定：所引文字经繁简/标点归一（normCjk）后须为 KB 原文条目（《园冶》原文段或开放典籍原文段）的子串；不满足者不得登记，也不得在 UI 显示出处。",
+  "match_rule": "normCjk(quote) 是 KB 原文条目（yuanye.paragraphs.original_clean 或 classics.entries.paragraphs）归一化文本的子串；长度不足 2 字的引文不参与匹配。",
+  "scan_record": {
+    "scanned_on": "2026-12-25",
+    "source": "src/data/gardens*.ts + src/engine/blueprints*.ts（经 generateBlueprintForGarden 生成 108 园蓝图）",
+    "viewpoints_total": 437,
+    "quotes_with_poeticQuote": 386,
+    "unique_quotes": 381,
+    "quotes_scanned": 386,
+    "exact_substring_hits": 0,
+    "longest_common_substring_min_chars": 0,
+    "note": "三期调研报告 2026-12-22 口径为 329 机位/307 条 poeticQuote；本轮按当前代码重新生成 108 园蓝图重数为 437 机位/386 条（唯一引文 381 条）。逐条与 KB 原文（170 段 + 715 条）归一化比对：0 条为逐字子串；另以 5 字滑窗做最长公共子串检查，386 条全部 < 5 字（实测 0 条命中）。因此本轮不登记任何机位出处，GardenExperienceView 仅保留映射读取钩子（未命中不渲染）。"
+  },
+  "entries": []
+}

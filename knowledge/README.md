@@ -8,6 +8,8 @@
 
 **v2.3 三期·融合与校核（2026-12-22/23）新增**：M1 建立引文核验登记 `citations.json`（47 条 compendium 引文型字段，`CIT-*`，逐条复算 verbatim / partial / adapted / editorial / unresolved）、园名别名表 `garden-aliases.json`（62 条别名 / 50 园 + 误配排除）与字面提及索引、导出层 `src/data/kb.generated.ts`（`kb:export`，`--check` 逐字节校验）；M2 增补开放典籍 4 部 138 条（《履園叢話》卷二十 LYCH 57 条 / 《浮生六記》卷二・卷四 FSLJ 59 条 / 《瓶史》PS 13 条 / 《瓶花譜》PH 9 条），修复 parse-open 将 `-{云}-` 整段删除的丢字 bug（回补 13 字），新增 7 条园名误配排除 + 3 条景点误配排除（园名排除 20 条 / 景点排除 6 条），并为未校勘原典（`Textquality 0%/25%`）增加 work/条目 `verification: B` 约定与审计项。版本号 `KB_VERSION = 2.3.0-phase3`；`schema_version` 保持 `2.0.0`（仅向后兼容新增）。详见 [`kb/README.md`](./kb/README.md) 与 [`kb/schema/kb-schema.md`](./kb/schema/kb-schema.md)。
 
+**v2.4 三期 M3·收尾与视图映射（2026-12-25）新增**：修复 M2 提交损坏的 `kb-schema.md`（重复副本 12 次 → 单一文档，加 `schema:single-doc` 审计）；拓展书目对账 `backlog-progress.json`（6 条已入库：BK-001/002/006/009/010/013，build 回写 `corpus/backlog.books.jsonl`）；OR-003/004/005 对校快照 `sources/open/collation/`（5 页，独立于 34 页 wikisource 索引）+ `collations.json`（COL-001/002/003，只登记不替换主本，OR 转 `evaluated-not-adopted`）；古画元数据登记 `image-sources.json`（IMG-001..005 ↔ BK-033..037，不下载图像、未联网复核）；F3/F4 视图映射 `anatomy-map.json`（6 层/4 构件/31 形制/126 锚点）、`design-motifs.json`（漏窗 10/铺地 7/评语 2）、`poetic-quote-sources.json`（437 机位/386 条/逐字命中 0，`entries: []`）；二批源评估 `source-evaluations.md`（9 部均不入库）；第二导出层 `src/data/kb.views.generated.ts`（76,420 B）；修复 `LICENSES.md` 旧机器路径；审计 76 → **86 项**。版本号 `KB_VERSION = 2.4.0-phase3`；`schema_version` 保持 `2.0.0`。详见 [`kb/README.md`](./kb/README.md)。
+
 ---
 
 ## 一、知识库总索引（Master Index）
@@ -20,7 +22,7 @@
 | [`sources/general/`](./sources/general/) | 中国园林总论层：`overview.md`（可读综述）与 `entries.json`（16 条 `CNG-001`–`CNG-016`：四类园林、地域流派、江南特征、苏州历史脉络、UNESCO 九园、108 园四批、造园要素、造园思想、借景、造景十二法、晚明典籍、香山帮、园主精神、花木、文献） | 原创汇编条目，逐条标 `verified`/`framework` 与来源 | 本库原创汇编 | museum、immersion、anatomy、workshop、compendium、dossier |
 | [`sources/yuanye-chongqing/`](./sources/yuanye-chongqing/) | 重庆出版社出版《园冶》现代版本的版本核考、书目元数据、目录与原创笔记 | 现代译注本版本辨析与原创笔记 | **受版权保护**（仅书目、目录、自写笔记） | museum、workshop |
 | [`sources/open/`](./sources/open/README.md) | **开放典籍层（二期 + 三期 M2）**：维基文库（中文）12 部公有领域古籍全文——文震亨《長物志》12 卷 277 条、李漁《閑情偶寄》居室部/種植部 10 篇 110 条、杜綰《雲林石譜》118 条、李格非《洛陽名園記》23 条、周密《吳興園林記》36 条、蘇舜欽《滄浪亭記》4 条、歸有光《滄浪亭記》2 条、鍾惺《梅花墅記》7 条、錢泳《履園叢話》卷二十〈園林〉57 条、沈復《浮生六記》卷二/卷四 59 条、袁宏道《瓶史》13 条、張謙德《瓶花譜》9 条（共 34 页 / 715 条 / 纯汉字 103446）；原始快照 `wikisource/*.wikitext` + `index.json`（revid/sha256）+ `skchar-map.json`、解析数据 `classics.json`、Wikidata 九园实体 `wikidata-gardens.json` | 公有领域古籍全文（维基文库转录）+ 抓取元数据 | 古籍原文公有领域（PD-old）；维基文库转录文本 CC BY-SA 4.0；逐页记录 revid/oldid；未校勘作品（《履園叢話》卷二十）标 `verification: B` | museum、immersion、anatomy、workshop、compendium、dossier |
-| [`kb/`](./kb/README.md) | **知识库 v2 引擎（2.3.0-phase3）**：本体 `ontology.json`（19 命名空间）、来源 `sources.json`（31 条）、开放资源登记 `open-sources.json`（19 项 `OR-*`）、引文核验 `citations.json`（47 条 `CIT-*`）、园名别名 `garden-aliases.json`（62 条别名 + 20 条园名排除 + 6 条景点排除）、模块映射 `modules.json`、语料 `corpus/*.jsonl`（11 个）、索引 `index/*.json`、生成物 `generated/`（5 个）、清单 `manifest.json`、模式 `schema/kb-schema.md`、工具 `tools/{lib,fetch-open,parse-open,build,audit,export,kb}.mjs` | 机器可读语料/索引 + 工具 | 语料按来源分层，见各记录 `copyright_status` / `copyright` | 全模块 |
+| [`kb/`](./kb/README.md) | **知识库 v2 引擎（2.4.0-phase3）**：本体 `ontology.json`（19 命名空间）、来源 `sources.json`（31 条）、开放资源登记 `open-sources.json`（19 项 `OR-*`）、引文核验 `citations.json`（47 条 `CIT-*`）、园名别名 `garden-aliases.json`（62 条别名 + 20 条园名排除 + 6 条景点排除）、M3 对账/对校/古画/映射/评估 `backlog-progress.json` / `collations.json` / `image-sources.json` / `anatomy-map.json` / `design-motifs.json` / `poetic-quote-sources.json` / `source-evaluations.md`、模块映射 `modules.json`、语料 `corpus/*.jsonl`（11 个）、索引 `index/*.json`、生成物 `generated/`（6 个）、清单 `manifest.json`、模式 `schema/kb-schema.md`、工具 `tools/{lib,fetch-open,parse-open,collate-open,build,audit,export,kb}.mjs` | 机器可读语料/索引 + 工具 + 两份前端导出层 | 语料按来源分层，见各记录 `copyright_status` / `copyright` | 全模块 |
 | [`reading-list.md`](./reading-list.md) | 拓展书目与后续入库清单（41 条，S/A/B 分级，六大类 + 入库路线图） | 核验书目与路线图 | 本库原创书目评述 | 全模块规划；已结构化为 `kb/corpus/backlog.books.jsonl`（`BK-*`） |
 | [`_private/`](./_private/README.md) | 本机私人研读区（可存放合法自有的纸书扫描/电子文献供本机研读与索引） | 本机私有资料（仓库仅留说明文档） | **不提交、不公开、不部署**（根 `.gitignore` 排除） | 本机研读辅助 |
 
@@ -41,21 +43,28 @@ knowledge/
 ├── reading-list.md                 # 41 条 S/A/B 分级拓展书目（→ BK-001..041）
 ├── _private/
 │   └── README.md                   # 本地私人研读区说明（目录内其余文件被 .gitignore 忽略）
-├── kb/                             # ── 知识库 v2 引擎（2.3.0-phase3）──
+├── kb/                             # ── 知识库 v2 引擎（2.4.0-phase3）──
 │   ├── README.md                   # 引擎用法与维护契约
 │   ├── ontology.json               # 19 个命名空间 / 20 条关系 / 模块码 / 核验层级
 │   ├── sources.json                # 31 个来源登记（一期 19 + 二期维基文库 ws-* 8 + 三期 M2 ws-* 4）
-│   ├── open-sources.json           # 19 项开放资源登记（OR-001..019，四态 + 九值 license_class）
+│   ├── open-sources.json           # 19 项开放资源登记（OR-001..019，四态 + 九值 license_class；M3 起 ingested 2 / evaluated-not-adopted 6 / linked 11）
 │   ├── citations.json              # 引文核验登记（47 条 CIT-*）
 │   ├── garden-aliases.json         # 园名别名表（62 条别名 / 50 园 + 20 条园名排除 + 6 条景点排除）
+│   ├── backlog-progress.json       # M3 拓展书目入库对账（6 条已入库）
+│   ├── collations.json             # M3 对校记录 COL-001..003（OR-003/004/005，只登记不替换主本）
+│   ├── image-sources.json          # M3 古画元数据登记 IMG-001..005 ↔ BK-033..037（不下载图像）
+│   ├── anatomy-map.json            # M3 拆解映射（6 层 / 4 构件 / 31 形制 / 126 锚点）
+│   ├── design-motifs.json          # M3 纹样铺地锚点（漏窗 10 / 铺地 7）+ 工坊评语 2 条
+│   ├── poetic-quote-sources.json   # M3 机位 poeticQuote 只读扫描（437/386/381，逐字命中 0，entries: []）
+│   ├── source-evaluations.md       # M3 二批开放典籍源评估（9 部，均不入库）
 │   ├── modules.json                # 6 模块 ↔ KB 输入 / 视图 / 数据文件 / 升级钩子 + open_sources
-│   ├── manifest.json               # 计数 + 输入(77)/输出(21) sha256（无时间戳，确定性）
-│   ├── schema/kb-schema.md         # 数据模式
-│   ├── tools/{lib,fetch-open,parse-open,build,audit,export,kb}.mjs   # 零依赖 Node 工具（仅 fetch-open 联网）
+│   ├── manifest.json               # 计数 + 输入(89)/输出(21) sha256（无时间戳，确定性）
+│   ├── schema/kb-schema.md         # 数据模式（单一文档，kb-schema 2.0.0 · KB 2.4.0-phase3）
+│   ├── tools/{lib,fetch-open,parse-open,collate-open,build,audit,export,kb}.mjs   # 零依赖 Node 工具（仅 fetch-open 联网）
 │   ├── corpus/                     # 11 个 JSONL：yuanye.{chapters,paragraphs,glossary,figures}、
 │   │                               #   yuandao.sections、general.entries、backlog.books、gardens、
 │   │                               #   classics.{works,entries}、open.resources
-│   ├── index/                      # search.json（1484 文档 / 93977 词项）、crossrefs.json、gardens.json、citations.json
+│   ├── index/                      # search.json（1484 文档 / 94039 词项）、crossrefs.json、gardens.json、citations.json
 │   └── generated/                  # kb-stats.md、yuandao.coverage.{md,json}、classics.catalog.md、open-registry.md、citations.report.md
 └── sources/
     ├── yuanye/                     # 《园冶》全本（公有领域）
@@ -94,7 +103,7 @@ knowledge/
 
 ```bash
 npm run kb:build      # 构建：sources + classics.json + open-sources.json → corpus/index/generated/manifest
-npm run kb:audit      # 审计：76 项，必须 PASS
+npm run kb:audit      # 审计：86 项，必须 PASS
 npm run kb:stats      # 统计快照
 npm run kb:search -- 借景   # 检索（或直接 node knowledge/kb/tools/kb.mjs search 借景）
 
@@ -210,16 +219,16 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 
 ## 八、维护与审校工作流
 
-1. 新增/修改数据源（`sources/yuanye/*.md`、`sources/yuandao/sections.json`、`sources/general/entries.json`、`reading-list.md`、`src/data/gardens*.ts`）；二期开放层：需要新快照时 `node knowledge/kb/tools/fetch-open.mjs`（唯一联网；`--only=wikisource|skchar|wikidata`、`--force`）→ 调整 `parse-open.mjs` 解析规则（如有必要）→ `node knowledge/kb/tools/parse-open.mjs` 重生成 `sources/open/classics.json`；开放资源增删改 `kb/open-sources.json`；
+1. 新增/修改数据源（`sources/yuanye/*.md`、`sources/yuandao/sections.json`、`sources/general/entries.json`、`reading-list.md`、`src/data/gardens*.ts`）；二期开放层：需要新快照时 `node knowledge/kb/tools/fetch-open.mjs`（唯一联网；`--only=wikisource|skchar|wikidata|collation`、`--force`）→ 调整 `parse-open.mjs` 解析规则（如有必要）→ `node knowledge/kb/tools/parse-open.mjs` 重生成 `sources/open/classics.json`；对校：`fetch-open.mjs --only=collation` → `node knowledge/kb/tools/collate-open.mjs` 重生成 `kb/collations.json`；开放资源增删改 `kb/open-sources.json`；
 2. `npm run kb:build` → 确认计数与 `warnings: 0`；
-3. `npm run kb:audit` → 必须 **PASS（76/76）**；新增来源先在 `kb/sources.json` 登记再引用，开放资源先登记 `kb/open-sources.json`；改 `citations.json` / `garden-aliases.json` / 语料后须 `npm run kb:export` 并确认 `npm run kb:export -- --check` 通过；
-4. 不手改 `kb/corpus`、`kb/index`、`kb/generated`、`kb/manifest.json`，也不手改 `sources/open/classics.json`（由 `parse-open.mjs` 生成）；
+3. `npm run kb:audit` → 必须 **PASS（86/86）**；新增来源先在 `kb/sources.json` 登记再引用，开放资源先登记 `kb/open-sources.json`；改 `citations.json` / `garden-aliases.json` / `backlog-progress.json` / `anatomy-map.json` / `design-motifs.json` / `poetic-quote-sources.json` / 语料后须 `npm run kb:export` 并确认 `npm run kb:export -- --check` 通过（双导出文件逐字节）；
+4. 不手改 `kb/corpus`、`kb/index`、`kb/generated`、`kb/manifest.json`、`kb/collations.json`、`src/data/kb.views.generated.ts`，也不手改 `sources/open/classics.json`（由 `parse-open.mjs` 生成）与 `sources/open/collation/`（由 `fetch-open.mjs --only=collation` 抓取）；
 5. 新增公有领域文本：写明底本/对校本、繁体原貌、段号连续、原创释义与实例对照；新增开放典籍页须核为公有领域（作者逝世远超保护期、页面无版权保留声明，逐页记录 `categories`）并在 `fetch-open.mjs` 的 `WIKISOURCE_PAGES` 增页、`sources.json` 增 `ws-*` 登记、`ontology.json` 命名空间计数同步；新增图像先登记 `LICENSES.md`；新增受版权书目仅建三件套；
 6. 提交前 `git status` 确认改动范围且 `_private/` 无文件被追踪，并确认 `npm run build` 不受影响。
 
 ---
 
-## 九、覆盖边界与已知限制（截至三期 M2 2026-12-23）
+## 九、覆盖边界与已知限制（截至三期 M3 2026-12-25）
 
 **一期遗留**
 
@@ -227,7 +236,7 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 - **2025 年新版**关系与 ISBN 待核（公开转写有 `978-7-5074-3864-2` 与 `978-7-5043-3864-2` 两种）。
 - **总论层 7/16 条为 `framework`**（通行框架或编者归纳）：CNG-001/002/007/008/011/012/015。
 - **带限定语的已核事实**：同治《苏州府志》271/130 处系作者转引，本库未独立核对原志（CNG-004）；UNESCO 页面复核时被 Cloudflare 拦截，已用苏州市园林绿化管理局《园林概览》独立交叉印证（CNG-005）；香山帮非遗年份（2006 国家级、2009 UNESCO 项目）据中国非物质文化遗产网与苏州非遗信息网（CNG-013）。
-- **小瑕疵未修**：`sources/yuanye/figures/LICENSES.md` 含旧机器路径 `/Users/paulrock/Antigravity/...`（记录在案，待单独修正）。
+- ~~**小瑕疵未修**：`sources/yuanye/figures/LICENSES.md` 含旧机器路径 `/Users/paulrock/Antigravity/...`~~ —— 三期 M3（2026-12-25）已改为仓库相对路径（M3-7）。
 - **园名匹配信息项**：`crossrefs:garden-unmatched-info` 仍有 6 个 token 未匹配 108 园（天平山庄、扬州个园等复合或非名录园林），仅提示不影响校验。
 - **前端构建**：一期 v2 工作树未装 `node_modules`；三期 M1 已在 `SuzhouGardens_kb` 工作树 `npm ci` 并跑通 `typecheck` / `build` / `audit:fidelity`（主树 `SuzhouGardens` r16 未触碰）。
 
@@ -237,10 +246,10 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 - **许可判定口径**：34 页中 15 页页面分类直标 `Category:PD-old`（《長物志》12 卷 + 《滄浪亭記》(蘇舜欽) + 《浮生六記》卷二/卷四），其余为作者/朝代/作品分类，闲情偶寄居室部 5 页无分类（总页 rev 1501662 为 PD-old）；判定依作者年代（宋、明、清）+ 页面分类，非每页有 PD-old 模板。逐页 `categories` 见 `sources/open/wikisource/index.json`。
 - **《長物志》**：四库全书本、繁体无标点；`{{SKchar}}` 85 处中 69 处还原本字、11 处取描述字异体字、**5 处構字式「⿰土厈」（码 2785）保留 `〓` 占位**（CWZ-02-016、CWZ-02-028、CWZ-03-001 ×2、CWZ-07-047）；Module:SKchar 将 2025/2026/2029 映射为 `⿰/⿱/⿴` 照录；维基文库页面带「请根据四库全书扫描版校对」提示、未标校对等级。卷六末尾空锚点（页脚「長物志卷六」）不计条，故卷六 21 条。
 - **《閑情偶寄》**：仅居室部 5 篇（40 条）+ 種植部 5 篇（70 条）共 10 篇，非全书；居室部为简体现代标点本、種植部为繁体标点本（底本不同）；居室部 5 页本身无分类标签（总页《閑情偶寄》rev 1501662 为 `Category:PD-old`）。
-- **《雲林石譜》**：维基文库页面标 `Textquality 50%`，录文可能有讹字，未与四库本对校（四库本 OR-003 `queued`）；石种 116 节与鲍廷博跋「其書彙載石品一百十六」相合。
-- **《洛陽名園記》**：用《說郛》本（1927 涵芬樓本），非四库本；四库本 OR-004 需展开 `{{transclude pages}}`，本轮未抓。
-- **《滄浪亭記》两篇同名不同作者**：蘇舜欽（GR-cltsq，4 条）与歸有光（GR-cltgy，2 条）分列；《震川先生集》卷十五本（OR-005，文字略异）未入库。
-- **开放资源 11 项仅 link-only**：ctext.org、书格、识典古籍、国图、苏州市园林局、UNESCO、中国非遗网、苏州非遗网、Commons Category、维基百科、GitHub MIT 仓库——许可未核实或受版权保护，均未抓取正文/代码；3 项 `queued` 未抓；3 项 `evaluated-not-adopted`（營造法式四库本残缺、Kanripo-data GPL-3.0、kanripo 组织无 LICENSE）。
+- **《雲林石譜》**：维基文库页面标 `Textquality 50%`，录文可能有讹字；M3 已与四库本对校（OR-003 / COL-001：对齐 115/118，归一后仅 1 条全同，平均 Dice 0.804），**只登记不替换主本**（OR-003 转 `evaluated-not-adopted`）；石种 116 节与鲍廷博跋「其書彙載石品一百十六」相合。
+- **《洛陽名園記》**：用《說郛》本（1927 涵芬樓本），非四库本；M3 已与四库本对校（OR-004 / COL-002：23/23 对齐、均异，平均 Dice 0.908），**不替换主本**（OR-004 转 `evaluated-not-adopted`）。
+- **《滄浪亭記》两篇同名不同作者**：蘇舜欽（GR-cltsq，4 条）与歸有光（GR-cltgy，2 条）分列；《震川先生集》卷十五本（OR-005）M3 已对校（COL-003：298 vs 303 字，Dice 0.965，6 处差异块），**不替换主本**（OR-005 转 `evaluated-not-adopted`）。
+- **开放资源状态（M3 后）**：19 项 = `ingested` 2 + `evaluated-not-adopted` 6 + `linked` 11。11 项 link-only：ctext.org、书格、识典古籍、国图、苏州市园林局、UNESCO、中国非遗网、苏州非遗网、Commons Category、维基百科、GitHub MIT 仓库——许可未核实或受版权保护，均未抓取正文/代码；6 项 evaluated-not-adopted：營造法式四库本残缺、Kanripo-data GPL-3.0、kanripo 组织无 LICENSE + 对校后未采用主本的 OR-003/004/005；`queued` 0 项。
 - **检索分词**：`tokenize()` 未覆盖 CJK 扩展区生僻字（不可检索；`countCjk` 计数已覆盖）。
 - **《梅花墅記》文末编者注**已移至 `work.notes`，不计入正文单元。
 
@@ -251,3 +260,9 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 - **M2 新入库 4 部未校勘**：《履園叢話》卷二十（LYCH 57，`Textquality 0%` → `verification: B`）、《浮生六記》卷二/卷四（FSLJ 59，按原页空行分段、无小标题）、《瓶史》（PS 13）、《瓶花譜》（PH 9）；《瓶花譜》「品花」節题由「…插供亦得。品花」析出（`heading_source: editor`），《瓶史》小序、《瓶花譜》小引为拟题。
 - **同名异园/景点误配排除**：园名排除 20 条（M2 新增 7 条）+ 景点排除 6 条（M2 新增 3 条），均在 `garden-aliases.json` 登记并带 reason，由 `kb:audit` 校验全部命中。
 - **导出层**：`src/data/kb.generated.ts` 110,351 B（107.8 KB，预算 ≤ 120 KB），`GARDEN_KB_LINKS` 22 园 / `LANDMARK_KB_LINKS` 87 景点（original 命中 6）/ `COMPENDIUM_CITATIONS` 47 / `KB_QUOTE_TEXT` 27；前端档案「古典依据」与景点「古典出处」只读消费该导出层。
+
+**三期 M3 新增（2026-12-25）**
+
+- **KB 收尾**：`schema/kb-schema.md` 修复 M2 提交的重复副本损坏（77,502 B → 48,530 B，1 个 H1 / 7 节；加 `schema:single-doc` 审计）；`backlog-progress.json` 对账 6 条已入库（BK-001/002/006/009/010/013），`corpus/backlog.books.jsonl` 回写 `status`/`ingested_*`（状态分布 ingested 6 / backlog 35）；`LICENSES.md` 旧机器路径已改为仓库相对路径；OR-003/004/005 对校只登记不替换主本（见上）；古画元数据登记 5 条（IMG-001..005 ↔ BK-033..037，`image_downloaded` 均 false，元数据转录自 `reading-list.md`，**未联网复核馆藏页**）；机位引文只读扫描 437 机位 / 386 条 `poeticQuote`（唯一 381），`normCjk` 逐字命中 0、5 字滑窗 LCS 亦 0，`entries: []`（不硬凑）；二批 9 部源评估写入 `kb/source-evaluations.md`，**本轮 9 部均不入库**（元数据为 2026-12-25 API 复核，未逐页抓正文）。
+- **视图映射与前端 F3/F4**：新增第二导出层 `src/data/kb.views.generated.ts`（76,420 B，99 条标题/原文 + 拆解映射 6 层/4 构件/31 形制 126 锚点 + 纹样铺地 10/7 49 锚点 + 评语 2 条 + 机位出处 0 条）；前端 `KbRefList.tsx`（`KbRefList` / `KbAnchorDisclosure`，`related` 标「相关」并常显说明，YYF 标「图式编目（编者）」）、`DeconstructPanel.tsx`（层/构件/形制锚点入口）、`PropertyInspector.tsx`（当前漏窗寓意 + 锚点、构件锚点、《园冶》评语卡，不改评分）、`ElementPalette.tsx`（花街铺地 7 式寓意 + 锚点、当前构件锚点）、`GardenExperienceView.tsx`（`POETIC_QUOTE_SOURCES` 命中时显示出处；当前空映射无可见变化）、`KnowledgeCitation.tsx`（新增 `getGardenKbCounts` / `GardenKbBadge`，`MuseumHome` 与 `GardenCatalog` 卡片「古典依据 N 条」徽标，按条目去重，仅 >0 显示；`GardenKnowledgeBasis` 正名/别名/编目条目同步按 id 去重）。
+- **M3 已知限制**：对校为启发式文本比对（`normCjk` 后 LCS / bigram Dice；COL-001 的 content 相似度对齐 27 条为启发式，须复核后才可用于校改）；`anatomy-map.json` 中 `related` 锚点为「相关非专述」，含原文批评（万字纹漏窗《园冶·栏杆》「一概屏去」、鹤鹿铺地《园冶·铺地》「犹类狗者可笑」）；`stone_boat`（石舫）无原典锚点未映射；图式 YYF 条目为编者编目（`KB_VIEW_TEXTS` 取 `description`），非原典文字；两份导出层合计 186,771 B。
