@@ -74,7 +74,6 @@ knowledge/kb/
 ```
 
 > 导出层（写 `src/`，不在 `knowledge/kb/` 内）：`src/data/kb.generated.ts`（由 `tools/export.mjs` 生成，当前 110,351 B，勿手改）+ `src/data/kb.views.generated.ts`（M3 新增，76,420 B，勿手改）+ `src/types/kb.ts`（类型契约）。
-```
 
 ## 快速开始
 
