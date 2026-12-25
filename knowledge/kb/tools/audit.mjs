@@ -38,6 +38,7 @@ export function runAudit() {
   const classicsRaw = readJson(path.join(SOURCES_DIR, 'open', 'classics.json'));
   const openRegistry = readJson(path.join(KB_DIR, 'open-sources.json'));
   const wsIndex = readJson(path.join(SOURCES_DIR, 'open', 'wikisource', 'index.json'));
+  const globalIdx = readJson(path.join(SOURCES_DIR, 'open', 'global', 'index.json'));
   const wikidataGardens = readJson(path.join(SOURCES_DIR, 'open', 'wikidata-gardens.json'));
   const crossrefs = readJson(path.join(INDEX_DIR, 'crossrefs.json'));
   const search = readJson(path.join(INDEX_DIR, 'search.json'));
@@ -56,10 +57,12 @@ export function runAudit() {
   add('counts:backlog', backlog.length >= 30, `backlog ${backlog.length}`);
   add('counts:gardens', gardens.length === 108 && gardensIndex.total === 108, `gardens ${gardens.length}`);
   add('counts:classics',
-    c.classic_works === classicWorks.length && classicWorks.length === 12
+    c.classic_works === classicWorks.length && classicWorks.length === 26
     && c.classic_entries === classicEntries.length && classicEntries.length === classicsRaw.entry_count
-    && classicWorks.every((w) => w.entry_count === classicEntries.filter((e) => e.work === w.id).length),
-    `works ${classicWorks.length}, entries ${classicEntries.length}, hanzi ${c.classic_hanzi}`);
+    && classicWorks.every((w) => w.entry_count === classicEntries.filter((e) => e.work === w.id).length)
+    && classicWorks.filter((w) => w.source_kind === 'wikisource').length === 19
+    && classicWorks.filter((w) => w.source_kind === 'global').length === 7,
+    `works ${classicWorks.length}（wikisource 19 / global 7）, entries ${classicEntries.length}, hanzi ${c.classic_hanzi}`);
   add('counts:open-resources',
     c.open_resources === openResources.length && openResources.length === openRegistry.resources.length && openResources.length >= 15,
     `${openResources.length} 项 ｜ ${JSON.stringify(c.open_resources_by_status)}`);
@@ -96,12 +99,26 @@ export function runAudit() {
     'fusheng-liuji': /^FSLJ-0[24]-\d{3}$/,
     pingshi: /^PS-\d{3}$/,
     pinghuapu: /^PH-\d{3}$/,
+    'fancun-meipu': /^FCMP-\d{3}$/,
+    'zhongwu-jiwen': /^ZWJW-0[0-6]-\d{3}$/,
+    'taoan-mengyi': /^TAMY-(0\d|10)-\d{3}$/,
+    'yangzhou-huafanglu': /^YZHF-(0\d|1[0-8])-\d{3}$/,
+    'dongjing-menghualu': /^DJHL-(0\d|10)-\d{3}$/,
+    'wulin-jiushi': /^WLJS-(0\d|10)-\d{3}$/,
+    'luoyang-qielanji': /^LYQL-0[0-5]-\d{3}$/,
+    'shanghai-yuki': /^SHYJ-(0[1-9]|1\d|2[01])-001$/,
+    'book-of-tea': /^BOT-0[1-7]-001$/,
+    'fortune-wanderings': /^FORT-013-00[0-2]$/,
+    'chambers-explanatory-discourse': /^CHAM-(0[1-3]-001|04-\d{3})$/,
+    'attiret-lettres': /^ATTR-\d{3}$/,
+    'watelet-jardin-chinois': /^WATEL-0[1-3]-001$/,
+    'gothein-gartenkunst': /^GOTH-14-\d{3}$/,
   };
   const badClsId = classicEntries.filter((e) => !(CLASSIC_ID_PATTERNS[e.work] || /^GR-[a-z]+-\d{3}$/).test(e.id));
   add('ids:classics-pattern', badClsId.length === 0, badClsId.slice(0, 5).map((e) => e.id).join(',') || '按命名空间模式全部匹配');
   const seqGroups = {};
   for (const e of classicEntries) {
-    const flat = ['changwuzhi', 'xianqingouji', 'yunlinshipu', 'lvyuan-conghua', 'pingshi', 'pinghuapu'].includes(e.work);
+    const flat = ['changwuzhi', 'xianqingouji', 'yunlinshipu', 'lvyuan-conghua', 'pingshi', 'pinghuapu', 'fancun-meipu', 'attiret-lettres'].includes(e.work);
     const g = flat ? e.id.replace(/-\d+$/, '') : e.id.split('-').slice(0, 2).join('-');
     (seqGroups[g] ||= []).push(Number(e.id.slice(-3)));
   }
@@ -112,7 +129,7 @@ export function runAudit() {
     if (start !== 0 && start !== 1) { badSeqGroups.push(`${g}: start=${start}`); continue; }
     if (nums.join(',') !== Array.from({ length: nums.length }, (_, i) => start + i).join(',')) badSeqGroups.push(`${g}: ${nums.join(',')}`);
   }
-  add('ids:classics-sequence', badSeqGroups.length === 0, badSeqGroups.slice(0, 5).join('; ') || `${Object.keys(seqGroups).length} 组前缀段号连续（CWZ 卷 000 起，其余 001 起）`);
+  add('ids:classics-sequence', badSeqGroups.length === 0, badSeqGroups.slice(0, 5).join('; ') || `${Object.keys(seqGroups).length} 组前缀段号连续（CWZ 卷 000 起，FORT-013 000 起，FCMP/ATTR 及各卷组 001 起）`);
   const seqByWork = {};
   for (const e of classicEntries) (seqByWork[e.work] ||= []).push(e.seq);
   const badWorkSeq = Object.entries(seqByWork).filter(([wid, arr]) => arr.join(',') !== arr.map((_, i) => i + 1).join(',') || arr.length !== classicWorks.find((w) => w.id === wid)?.entry_count);
@@ -137,17 +154,19 @@ export function runAudit() {
   });
   add('content:classics-work-totals', badWorkTotals.length === 0, badWorkTotals.map((w) => w.id).join(',') || `${classicWorks.length} 部作品条目数与字数合计一致`);
 
-  // 质量层级守卫：维基文库 Textquality 0%/25% 未校勘文本不得标 A（work 级 verification 必须为 B），条目 verification 继承 work
+  // 质量层级守卫：维基文库 Textquality 0%/25% 未校勘文本与 OCR 未校勘文本标 B；其余作品必须标 A；条目 verification 继承 work
+  const isLowQuality = (w) => /Textquality\s*(0|25)%/.test(w.quality_flag || '') || /OCR 未校勘/.test(w.quality_flag || '');
   const badVerification = [];
   for (const w of classicWorks) {
-    if (/Textquality\s*(0|25)%/.test(w.quality_flag || '') && w.verification !== 'B') badVerification.push(`${w.id}: work=${w.verification}（应为 B）`);
+    if (isLowQuality(w) && w.verification !== 'B') badVerification.push(`${w.id}: work=${w.verification}（应为 B）`);
+    if (!isLowQuality(w) && w.verification !== 'A') badVerification.push(`${w.id}: work=${w.verification}（非低质作品应为 A）`);
     for (const e of classicEntries.filter((x) => x.work === w.id)) {
       if (e.verification !== w.verification) { badVerification.push(`${e.id}: entry=${e.verification}≠work=${w.verification}`); break; }
     }
   }
-  const lowQualityWorks = classicWorks.filter((w) => /Textquality\s*(0|25)%/.test(w.quality_flag || ''));
+  const lowQualityWorks = classicWorks.filter(isLowQuality);
   add('quality:classics-verification', badVerification.length === 0,
-    badVerification.slice(0, 5).join('; ') || `Textquality 0%/25% 作品 ${lowQualityWorks.length} 部（${lowQualityWorks.map((w) => `${w.id}=${w.verification}`).join('、') || '无'}）；其余作品与全部条目 verification 与 work 一致`);
+    badVerification.slice(0, 5).join('; ') || `低质量底本作品 ${lowQualityWorks.length} 部（${lowQualityWorks.map((w) => `${w.id}=${w.verification}`).join('、') || '无'}；含 Textquality 0%/25% 与 OCR 未校勘）标 B，其余 ${classicWorks.length - lowQualityWorks.length} 部标 A，全部条目 verification 与 work 一致`);
 
   // README 声明核对
   const readme = readText(path.join(KNOWLEDGE_DIR, 'sources', 'yuanye', 'README.md'));
@@ -209,23 +228,35 @@ export function runAudit() {
 
   // 开放典籍层引用与快照
   const badClsRefs = [];
+  let wsPageTotal = 0; let globalPageTotal = 0;
   for (const w of classicWorks) {
     for (const sid of w.source_ids) if (!sourceIds.has(sid)) badClsRefs.push(`${w.id}→source:${sid}`);
-    for (const pg of w.pages) {
-      const ip = wsIndex.pages.find((x) => x.slug === pg.slug);
-      if (!ip) { badClsRefs.push(`${w.id}→page:${pg.slug}`); continue; }
-      if (ip.revid !== pg.revid) badClsRefs.push(`${w.id}→${pg.slug}: revid ${pg.revid}≠index ${ip.revid}`);
-      if (ip.sha256 !== pg.sha256) badClsRefs.push(`${w.id}→${pg.slug}: sha256 不一致`);
+    if (w.source_kind === 'global') {
+      globalPageTotal += w.pages.length;
+      for (const pg of w.pages) {
+        const gs = (globalIdx.sources || []).find((x) => x.id === pg.slug);
+        if (!gs) { badClsRefs.push(`${w.id}→global:${pg.slug}`); continue; }
+        if (gs.snapshot.sha256 !== pg.sha256) badClsRefs.push(`${w.id}→${pg.slug}: sha256 与 global index 不一致`);
+        if (gs.snapshot.file !== pg.file) badClsRefs.push(`${w.id}→${pg.slug}: file 与 global index 不一致`);
+      }
+    } else {
+      wsPageTotal += w.pages.length;
+      for (const pg of w.pages) {
+        const ip = wsIndex.pages.find((x) => x.slug === pg.slug);
+        if (!ip) { badClsRefs.push(`${w.id}→page:${pg.slug}`); continue; }
+        if (ip.revid !== pg.revid) badClsRefs.push(`${w.id}→${pg.slug}: revid ${pg.revid}≠index ${ip.revid}`);
+        if (ip.sha256 !== pg.sha256) badClsRefs.push(`${w.id}→${pg.slug}: sha256 不一致`);
+      }
     }
     const slugs = new Set(w.pages.map((pg) => pg.slug));
     for (const e of classicEntries.filter((x) => x.work === w.id)) if (!slugs.has(e.source_slug)) badClsRefs.push(`${e.id}→slug:${e.source_slug}`);
   }
-  add('refs:classics-sources-pages', badClsRefs.length === 0, badClsRefs.slice(0, 6).join(', ') || `${classicWorks.length} 部作品、${classicWorks.reduce((s, w) => s + w.pages.length, 0)} 个来源页 revid/sha256 与 wikisource index 一致`);
+  add('refs:classics-sources-pages', badClsRefs.length === 0, badClsRefs.slice(0, 6).join(', ') || `${classicWorks.length} 部作品、${wsPageTotal} 个维基文库来源页 revid/sha256 与 wikisource index 一致、${globalPageTotal} 个多语言快照 sha256/file 与 global index 一致`);
   const badSnap = wsIndex.pages.filter((p) => {
     const f = path.join(REPO_ROOT, p.file);
     return !fs.existsSync(f) || crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') !== p.sha256;
   });
-  add('refs:wikisource-snapshots', badSnap.length === 0 && wsIndex.pages.length === 34, badSnap.length ? badSnap.slice(0, 4).map((p) => p.slug).join(',') : `34 个 wikitext 快照 sha256 与 index 一致`);
+  add('refs:wikisource-snapshots', badSnap.length === 0 && wsIndex.pages.length === 105, badSnap.length ? badSnap.slice(0, 4).map((p) => p.slug).join(',') : `${wsIndex.pages.length} 个 wikitext 快照 sha256 与 index 一致`);
   const gardenNameSet = new Set(gardens.map((g) => g.name));
   const missingWd = (wikidataGardens.entities || []).filter((e) => !gardenNameSet.has(e.label_zh));
   add('open:wikidata-gardens', (wikidataGardens.entities || []).length === 9 && missingWd.length === 0, missingWd.length ? `未对账: ${missingWd.map((e) => e.qid).join(',')}` : `9 实体：${(wikidataGardens.entities || []).map((e) => e.label_zh).join('、')}`);
@@ -264,8 +295,8 @@ export function runAudit() {
   // 开放典籍层：许可与版权守卫
   const badClsCopyright = classicWorks.filter((w) => w.copyright !== 'public-domain' || w.source_ids.some((sid) => sources.find((s) => s.id === sid)?.copyright !== 'public-domain'));
   add('copyright:classics-public-domain', badClsCopyright.length === 0, badClsCopyright.map((w) => w.id).join(',') || `${classicWorks.length} 部作品及其 sources.json 来源均为 public-domain`);
-  const badClsLicense = classicWorks.filter((w) => !/PD-old|公有領域|public-domain/i.test(w.license || ''));
-  add('copyright:classics-license-recorded', badClsLicense.length === 0, badClsLicense.map((w) => w.id).join(',') || `${classicWorks.length} 部作品均记录 PD-old/公有领域许可`);
+  const badClsLicense = classicWorks.filter((w) => !/PD-old|PD(?![a-z])|公有領域|公有领域|public-domain/i.test(w.license || ''));
+  add('copyright:classics-license-recorded', badClsLicense.length === 0, badClsLicense.map((w) => w.id).join(',') || `${classicWorks.length} 部作品均记录 PD-old/PD/公有领域许可`);
   const OPEN_CLASSES = new Set(['public-domain', 'cc0', 'cc-by-sa-4.0', 'cc-by-sa']);
   const STATUSES = ['ingested', 'queued', 'linked', 'evaluated-not-adopted'];
   const CATS = ['classic-text', 'dataset', 'website', 'repo'];
@@ -283,7 +314,9 @@ export function runAudit() {
   }
   add('open:registry-fields', badReg.length === 0, badReg.slice(0, 6).join('; ') || `${openResources.length} 项字段完整、状态与许可匹配`);
   const ingestedOpen = openResources.filter((r) => r.status === 'ingested');
-  add('open:ingested-links', ingestedOpen.length >= 2 && ingestedOpen.some((r) => (r.kb_refs?.works || []).length === classicWorks.length) && ingestedOpen.some((r) => r.category === 'dataset'), `${ingestedOpen.length} 项 ingested：${ingestedOpen.map((r) => r.id).join(', ')}`);
+  const ingestedWorks = new Set(ingestedOpen.flatMap((r) => r.kb_refs?.works || []));
+  const missingIngestedWorks = classicWorks.filter((w) => !ingestedWorks.has(w.id)).map((w) => w.id);
+  add('open:ingested-links', ingestedOpen.length >= 4 && missingIngestedWorks.length === 0 && ingestedOpen.some((r) => r.category === 'dataset'), missingIngestedWorks.length ? `ingested 未覆盖：${missingIngestedWorks.join(', ')}` : `${ingestedOpen.length} 项 ingested（${ingestedOpen.map((r) => r.id).join(', ')}）覆盖全部 ${classicWorks.length} 部开放典籍作品`);
   const unclearIngested = openResources.filter((r) => ['unclear', 'copyrighted', 'varies-free', 'gpl-3.0'].includes(r.license_class) && ['ingested', 'queued'].includes(r.status));
   add('copyright:open-registry-no-unclear-ingest', unclearIngested.length === 0, unclearIngested.map((r) => r.id).join(',') || '许可未核实/受版权保护/传染性许可的资源均未进入 ingested/queued');
 
@@ -329,7 +362,8 @@ export function runAudit() {
   add('coverage:yuandao', (cov['public-source'] || 0) >= 8 && (cov['outline-only'] || 0) >= 10, JSON.stringify(cov));
   const chaptersCovered = new Set(ydSections.filter((s) => s.part === 'chapter').map((s) => s.chapter_no));
   add('coverage:yuandao-9-chapters', [1, 2, 3, 4, 5, 6, 7, 8, 9].every((n) => chaptersCovered.has(n)), `covered chapters: ${[...chaptersCovered].join(',')}`);
-  add('coverage:classics', classicWorks.length === 12 && classicEntries.length >= 700 && classicWorks.every((w) => w.entry_count >= 2), `${classicWorks.length} 部 / ${classicEntries.length} 条`);
+  add('coverage:classics', classicWorks.length === 26 && classicEntries.length >= 1400 && classicWorks.every((w) => w.entry_count >= 2)
+    && new Set(classicWorks.map((w) => w.language)).size === 5, `${classicWorks.length} 部 / ${classicEntries.length} 条 / ${new Set(classicWorks.map((w) => w.language)).size} 种语言`);
   const unmatched = crossrefs.unmatched_garden_tokens || [];
   add('crossrefs:garden-unmatched-info', true, `${unmatched.length} 个非 108 园/复合 token 未匹配：${unmatched.slice(0, 8).join('、')}`);
 
@@ -532,7 +566,7 @@ export function runAudit() {
   const unusedRules = literalIndex.exclusion_usage.filter((u) => !u.hits);
   add('garden-aliases:exclusions',
     exclProblems.length === 0 && usageMatches && unusedRules.length === 0
-    && exclusions.length === 20 && manifest.counts.garden_alias_exclusions === 20,
+    && exclusions.length === 24 && manifest.counts.garden_alias_exclusions === 24,
     exclProblems.concat(usageMatches ? [] : ['crossrefs.garden_literal_exclusion_usage 与重算不一致'], unusedRules.map((u) => `规则[${u.index}] 0 命中`)).slice(0, 5).join('; ')
       || `${exclusions.length} 条规则全部命中（共排除误配 ${literalIndex.counts.excluded_hits} 处），与重算一致`);
 
@@ -840,8 +874,93 @@ export function runAudit() {
   const needOutputsM3 = ['knowledge/kb/corpus/backlog.books.jsonl', 'knowledge/kb/generated/kb-stats.md', 'knowledge/kb/generated/open-registry.md'];
   const missM3 = [...needInputsM3.filter((p) => !inputPathSet.has(p)), ...needOutputsM3.filter((p) => !outPaths.has(p))];
   const collTxtInManifest = colPages.every((p) => inputPathSet.has(p.file));
-  add('manifest:m3-inputs', missM3.length === 0 && collTxtInManifest && manifest.kb_version === KB_VERSION && manifest.kb_version === '2.4.0-phase3',
+  add('manifest:m3-inputs', missM3.length === 0 && collTxtInManifest && manifest.kb_version === KB_VERSION,
     missM3.length ? `缺：${missM3.join(', ')}` : `6 个新输入 + collation 快照 ${colPages.length} 页已登记（kb_version ${manifest.kb_version}）`);
+
+  // ── 12. 全球化擴建（KB 2.5.0-phase3）：多語言作品 / 多語言快照 / 文本潔淨 / 外字統計 ──
+  const gWorks = classicWorks.filter((w) => w.source_kind === 'global');
+  const wsWorks = classicWorks.filter((w) => w.source_kind === 'wikisource');
+  const langSet = [...new Set(classicWorks.map((w) => w.language))].sort();
+  const mlProblems = [];
+  if (classicWorks.length !== 26 || wsWorks.length !== 19 || gWorks.length !== 7) mlProblems.push(`works ${classicWorks.length}（ws ${wsWorks.length} / global ${gWorks.length}）`);
+  if (langSet.join(',') !== 'de,en,fr,ja,zh') mlProblems.push(`languages=${langSet.join(',')}`);
+  for (const w of gWorks) {
+    if (!w.source_ids?.length) mlProblems.push(`${w.id} 缺 source_ids`);
+    if (w.pages.length !== w.source_ids.length || w.pages.some((pg, i) => pg.slug !== w.source_ids[i])) mlProblems.push(`${w.id} pages≠source_ids`);
+    if (!w.language || !w.script || !w.edition) mlProblems.push(`${w.id} 缺 language/script/edition`);
+    for (const pg of w.pages) {
+      if (!pg.sha256 || !pg.file || !pg.retrieved || !pg.site) { mlProblems.push(`${w.id} page 字段缺`); break; }
+      if (!inputPathSet.has(pg.file)) mlProblems.push(`${w.id} 快照未登记输入 ${pg.file}`);
+    }
+  }
+  for (const w of wsWorks) {
+    if (!w.pages.every((pg) => pg.revid && pg.oldid_url && pg.pageid)) mlProblems.push(`${w.id} 维基文库页缺 revid/oldid_url`);
+  }
+  const byLangRe = {};
+  for (const w of classicWorks) {
+    const k = w.language;
+    const a = (byLangRe[k] ||= { works: 0, entries: 0, hanzi_count: 0, char_count: 0 });
+    a.works += 1; a.entries += w.entry_count; a.hanzi_count += w.hanzi_count; a.char_count += w.char_count;
+  }
+  if (stableStringify(manifest.counts.classic_by_language) !== stableStringify(byLangRe)) mlProblems.push('manifest.counts.classic_by_language 与重算不一致');
+  if (stableStringify(crossrefs.classics?.by_language) !== stableStringify(byLangRe)) mlProblems.push('crossrefs.classics.by_language 与重算不一致');
+  if (!/kana-bigram/.test(search.tokenizer || '') || !/latin-word/.test(search.tokenizer || '')) mlProblems.push(`search.tokenizer=${search.tokenizer}`);
+  add('classics:multilingual', mlProblems.length === 0, mlProblems.slice(0, 5).join('; ') || `${classicWorks.length} 部（维基文库 ${wsWorks.length} / 多语言 ${gWorks.length}；语言 ${langSet.join('/')}）：${Object.entries(byLangRe).map(([k, v]) => `${k} ${v.works} 部 ${v.entries} 条`).join('、')}；tokenizer ${search.tokenizer}`);
+
+  const gSnapProbs = [];
+  for (const s of globalIdx.sources || []) {
+    const f = path.join(REPO_ROOT, s.snapshot.file);
+    if (!fs.existsSync(f)) { gSnapProbs.push(`${s.id} 文件缺失`); continue; }
+    const buf = fs.readFileSync(f);
+    if (crypto.createHash('sha256').update(buf).digest('hex') !== s.snapshot.sha256) gSnapProbs.push(`${s.id} sha256 不一致`);
+    if (buf.length !== s.snapshot.bytes) gSnapProbs.push(`${s.id} bytes 不一致`);
+    if (!inputPathSet.has(s.snapshot.file)) gSnapProbs.push(`${s.id} 未登记 manifest.inputs`);
+    if (!/public-domain/.test(s.license || '')) gSnapProbs.push(`${s.id} license=${s.license}`);
+  }
+  const gSnapOk = (globalIdx.sources || []).length === 7 && gSnapProbs.length === 0
+    && manifest.counts.classic_global_snapshots === 7
+    && inputPathSet.has('knowledge/sources/open/global/index.json');
+  add('refs:global-snapshots', gSnapOk, gSnapProbs.slice(0, 4).join('; ') || `${(globalIdx.sources || []).length} 个多语言快照 sha256/bytes 与 global/index.json 一致并登记为输入（${(globalIdx.sources || []).map((s) => s.id).join('、')}）`);
+
+  const FORBIDDEN = [/［＃/, /底本：/, /入力：/, /校正：/, /\*\*\* START OF/, /\*\*\* END OF/, /Project Gutenberg/, /Transcriber/i, /Quaintance/, /\{\{|\}\}/, /\[\[|\]\]/];
+  const dirtyEntries = [];
+  for (const e of classicEntries) {
+    const t = (e.heading || '') + '\n' + (e.paragraphs || []).join('\n');
+    for (const re of FORBIDDEN) if (re.test(t)) { dirtyEntries.push(`${e.id}:${re.source}`); break; }
+  }
+  add('content:classics-clean', dirtyEntries.length === 0, dirtyEntries.slice(0, 4).join(', ') || `${classicEntries.length} 条无残馀标记（无青空文庫 ［＃ 注记 / PG 头尾与许可 / 1978 导论 / {{}} / [[]]）`);
+
+  const gaijiWorks = classicWorks.filter((w) => w.gaiji);
+  const gaijiProblems = [];
+  for (const w of gaijiWorks) {
+    const es = classicEntries.filter((e) => e.work === w.id);
+    const ph = es.reduce((n, e) => n + (e.gaiji_placeholders || []).length, 0);
+    const rs = es.reduce((n, e) => n + (e.gaiji_resolved || []).length, 0);
+    let marks = 0;
+    for (const e of es) {
+      const t = (e.heading || '') + '\n' + e.paragraphs.join('\n');
+      marks += (t.match(/〓/g) || []).length;
+    }
+    if (ph !== w.gaiji.placeholder || rs !== w.gaiji.resolved || ph + rs !== w.gaiji.occurrences || marks !== ph) gaijiProblems.push(`${w.id}: 〓${marks} 占位${ph} 还原${rs} vs work ${JSON.stringify(w.gaiji)}`);
+  }
+  add('content:global-gaiji', gaijiProblems.length === 0 && gaijiWorks.length >= 1, gaijiProblems.slice(0, 3).join('; ') || `外字统计一致：${gaijiWorks.map((w) => `${w.id} ${w.gaiji.occurrences} 处（还原 ${w.gaiji.resolved} / 〓 占位 ${w.gaiji.placeholder}）`).join('、')}`);
+
+  const ocrWorks = classicWorks.filter((w) => /OCR 未校勘/.test(w.quality_flag || ''));
+  const ocrProblems = [];
+  let ocrEntries = 0;
+  for (const w of ocrWorks) {
+    const es = classicEntries.filter((e) => e.work === w.id);
+    ocrEntries += es.length;
+    if (w.verification !== 'B') ocrProblems.push(`${w.id} work=${w.verification}`);
+    if (es.some((e) => e.verification !== 'B')) ocrProblems.push(`${w.id} 条目 verification≠B`);
+  }
+  add('quality:classics-ocr', ocrProblems.length === 0 && ocrWorks.length === 3, ocrProblems.slice(0, 4).join('; ') || `${ocrWorks.length} 部 OCR 未校勘作品（${ocrWorks.map((w) => w.id).join('、')}）work 与 ${ocrEntries} 条目均 verification B，quality_flag 标注且未改 OCR 错字`);
+
+  const needInputsM4 = ['knowledge/sources/open/global/index.json', ...(globalIdx.sources || []).map((s) => s.snapshot.file)];
+  const missM4 = needInputsM4.filter((p) => !inputPathSet.has(p));
+  const outM4 = ['knowledge/kb/corpus/classics.works.jsonl', 'knowledge/kb/corpus/classics.entries.jsonl', 'knowledge/kb/generated/classics.catalog.md', 'knowledge/kb/generated/kb-stats.md', 'knowledge/kb/index/search.json'];
+  const missOutM4 = outM4.filter((p) => !outPaths.has(p));
+  add('manifest:m4-inputs', missM4.length === 0 && missOutM4.length === 0 && manifest.kb_version === KB_VERSION, missM4.concat(missOutM4).join(', ') || `多语言快照 ${(globalIdx.sources || []).length} 件 + global/index.json 已登记为输入（kb_version ${manifest.kb_version}）`);
 
   const failed = checks.filter((x) => !x.ok);
   return { ok: failed.length === 0, passed: checks.length - failed.length, total: checks.length, checks };

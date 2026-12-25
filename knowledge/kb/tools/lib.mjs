@@ -12,7 +12,7 @@ export const CORPUS_DIR = path.join(KB_DIR, 'corpus');
 export const INDEX_DIR = path.join(KB_DIR, 'index');
 export const GENERATED_DIR = path.join(KB_DIR, 'generated');
 
-export const KB_VERSION = '2.4.0-phase3';
+export const KB_VERSION = '2.5.0-phase3';
 export const SCHEMA_VERSION = '2.0.0';
 
 // ───────────────────────── 基础 IO ─────────────────────────
@@ -241,7 +241,15 @@ export function scanLiteralTerm(records, term, { ctxRadius = 10 } = {}) {
   return hits;
 }
 
-/** 从语料构造字面提及扫描记录（build 与 audit 共用同一口径） */
+/**
+ * 108 园覆盖口径：非苏州对照作品（2026-12-25 用户接受）
+ * 「揚州畫舫錄 / 武林舊事 / 東京夢華錄」為比較參照，不計入 108 園覆蓋。
+ * 其全文仍入語料、檢索與目錄；但不參與 108 園字面提及（garden_mentions_literal → GARDEN_KB_LINKS）
+ * 與景點出處（LANDMARK_KB_LINKS）掃描，避免同名景點/人物別號誤配及虛增 108 園關聯。
+ */
+export const GARDEN_SCAN_EXCLUDED_WORKS = new Set(['yangzhou-huafanglu', 'wulin-jiushi', 'dongjing-menghualu']);
+
+/** 从语料构造字面提及扫描记录（build 与 audit 共用同一口径；对照作品不参与 108 园扫描） */
 export function buildLiteralRecords({ paragraphs, figures, glossary, yuandaoSections, generalEntries, classicEntries }) {
   const records = [];
   const join = (...xs) => xs.filter(Boolean).join('｜');
@@ -265,6 +273,7 @@ export function buildLiteralRecords({ paragraphs, figures, glossary, yuandaoSect
     records.push({ id: e.id, layer: 'CNG', tier: 'editorial', text: join(e.title, e.statement, e.detail) });
   }
   for (const e of classicEntries) {
+    if (GARDEN_SCAN_EXCLUDED_WORKS.has(e.work)) continue;
     records.push({ id: e.id, layer: e.namespace || 'GR', tier: 'original', text: (e.paragraphs || []).join('\n') });
   }
   return records;
@@ -780,7 +789,22 @@ export function parseReadingList(mdPath) {
   return entries;
 }
 
-// ───────────────────────── 分词（CJK 二元组 + ASCII 词） ─────────────────────────
+// ───────────────────────── 分词（CJK/假名二元组 + 折叠拉丁词） ─────────────────────────
+// 2026-12-25 多語言擴建：tokenize 由 cjk-bigram+ascii-word-v1 升為 cjk-bigram+kana-bigram+latin-word-v2。
+// 拉丁文本先做 foldLatin（小寫 + 合字展開 + 去組合變音符），因此沈音符文本（français / Gartenkunst / Pékin）
+// 可用無音符 ASCII 查詢命中；假名按二元組切分（單字成詞時保留單字），與漢字二元組規則一致。
+const LATIN_SPECIAL = {
+  'ß': 'ss', 'ẞ': 'ss', 'œ': 'oe', 'Œ': 'oe', 'æ': 'ae', 'Æ': 'ae',
+  'ø': 'o', 'Ø': 'o', 'ł': 'l', 'Ł': 'l', 'đ': 'd', 'Đ': 'd',
+  'þ': 'th', 'Þ': 'th', 'ð': 'd', 'Ð': 'd', 'ı': 'i', 'İ': 'i',
+};
+
+export function foldLatin(s) {
+  return String(s ?? '')
+    .replace(/[\u00c0-\u024f\u1e00-\u1eff]+/g, (run) => run.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+    .replace(/[ßẞœŒæÆøØłŁđĐþÞðÐıİ]/g, (c) => LATIN_SPECIAL[c] || c)
+    .toLowerCase();
+}
 
 export function tokenize(text) {
   const tokens = [];
@@ -791,7 +815,13 @@ export function tokenize(text) {
     if (chars.length === 1) tokens.push(chars[0]);
     for (let i = 0; i + 1 < chars.length; i++) tokens.push(chars[i] + chars[i + 1]);
   }
-  const ascii = s.match(/[a-z0-9][a-z0-9_-]{1,}/g) || [];
-  for (const w of ascii) tokens.push(w);
+  const kanaRuns = s.match(/[\u3040-\u309f\u30a0-\u30ff]+/g) || [];
+  for (const run of kanaRuns) {
+    const chars = Array.from(run);
+    if (chars.length === 1) tokens.push(chars[0]);
+    for (let i = 0; i + 1 < chars.length; i++) tokens.push(chars[i] + chars[i + 1]);
+  }
+  const latin = foldLatin(s).match(/[a-z0-9][a-z0-9_-]{1,}/g) || [];
+  for (const w of latin) tokens.push(w);
   return tokens;
 }

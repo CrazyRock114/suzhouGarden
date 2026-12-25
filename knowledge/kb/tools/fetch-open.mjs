@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// knowledge/kb/tools/fetch-open.mjs — 抓取开放来源快照（维基文库 Wikisource 文本 + Wikidata 园林实体 + 对校快照）
-// 用法：node knowledge/kb/tools/fetch-open.mjs [--only=wikisource|skchar|wikidata|collation] [--force]
+// knowledge/kb/tools/fetch-open.mjs — 抓取开放来源快照（维基文库 Wikisource 文本 + Wikidata 园林实体 + 对校快照 + 多语种开放文本）
+// 用法：node knowledge/kb/tools/fetch-open.mjs [--only=wikisource|skchar|wikidata|collation|global] [--force]
 //
 // 说明：
 //   - 本脚本是知识库唯一联网的抓取工具；build/audit 均离线读取本脚本产出的快照与索引。
@@ -14,16 +14,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import {
   SOURCES_DIR, rel, readText, readJson, writeJson, sha256, ensureDir,
 } from './lib.mjs';
 
-const UA = 'SuzhouGardensKB/2.0 (research; local)';
+const UA = 'SuzhouGardensKB/2.4 (research; local)';
 const OPEN_DIR = path.join(SOURCES_DIR, 'open');
 const WS_DIR = path.join(OPEN_DIR, 'wikisource');
 const WS_INDEX = path.join(WS_DIR, 'index.json');
 const WD_FILE = path.join(OPEN_DIR, 'wikidata-gardens.json');
-const FETCH_DATE = '2026-12-23';
+const FETCH_DATE = '2026-12-25';
 
 // ───────────────────────── 抓取清单 ─────────────────────────
 
@@ -67,6 +68,53 @@ export const WIKISOURCE_PAGES = [
   { slug: 'pingshi', work: 'pingshi', title: '瓶史' },
   // 《瓶花譜》（明·張謙德）—— 按 ==== 小題 ==== 分條
   { slug: 'pinghuapu', work: 'pinghuapu', title: '瓶花譜' },
+  // ── 三批（2026-12-25 增補）──
+  // 《范村梅譜》（宋·范成大）—— 單頁全本
+  { slug: 'fancun-meipu', work: 'fancun-meipu', title: '范村梅譜' },
+  // 《中吳紀聞》（宋·龔明之）—— 序在索引頁，正文六卷
+  { slug: 'zhongwu-jiwen-00', work: 'zhongwu-jiwen', part: '自序', order: 0, title: '中吳紀聞' },
+  ...Array.from({ length: 6 }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return { slug: `zhongwu-jiwen-${n}`, work: 'zhongwu-jiwen', volume: i + 1, title: `中吳紀聞/卷${n}` };
+  }),
+  // 《陶庵夢憶》（明·張岱）—— 兩序、八卷、補遺、伍跋
+  { slug: 'taoan-mengyi-xu1', work: 'taoan-mengyi', part: '夢憶序', order: 0, title: '陶庵夢憶/夢憶序' },
+  { slug: 'taoan-mengyi-xu2', work: 'taoan-mengyi', part: '陶庵夢憶序', order: 0, title: '陶庵夢憶/陶庵夢憶序' },
+  ...Array.from({ length: 8 }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return { slug: `taoan-mengyi-${n}`, work: 'taoan-mengyi', volume: i + 1, title: `陶庵夢憶/卷${n}` };
+  }),
+  { slug: 'taoan-mengyi-bu', work: 'taoan-mengyi', part: '陶庵夢憶補', order: 9, title: '陶庵夢憶/陶庵夢憶補' },
+  { slug: 'taoan-mengyi-ba', work: 'taoan-mengyi', part: '伍跋', order: 10, title: '陶庵夢憶/伍跋' },
+  // 卷三〈湖心亭看雪〉與〈伍跋〉在維基文庫以 {{:頁面}} 嵌入，須單獨抓取被嵌入頁
+  { slug: 'taoan-mengyi-huxinting', work: 'taoan-mengyi', volume: 3, embedded_in: 'taoan-mengyi-03', title: '湖心亭看雪' },
+  { slug: 'taoan-mengyi-ba-text', work: 'taoan-mengyi', part: '伍跋', order: 10, embedded_in: 'taoan-mengyi-ba', title: '陶庵夢憶跋' },
+  // 《揚州畫舫錄》（清·李斗）—— 三序、十八卷
+  { slug: 'yangzhou-huafanglu-xu-yuanmei', work: 'yangzhou-huafanglu', part: '袁枚序', order: 0, title: '揚州畫舫錄/袁枚序' },
+  { slug: 'yangzhou-huafanglu-xu-ruanyuan', work: 'yangzhou-huafanglu', part: '阮元序', order: 0, title: '揚州畫舫錄/阮元序' },
+  { slug: 'yangzhou-huafanglu-xu-zixu', work: 'yangzhou-huafanglu', part: '自序', order: 0, title: '揚州畫舫錄/自序' },
+  ...Array.from({ length: 18 }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return { slug: `yangzhou-huafanglu-${n}`, work: 'yangzhou-huafanglu', volume: i + 1, title: `揚州畫舫錄/${n}` };
+  }),
+  // 《東京夢華錄》（宋·孟元老）—— 序在索引頁，正文十卷
+  { slug: 'dongjing-menghualu-00', work: 'dongjing-menghualu', part: '序', order: 0, title: '東京夢華錄' },
+  ...Array.from({ length: 10 }, (_, i) => {
+    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][i];
+    return { slug: `dongjing-menghualu-${String(i + 1).padStart(2, '0')}`, work: 'dongjing-menghualu', volume: i + 1, title: `東京夢華錄/卷${cn}` };
+  }),
+  // 《武林舊事》（宋·周密）—— 序、十卷
+  { slug: 'wulin-jiushi-00', work: 'wulin-jiushi', part: '序', order: 0, title: '武林舊事/序' },
+  ...Array.from({ length: 10 }, (_, i) => {
+    const cn = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][i];
+    return { slug: `wulin-jiushi-${String(i + 1).padStart(2, '0')}`, work: 'wulin-jiushi', volume: i + 1, title: `武林舊事/卷${cn}` };
+  }),
+  // 《洛陽伽藍記》（北魏·楊衒之）—— 序、五卷
+  { slug: 'luoyang-qielanji-00', work: 'luoyang-qielanji', part: '序', order: 0, title: '洛陽伽藍記/序' },
+  ...Array.from({ length: 5 }, (_, i) => {
+    const cn = ['一', '二', '三', '四', '五'][i];
+    return { slug: `luoyang-qielanji-${String(i + 1).padStart(2, '0')}`, work: 'luoyang-qielanji', volume: i + 1, title: `洛陽伽藍記/卷${cn}` };
+  }),
 ];
 
 /** Wikidata 园林实体（九园 QID；名称以抓取回的 zh 标签为准，与 108 园注册表对账） */
@@ -186,6 +234,7 @@ async function fetchWikisource({ force = false, batchSize = 6, gapMs = 6500 } = 
         work: spec.work,
         ...(spec.volume ? { volume: spec.volume } : {}),
         ...(spec.part ? { part: spec.part, order: spec.order } : {}),
+        ...(spec.embedded_in ? { embedded_in: spec.embedded_in } : {}),
         title: p.title,
         requested_title: spec.title,
         pageid: p.pageid,
@@ -337,6 +386,223 @@ async function fetchWikidata({ force = false } = {}) {
   return doc;
 }
 
+// ───────────────────────── 多语种开放文本（Project Gutenberg / 青空文庫 / Internet Archive） ─────────────────────────
+//
+// 全球化扩建（2026-12-25）：除中文维基文库外，纳入公有领域的日文（青空文庫）、
+// 英文（Project Gutenberg）、法文与德文（Internet Archive OCR）材料。
+// 每份快照只保留「原文层」：PG 头尾/许可、青空文庫 底本/入力说明、IA 扫描馆藏页等非原文层
+// 已在抓取时剔除或由 parse-open.mjs 过滤；PG #39803 的 1978 年导论/注释层不取。
+
+const GLOBAL_DIR = path.join(OPEN_DIR, 'global');
+const GLOBAL_INDEX = path.join(GLOBAL_DIR, 'index.json');
+const GLOBAL_DATE = '2026-12-25';
+
+async function fetchBuffer(url, { retries = 5, label = '' } = {}) {
+  let wait = 8000;
+  for (let i = 0; i < retries; i++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
+    } catch (e) {
+      console.error(`  ⚠ ${label} 第 ${i + 1} 次失败：${String(e.message || e).slice(0, 120)}`);
+      if (i === retries - 1) throw new Error(`${label} 重试 ${retries} 次仍失败：${e.message}`);
+      await sleep(wait);
+      wait = Math.min(wait * 2, 60000);
+    }
+  }
+}
+
+/** 单条目 zip 解压（Aozora 的 *.zip 只含一个 txt；支持 stored / deflate） */
+function unzipSingle(buf) {
+  let i = 0;
+  while (i + 30 < buf.length && buf.readUInt32LE(i) !== 0x04034b50) i++;
+  if (i + 30 >= buf.length) throw new Error('zip: 找不到 local file header');
+  const method = buf.readUInt16LE(i + 8);
+  const compSize = buf.readUInt32LE(i + 18);
+  const nameLen = buf.readUInt16LE(i + 26);
+  const extraLen = buf.readUInt16LE(i + 28);
+  const name = buf.subarray(i + 30, i + 30 + nameLen).toString('utf8');
+  const data = buf.subarray(i + 30 + nameLen + extraLen, i + 30 + nameLen + extraLen + compSize);
+  return { name, data: method === 0 ? data : inflateRawSync(data) };
+}
+
+const eolLf = (s) => s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+const sha256Of = (x) => sha256(Buffer.isBuffer(x) ? x : Buffer.from(String(x), 'utf8'));
+
+/** 多语种来源清单：id → 抓取与截取规则（返回 { snapshotText, extraction, rawInfo }） */
+const GLOBAL_SPECS = [
+  {
+    id: 'aozora-51215', site: 'www.aozora.gr.jp', title: '上海遊記', author: '芥川龍之介', language: 'ja', script: 'Jpan',
+    url: 'https://www.aozora.gr.jp/cards/000879/files/51215_ruby_56333.zip',
+    card_url: 'https://www.aozora.gr.jp/cards/000879/card51215.html',
+    edition: '青空文庫 作品カード 51215（ファイル 51215_ruby_56333.zip、2015-04-06 作成；底本：講談社文芸文庫『上海游記・江南游記』2001、親本：岩波書店『芥川龍之介全集 第八巻』1996）',
+    file: 'aozora-51215-shanghai-yuki.txt',
+    raw: async () => {
+      const zip = await fetchBuffer('https://www.aozora.gr.jp/cards/000879/files/51215_ruby_56333.zip', { label: 'aozora-51215' });
+      const ent = unzipSingle(zip);
+      const decoded = new TextDecoder('shift_jis').decode(ent.data);
+      return {
+        text: eolLf(decoded),
+        rawInfo: { file_name: ent.name, bytes: ent.data.length, sha256: sha256Of(ent.data), zip_bytes: zip.length, zip_sha256: sha256Of(zip), encoding: 'CP932' },
+        extraction: '解压 zip 内 shanhai_yuki.txt → CP932 解码为 UTF-8，全文落盘（含青空文庫冒頭の記号説明・底本情報，解析時に除去）；换行统一为 LF。',
+      };
+    },
+  },
+  {
+    id: 'pg-769', site: 'www.gutenberg.org', title: 'The Book of Tea', author: 'Kakuzo Okakura (岡倉覚三, 1862–1913)', language: 'en', script: 'Latn',
+    url: 'https://www.gutenberg.org/cache/epub/769/pg769.txt', gutenberg_id: 769,
+    edition: 'Project Gutenberg eBook #769（Release 1997-01-01，updated 2016-01-17；原书 New York: Fox, Duffield & Company, 1906）',
+    file: 'gutenberg-769-book-of-tea.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://www.gutenberg.org/cache/epub/769/pg769.txt', { label: 'pg-769' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => l.startsWith('*** START OF'));
+      const e = lines.findIndex((l) => l.startsWith('*** END OF'));
+      if (s < 0 || e < 0 || e <= s) throw new Error('pg-769: 找不到 START/END 标记');
+      const inner = lines.slice(s + 1, e).join('\n').replace(/^\n+/, '').replace(/\n+$/, '') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: '取 *** START OF *** 与 *** END OF *** 之间正文（去 Project Gutenberg 头尾与许可文本）；原始换行 CRLF 统一为 LF。' };
+    },
+  },
+  {
+    id: 'pg-54720', site: 'www.gutenberg.org', title: "Three Years' Wanderings in the Northern Provinces of China — CHAP. XIII", author: 'Robert Fortune (1812–1880)', language: 'en', script: 'Latn',
+    url: 'https://www.gutenberg.org/cache/epub/54720/pg54720.txt', gutenberg_id: 54720,
+    edition: "Project Gutenberg eBook #54720（Release 2017-05-14，updated 2024-10-23；原书 London: John Murray, 1847）选章 CHAP. XIII（Shanghae 1844 / Soo-chow-foo）",
+    file: 'gutenberg-54720-chap13.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://www.gutenberg.org/cache/epub/54720/pg54720.txt', { label: 'pg-54720' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => /^\s+CHAP\. XIII\.\s*$/.test(l));
+      let e = -1;
+      for (let i = s + 1; i < lines.length; i++) if (/^\s+CHAP\. XIV\.\s*$/.test(lines[i])) { e = i; break; }
+      if (s < 0 || e <= s) throw new Error('pg-54720: 找不到 CHAP. XIII / XIV 边界');
+      const inner = lines.slice(s, e).join('\n').replace(/\n+$/, '') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: '取 CHAP. XIII. 标题行至 CHAP. XIV. 标题行之前（含 CHAP. XIII 章题与注释 [1]）；不含其余章节与 PG 头尾。' };
+    },
+  },
+  {
+    id: 'pg-39803', site: 'www.gutenberg.org', title: 'An Explanatory Discourse by Tan Chet-qua of Quang-chew-fu, Gent.', author: 'Sir William Chambers (1723–1796)', language: 'en', script: 'Latn',
+    url: 'https://www.gutenberg.org/cache/epub/39803/pg39803.txt', gutenberg_id: 39803,
+    edition: 'Project Gutenberg eBook #39803（2012-05-26；底本为 Augustan Reprint Society 1978 影印本，含 1978 年导论；原书 1773 London: W. Griffin，附于 A Dissertation on Oriental Gardening 第 2 版）',
+    file: 'gutenberg-39803-explanatory-discourse.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://www.gutenberg.org/cache/epub/39803/pg39803.txt', { label: 'pg-39803' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => l === 'PREFACE.');
+      const e = lines.findIndex((l) => l.startsWith("Transcriber's note"));
+      if (s < 0 || e <= s) throw new Error('pg-39803: 找不到 PREFACE. / Transcriber\'s note 边界');
+      const inner = lines.slice(s, e).join('\n').replace(/\n+$/, '') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: "仅取 1773 年原文（自 PREFACE. 起至 Transcriber's note 前，含 Introduction、Discourse 与 FOOTNOTES 注 [20]–[32]）；1978 年 Richard Quaintance 导论/注释/参考书目（PG 文本前段）与 PG 头尾一律不取。" };
+    },
+  },
+  {
+    id: 'ia-lettresdifiant27pari', site: 'archive.org', title: 'Lettres édifiantes et curieuses, XXVIIe Recueil — Lettre du Frère Attiret (Pékin, 1er novembre 1743)', author: 'Jean-Denis Attiret (1702–1768)', language: 'fr', script: 'Latn',
+    url: 'https://archive.org/download/lettresdifiant27pari/lettresdifiant27pari_djvu.txt', ia_identifier: 'lettresdifiant27pari',
+    edition: 'Internet Archive 扫描本（Fisher - University of Toronto 藏本）OCR：Lettres édifiantes et curieuses, XXVIIe Recueil, Paris: Le Clerc, 1749；本快照取 Fr. Attiret 1743-11-01 北京长信（书目页 lines 1317–3055）。（IA 元数据 date 著录 1717 有误，据卷内出版许可作 1749。）',
+    file: 'internet-archive-lettres27-attiret-1743.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://archive.org/download/lettresdifiant27pari/lettresdifiant27pari_djvu.txt', { label: 'ia-lettres' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => /A\s+Pékin,\s+le\s+i\.\s+Novembre\s+1743/.test(l));
+      let e = -1;
+      for (let i = s + 1; i < lines.length; i++) if (/^\s*Jéfuite,?\s*$/.test(lines[i])) { e = i; break; }
+      if (s < 0 || e <= s) throw new Error('ia-lettres: 找不到 Attiret 信起止');
+      const inner = lines.slice(s, e + 1).join('\n') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: '取 OCR 全文 line 1317（A Pékin, le i. Novembre 1743）至 line 3055（Jéfuite,）止，含日期行、称呼 ONSIEUR 与署名；书前他篇与下一封 P. Margat 信不取。原始换行 CRLF → LF。' };
+    },
+  },
+  {
+    id: 'ia-essaisurlesjardi00wate', site: 'archive.org', title: 'Essai sur les jardins — LE JARDIN CHINOIS', author: 'Claude-Henri Watelet (1718–1786)', language: 'fr', script: 'Latn',
+    url: 'https://archive.org/download/essaisurlesjardi00wate/essaisurlesjardi00wate_djvu.txt', ia_identifier: 'essaisurlesjardi00wate',
+    edition: 'Internet Archive 扫描本 OCR：Essai sur les jardins, A Paris: Chez Prault, Saillant & Nyon, Pissot, 1774；取其中〈LE JARDIN CHINOIS〉一章（含书页眉 DES JARDINS 页码）',
+    file: 'internet-archive-watelet-jardin-chinois.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://archive.org/download/essaisurlesjardi00wate/essaisurlesjardi00wate_djvu.txt', { label: 'ia-watelet' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => /^LE\s+JARDIN\s+CHINOIS\.\s*$/.test(l));
+      let e = -1;
+      for (let i = s + 1; i < lines.length; i++) if (/^LE\s+JARDIN\s+FRANÇOIS\.\s*$/.test(lines[i])) { e = i; break; }
+      if (s < 0 || e <= s) throw new Error('ia-watelet: 找不到 LE JARDIN CHINOIS / FRANÇOIS 边界');
+      const inner = lines.slice(s, e).join('\n').replace(/\n+$/, '') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: '取 OCR 全文「LE JARDIN CHINOIS.」行至「LE JARDIN FRANÇOIS.」行之前；其余章节不取。原始换行 CRLF → LF。' };
+    },
+  },
+  {
+    id: 'ia-dbc.wroc.pl.008617', site: 'archive.org', title: 'Geschichte der Gartenkunst, Bd. 2 — XIV. Kapitel: China und Japan', author: 'Marie Luise Gothein (1863–1931)', language: 'de', script: 'Latn',
+    url: 'https://archive.org/download/dbc.wroc.pl.008617/008617_djvu.txt', ia_identifier: 'dbc.wroc.pl.008617',
+    edition: 'Internet Archive 扫描本（Biblioteka Główna Politechniki Wrocławskiej 藏本）OCR：Geschichte der Gartenkunst, Bd. 2, Jena: Eugen Diederichs, 1914；取第十四章 China und Japan（S. 319–363）',
+    file: 'internet-archive-gothein-bd2-kap14.txt',
+    raw: async () => {
+      const t = eolLf((await fetchBuffer('https://archive.org/download/dbc.wroc.pl.008617/008617_djvu.txt', { label: 'ia-gothein' })).toString('utf8'));
+      const lines = t.split('\n');
+      const s = lines.findIndex((l) => /^XIV\.\s+CHINA UND JAPAN\s*$/.test(l));
+      let e = -1;
+      for (let i = s + 1; i < lines.length; i++) if (/^XV\.\s+DER ENGLISCHE LAND-\s*$/.test(lines[i])) { e = i; break; }
+      if (s < 0 || e <= s) throw new Error('ia-gothein: 找不到 XIV / XV 边界');
+      const inner = lines.slice(s, e).join('\n').replace(/\n+$/, '') + '\n';
+      return { text: inner, rawInfo: { bytes: Buffer.byteLength(t), sha256: sha256Of(t), lines: lines.length }, extraction: '取 OCR 全文 line 13823「XIV. CHINA UND JAPAN」至 line 15956（次章「XV. DER ENGLISCHE LAND-」前一行）；含页眉页码与图注 OCR。原始换行 CRLF → LF。' };
+    },
+  },
+];
+
+async function fetchGlobal({ force = false } = {}) {
+  ensureDir(GLOBAL_DIR);
+  let prev = null;
+  if (fs.existsSync(GLOBAL_INDEX) && !force) prev = readJson(GLOBAL_INDEX);
+  const prevBySlug = new Map((prev?.sources || []).map((s) => [s.id, s]));
+  const sources = [];
+  for (const spec of GLOBAL_SPECS) {
+    const snapPath = path.join(GLOBAL_DIR, spec.file);
+    const old = prevBySlug.get(spec.id);
+    // 复用已抓快照：仅当文件存在且 sha256 与 index 一致时跳过联网
+    if (!force && old && fs.existsSync(snapPath)) {
+      const buf = fs.readFileSync(snapPath);
+      if (sha256Of(buf) === old.snapshot?.sha256) { sources.push(old); console.log(`  ・${spec.id} 已抓（sha256 一致），跳过`); continue; }
+    }
+    console.log(`  ↓ ${spec.id} ← ${spec.url}`);
+    const { text, rawInfo, extraction } = await spec.raw();
+    const buf = Buffer.from(text, 'utf8');
+    fs.writeFileSync(snapPath, buf);
+    const entry = {
+      id: spec.id,
+      site: spec.site,
+      title: spec.title,
+      author: spec.author,
+      language: spec.language,
+      script: spec.script,
+      ...(spec.gutenberg_id ? { gutenberg_id: spec.gutenberg_id } : {}),
+      ...(spec.ia_identifier ? { ia_identifier: spec.ia_identifier } : {}),
+      ...(spec.card_url ? { card_url: spec.card_url } : {}),
+      url: spec.url,
+      edition: spec.edition,
+      retrieved: GLOBAL_DATE,
+      license: 'public-domain',
+      raw: rawInfo,
+      snapshot: {
+        file: `knowledge/sources/open/global/${spec.file}`,
+        bytes: buf.length,
+        chars: Array.from(text).length,
+        lines: text.split('\n').length,
+        sha256: sha256Of(buf),
+      },
+      extraction,
+    };
+    sources.push(entry);
+    console.log(`    ✓ ${spec.file} ${entry.snapshot.bytes}B ${entry.snapshot.chars} chars`);
+  }
+  const doc = {
+    schema_version: '1.0.0',
+    fetched: GLOBAL_DATE,
+    source: 'projectgutenberg.org / aozora.gr.jp / archive.org',
+    license_note: '全部为公有领域作品原文（作者逝世逾百年或出版已逾百年）。快照仅保留原文层：Project Gutenberg 头尾与许可、青空文庫 底本/入力说明、Internet Archive 扫描馆藏页与 OCR 页眉页码等非原文内容，或已剔除或在 parse-open.mjs 解析时过滤；PG #39803 的 1978 年导论/注释层不取。',
+    snapshot_count: sources.length,
+    sources,
+  };
+  writeJson(GLOBAL_INDEX, doc);
+  console.log(`多语种快照索引写入 ${rel(GLOBAL_INDEX)}：${sources.length} 份`);
+  return doc;
+}
+
 // ───────────────────────── 对校快照（action=parse 渲染纯文本） ─────────────────────────
 
 /** HTML → 纯文本：SK anchor 标题转独立行；<br>/块级闭合转换行；去 style/script/零宽字符；逐行 trim 去空行 */
@@ -459,4 +725,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   if (!only || only === 'skchar') await fetchSkcharMap({ force });
   if (!only || only === 'wikidata') await fetchWikidata({ force });
   if (!only || only === 'collation') await fetchCollation({ force });
+  if (!only || only === 'global') await fetchGlobal({ force });
 }

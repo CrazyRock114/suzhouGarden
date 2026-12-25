@@ -623,12 +623,12 @@
   ],
   "counts": {
     "aliases": 62,
-    "exclusions": 20,
+    "exclusions": 24,
     "gardens_with_alias": 50,
-    "landmark_exclusions": 6
+    "landmark_exclusions": 12
   },
   "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
-  "kb_version": "2.4.0-phase3",
+  "kb_version": "2.5.0-phase3",
   "kinds": {
     "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
     "historical-name": "史载曾用名/古称（本园档案明确记载）",
@@ -681,6 +681,54 @@
       "landmark": "湖心亭",
       "reason": "《浮生六記》卷四記西湖「湖心亭」（「其餘湖心亭、六一泉諸景」），非狮子林湖心亭",
       "term": "湖心亭"
+    },
+    {
+      "entryId": "TAMY-03-015",
+      "garden_id": "shizilin",
+      "garden_name": "狮子林",
+      "landmark": "湖心亭",
+      "reason": "《陶庵夢憶》卷三〈湖心亭看雪〉「余拏一小舟…獨往湖心亭看雪」为西湖湖心亭，非狮子林湖心亭",
+      "term": "湖心亭"
+    },
+    {
+      "entryId": "TAMY-05-006",
+      "garden_id": "shizilin",
+      "garden_name": "狮子林",
+      "landmark": "湖心亭",
+      "reason": "《陶庵夢憶》卷五〈湘湖〉「西湖止一湖心亭為眼中黑子」为西湖湖心亭，非狮子林湖心亭",
+      "term": "湖心亭"
+    },
+    {
+      "entryId": "TAMY-07-001",
+      "garden_id": "shizilin",
+      "garden_name": "狮子林",
+      "landmark": "湖心亭",
+      "reason": "《陶庵夢憶》卷七〈西湖香市〉「市於湖心亭」为西湖湖心亭，非狮子林湖心亭",
+      "term": "湖心亭"
+    },
+    {
+      "entryId": "SHYJ-06-001",
+      "garden_id": "shizilin",
+      "garden_name": "狮子林",
+      "landmark": "湖心亭",
+      "reason": "《上海遊記》〈六 城内（上）〉写上海城内（城隍廟/豫園）湖心亭茶館，非狮子林湖心亭",
+      "term": "湖心亭"
+    },
+    {
+      "entryId": "TAMY-02-014",
+      "garden_id": "wangshiyuan",
+      "garden_name": "网师园",
+      "landmark": "冷泉亭",
+      "reason": "《陶庵夢憶》卷二〈岣嶁山房〉「必步冷泉亭、包園、飛來峯」为杭州灵隐冷泉亭，非网师园冷泉亭",
+      "term": "冷泉亭"
+    },
+    {
+      "entryId": "TAMY-08-013",
+      "garden_id": "liuyuan",
+      "garden_name": "留园",
+      "landmark": "可亭",
+      "reason": "《陶庵夢憶》卷八〈瑯嬛福地〉「山頂可亭」为「可以建亭」之泛语，非留园可亭",
+      "term": "可亭"
     }
   ],
   "mention_exclusions": [
@@ -825,6 +873,34 @@
       "ifContains": "西园曲水",
       "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
       "term": "西园"
+    },
+    {
+      "entryId": "TAMY-03-012",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《陶庵夢憶》卷三〈包涵所〉「南園在雷峯塔下，北園在飛來峯下」为杭州西湖雷峰塔下南园，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-03-004",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《中吳紀聞》卷三〈程光祿〉「所居在南園之側，號晝錦坊」（程師孟徙姑蘇）为蘇州南园旁，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-03-032",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《中吳紀聞》卷三〈南園詩〉「南園，乃廣陵王舊圃…亞於滄浪之景」（蘇州南园，大觀末賜蔡京），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-02-036",
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+      "term": "涉园"
     }
   ],
   "schema_version": "1.0.0"

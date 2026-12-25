@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   KB_DIR, CORPUS_DIR, INDEX_DIR, GENERATED_DIR, KNOWLEDGE_DIR,
-  readJson, readJsonl, readText, tokenize,
+  readJson, readJsonl, readText, tokenize, foldLatin,
 } from './lib.mjs';
 
 // 管道关闭（如 | head）时安静退出，避免 EPIPE 堆栈
@@ -132,19 +132,18 @@ function cmdSearch() {
   const docs = D.search.docs;
   let cand = new Set();
   for (const t of qTokens) for (const i of D.search.postings[t] || []) cand.add(i);
-  // ASCII bigrams for English queries longer than tokens? handled by ascii word token; fallback substring
+  // 整串子串回退（拉丁文本按 foldLatin 折叠后比对；漢字/假名原樣）
+  const ql = foldLatin(q);
   if (cand.size === 0) {
-    const ql = q.toLowerCase();
-    docs.forEach((d, i) => { if (docText(d, D).toLowerCase().includes(ql) || d.title.toLowerCase().includes(ql)) cand.add(i); });
+    docs.forEach((d, i) => { if (foldLatin(docText(d, D)).includes(ql) || foldLatin(d.title).includes(ql)) cand.add(i); });
   }
-  const ql = q.toLowerCase();
   const scored = [];
   for (const i of cand) {
     const d = docs[i];
     if (typeFilter && !d.type.startsWith(typeFilter) && d.type !== typeFilter) continue;
     const text = docText(d, D);
-    const tl = text.toLowerCase();
-    const titleL = d.title.toLowerCase();
+    const tl = foldLatin(text);
+    const titleL = foldLatin(d.title);
     let matched = 0;
     for (const t of qTokens) {
       if (tl.includes(t)) matched++;
@@ -295,11 +294,17 @@ function cmdGet() {
     const loc = [e.work_title, divLabel, e.heading].filter(Boolean).join('・');
     out(`■ ${e.id} ｜${loc}（${e.kind}${e.attribution ? '；' + e.attribution : ''}）`);
     const pg = w.pages.find((p) => p.slug === e.source_slug);
-    out(`來源：《${w.title}》${w.edition} ｜ 頁 ${pg ? pg.title : e.source_slug} rev ${pg ? pg.revid : '?'} ｜ ${w.license}`);
-    out(`字數：${e.hanzi_count} 漢字（含標點 ${e.char_count} 字元）`);
+    const pgLabel = pg
+      ? (w.source_kind === 'global' ? `${pg.title}（${pg.site}，sha256 ${String(pg.sha256).slice(0, 12)}…）` : `${pg.title} rev ${pg.revid}`)
+      : e.source_slug;
+    out(`來源：${w.language === 'zh' ? `《${w.title}》` : w.title} ${w.edition} ｜ 頁 ${pgLabel} ｜ ${w.license}`);
+    out(`字數：${w.language === 'zh' ? `${e.hanzi_count} 漢字（含標點 ${e.char_count} 字元）` : w.language === 'ja' ? `${e.hanzi_count} 漢字 / ${e.char_count} 字元` : `${e.char_count} 字元`}`);
     if (e.skchar_variants && e.skchar_variants.length) out(`SKchar 描述字代錄：${e.skchar_variants.map((v) => `${v.code}→${v.char}`).join('、')}`);
     if (e.skchar_placeholders && e.skchar_placeholders.length) out(`SKchar 缺字佔位 〓：${e.skchar_placeholders.map((v) => `${v.code}（${v.desc}）`).join('、')}`);
-    out('\n【原文（維基文庫快照照錄）】');
+    if (e.pua_placeholders && e.pua_placeholders.length) out(`PUA 私有區佔位 〓：${e.pua_placeholders.map((v) => (typeof v === 'string' ? v : `${v.code || ''}${v.desc ? '（' + v.desc + '）' : ''}`)).join('、')}`);
+    if (e.gaiji_placeholders && e.gaiji_placeholders.length) out(`青空文庫外字佔位 〓：${e.gaiji_placeholders.join('、')}`);
+    if (e.gaiji_resolved && e.gaiji_resolved.length) out(`青空文庫外字還原：${e.gaiji_resolved.map((v) => `${v.desc}→${v.char}（U+${String(v.codepoint).replace(/^U\+/i, '')}）`).join('、')}`);
+    out(`\n【原文（${w.source_kind === 'global' ? '多語言快照照錄' : '維基文庫快照照錄'}）】`);
     e.paragraphs.forEach((p) => out(p));
     return;
   }
@@ -307,14 +312,16 @@ function cmdGet() {
     const w = D.classicWorksById.get(id);
     const entries = D.classicEntries.filter((e) => e.work === id);
     if (JSON_OUT) { console.log(JSON.stringify({ ...w, entries: entries.map((e) => ({ id: e.id, heading: e.heading, kind: e.kind, hanzi_count: e.hanzi_count })) }, null, 2)); return; }
-    out(`■ ${w.namespace} ｜《${w.title}》｜ ${w.author}（${w.times || ''}）`);
+    out(`■ ${w.namespace} ｜${w.language === 'zh' ? `《${w.title}》` : w.title}｜ ${w.author}（${w.times || ''}）`);
+    out(`語言：${w.language}（${w.script}）｜ 來源類型：${w.source_kind}`);
     out(`版本：${w.edition}`);
     out(`條目 ${w.entry_count} ｜ 純漢字 ${w.hanzi_count} ｜ 含標點字元 ${w.char_count} ｜ 來源 ${w.pages.length} 頁`);
-    out(`許可：${w.license} ｜ 核驗 ${w.verification} ｜ 版權 ${w.copyright}`);
+    out(`許可：${w.license} ｜ 核驗 ${w.verification} ｜ 版權 ${w.copyright}${w.quality_flag ? ` ｜ 質量標記：${w.quality_flag}` : ''}`);
     if (w.description) out('\n【內容】\n' + w.description);
     if (w.scope_note) out('\n【收錄範圍】\n' + w.scope_note);
     if (w.quality_note) out('\n【質量說明】\n' + w.quality_note);
     if (w.skchar) out(`\n【SKchar 生僻字】${w.skchar.occurrences} 處（本字 ${w.skchar.resolved} / 描述字代 ${w.skchar.substituted} / 〓 佔位 ${w.skchar.placeholder}）`);
+    if (w.gaiji) out(`\n【青空文庫外字】${w.gaiji.occurrences} 處（碼位還原 ${w.gaiji.resolved} / 〓 佔位 ${w.gaiji.placeholder}）`);
     if (w.divisions && w.divisions.length) {
       out('\n【卷/部門】');
       w.divisions.forEach((d) => out(`  - ${d.label}${d.topic || d.chapter ? ' ' + (d.topic || d.chapter) : ''}：${d.entry_count} 條`));
@@ -322,7 +329,9 @@ function cmdGet() {
     if (entries.length) out(`\n【條目】${entries[0].id} … ${entries[entries.length - 1].id}（共 ${entries.length} 條；kb list classic-entries --work ${w.id} 查全部，kb get <ID> 取原文）`);
     if (w.notes && w.notes.length) { out('\n【註】'); w.notes.forEach((n) => out('  - ' + n)); }
     out('\n【來源頁】');
-    w.pages.forEach((pg) => out(`  - ${pg.slug} ｜ ${pg.title} ｜ rev ${pg.revid} ｜ ${pg.oldid_url}`));
+    w.pages.forEach((pg) => out(w.source_kind === 'global'
+      ? `  - ${pg.slug} ｜ ${pg.title} ｜ ${pg.site} ｜ sha256 ${String(pg.sha256).slice(0, 12)}… ｜ ${pg.url}`
+      : `  - ${pg.slug} ｜ ${pg.title} ｜ rev ${pg.revid} ｜ ${pg.oldid_url}`));
     return;
   }
   if (D.openById.has(id)) {
@@ -569,8 +578,8 @@ function cmdList() {
     if (asJson) return j(D.gardens.map((g) => ({ id: g.id, name: g.name, tier: g.tier })));
     D.gardens.forEach((g) => out(`${g.id} ${g.name} [${g.tier}]`));
   } else if (type === 'classics') {
-    if (asJson) return j(D.classicWorks.map((w) => ({ id: w.id, namespace: w.namespace, title: w.title, author: w.author, entry_count: w.entry_count, hanzi_count: w.hanzi_count })));
-    D.classicWorks.forEach((w) => out(`${w.namespace} ${w.id} 《${w.title}》 ${w.author}（${w.entry_count} 条 / ${w.hanzi_count} 汉字）`));
+    if (asJson) return j(D.classicWorks.map((w) => ({ id: w.id, namespace: w.namespace, language: w.language, source_kind: w.source_kind, title: w.title, author: w.author, entry_count: w.entry_count, hanzi_count: w.hanzi_count, char_count: w.char_count })));
+    D.classicWorks.forEach((w) => out(`${w.namespace} ${w.id} [${w.language || 'zh'}] ${w.language === 'zh' ? `《${w.title}》` : w.title} ${w.author}（${w.entry_count} 条 / ${w.language === 'zh' ? w.hanzi_count + ' 汉字' : w.char_count + ' 字元'}）`));
   } else if (type === 'classic-entries') {
     const wf = flags.work || null;
     const list = wf ? D.classicEntries.filter((e) => e.work === wf) : D.classicEntries;

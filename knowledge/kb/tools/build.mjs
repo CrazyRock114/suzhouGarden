@@ -211,6 +211,9 @@ if (fs.existsSync(classicsPath)) {
       author: w.author,
       author_name: w.author_name || null,
       times: w.times || null,
+      language: w.language || 'zh',
+      script: w.script || 'Hani',
+      source_kind: w.source_kind || 'wikisource',
       edition: w.edition,
       genre: w.genre || null,
       source_ids: w.source_ids || [],
@@ -223,7 +226,12 @@ if (fs.existsSync(classicsPath)) {
       quality_flag: w.quality_flag || null,
       notes: w.notes || [],
       divisions: w.divisions || [],
-      pages: (w.pages || []).map((pg) => ({
+      pages: (w.pages || []).map((pg) => (w.source_kind === 'global' ? {
+        slug: pg.slug, title: pg.title, site: pg.site, url: pg.url, card_url: pg.card_url ?? null,
+        edition: pg.edition, language: pg.language, script: pg.script, retrieved: pg.retrieved,
+        file: pg.file, sha256: pg.sha256, snapshot_bytes: pg.snapshot_bytes,
+        snapshot_chars: pg.snapshot_chars, snapshot_lines: pg.snapshot_lines, license: pg.license,
+      } : {
         slug: pg.slug, title: pg.title, pageid: pg.pageid, revid: pg.revid,
         timestamp: pg.timestamp, url: pg.url, oldid_url: pg.oldid_url, sha256: pg.sha256,
       })),
@@ -231,6 +239,7 @@ if (fs.existsSync(classicsPath)) {
       hanzi_count: w.hanzi_count,
       char_count: w.char_count,
       ...(w.skchar ? { skchar: w.skchar } : {}),
+      ...(w.gaiji ? { gaiji: w.gaiji } : {}),
     });
     let count = 0;
     for (const e of w.entries || []) {
@@ -260,6 +269,9 @@ if (fs.existsSync(classicsPath)) {
         ...(e.attribution ? { attribution: e.attribution } : {}),
         ...(e.skchar_variants ? { skchar_variants: e.skchar_variants } : {}),
         ...(e.skchar_placeholders ? { skchar_placeholders: e.skchar_placeholders } : {}),
+        ...(e.pua_placeholders ? { pua_placeholders: e.pua_placeholders } : {}),
+        ...(e.gaiji_placeholders ? { gaiji_placeholders: e.gaiji_placeholders } : {}),
+        ...(e.gaiji_resolved ? { gaiji_resolved: e.gaiji_resolved } : {}),
         copyright: 'public-domain',
         verification: w.verification || 'A',
       });
@@ -622,6 +634,16 @@ writeJsonl(path.join(CORPUS_DIR, 'open.resources.jsonl'), openResources);
 const openStatusCounts = tally(openResources, (r) => r.status);
 const openCategoryCounts = tally(openResources, (r) => r.category);
 const classicKindCounts = tally(classicEntries, (e) => e.kind);
+const LANG_LABEL = { zh: '中文', ja: '日本語', en: 'English', fr: 'Français', de: 'Deutsch' };
+const classicByLanguage = {};
+for (const w of classicWorks) {
+  const k = w.language || 'zh';
+  const a = (classicByLanguage[k] ||= { works: 0, entries: 0, hanzi_count: 0, char_count: 0 });
+  a.works += 1; a.entries += w.entry_count; a.hanzi_count += w.hanzi_count; a.char_count += w.char_count;
+}
+const classicBySourceKind = tally(classicWorks, (w) => w.source_kind || 'wikisource');
+const globalIndexPath = path.join(SOURCES_DIR, 'open', 'global', 'index.json');
+const globalIndexDoc = fs.existsSync(globalIndexPath) ? readJson(globalIndexPath) : { sources: [] };
 
 const crossrefs = {
   schema_version: SCHEMA_VERSION,
@@ -654,6 +676,8 @@ const crossrefs = {
     entries: classicEntries.length,
     by_work: Object.fromEntries(classicWorks.map((w) => [w.id, w.entry_count])),
     by_kind: classicKindCounts,
+    by_language: classicByLanguage,
+    by_source_kind: classicBySourceKind,
     source_pages: classicWorks.reduce((sum, w) => sum + w.pages.length, 0),
   },
   open_resources: {
@@ -724,7 +748,7 @@ for (const e of generalEntries) addDoc(e.id, 'general.entry', e.title, `${e.titl
 for (const b of backlog) addDoc(b.id, 'backlog.book', b.title, `${b.title} ${b.author || ''} ${b.edition || ''} ${b.value || ''}`);
 for (const g of gardens) addDoc(`G:${g.name}`, 'garden.record', g.name, `${g.name} ${g.pinyin || ''} ${g.district || ''} ${g.era || ''} ${g.heritageLevel || ''} ${g.tier}`);
 for (const w of classicWorks) addDoc(w.id, 'classic.work', `${w.title}（${w.author}）`,
-  `${w.title} ${w.author} ${w.times || ''} ${w.edition} ${w.genre || ''}\n${w.description}\n${w.scope_note || ''}`);
+  `${w.title} ${w.author} ${w.times || ''} ${w.language || 'zh'} ${w.script || ''} ${w.edition} ${w.genre || ''}\n${w.description}\n${w.scope_note || ''}`);
 for (const e of classicEntries) addDoc(e.id, 'classic.entry',
   `${e.work_title}・${e.division ? e.division + '・' : ''}${e.heading || e.id}`,
   `${e.work_title} ${e.division || ''} ${e.chapter || ''} ${e.heading || ''}\n${e.paragraphs.join('\n')}`);
@@ -738,7 +762,7 @@ searchDocs.forEach((d, idx) => {
 });
 const searchIndex = {
   schema_version: SCHEMA_VERSION,
-  tokenizer: 'cjk-bigram+ascii-word-v1',
+  tokenizer: 'cjk-bigram+kana-bigram+latin-word-v2',
   doc_count: searchDocs.length,
   docs: searchDocs.map(({ id, type, title }) => ({ id, type, title })),
   postings,
@@ -800,26 +824,46 @@ ensureText(path.join(GENERATED_DIR, 'yuandao.coverage.md'), ydLines.join('\n') +
 // 开放典籍层目录（可读版）
 const classicsHanzi = classicEntries.reduce((sum, e) => sum + e.hanzi_count, 0);
 const classicsChars = classicEntries.reduce((sum, e) => sum + e.char_count, 0);
+const lzhLike = (w) => w.language === 'zh' || w.language === 'ja';
+const langSummary = Object.entries(classicByLanguage)
+  .map(([k, v]) => `${LANG_LABEL[k] || k} ${v.works} 部 ${v.entries} 條`)
+  .join(' / ');
 const ccLines = [];
 ccLines.push('# 開放典籍層目錄（自動生成）');
 ccLines.push('');
 ccLines.push('> 由 knowledge/sources/open/classics.json 經 knowledge/kb/tools/build.mjs 生成，請勿手改；改數據源後重跑 npm run kb:build。');
-ccLines.push(`> 口徑：公有領域古籍全文（維基文庫快照解析，逐頁 revid 見 sources/open/wikisource/index.json）；共 ${classicWorks.length} 部 ${classicEntries.length} 條，純漢字 ${classicsHanzi}，含標點字元 ${classicsChars}。原文照錄不改字、不加標點；〔注：…〕為維基文庫腳註模板 {{*|…}} 的轉寫；〓 為無法還原的生僻字佔位（見條目 skchar_placeholders）。`);
+ccLines.push(`> 口徑：公有領域全文（維基文庫快照 19 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 ${classicWorks.length} 部 ${classicEntries.length} 條（${langSummary}），純漢字 ${classicsHanzi}（僅計 CJK 漢字，拉丁文本為 0），含標點字元 ${classicsChars}。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。`);
 ccLines.push('');
-ccLines.push('| 命名空間 | 作品 | 作者 | 條目 | 純漢字 | 來源頁 |');
-ccLines.push('| :--- | :--- | :--- | ---: | ---: | ---: |');
-for (const w of classicWorks) ccLines.push(`| ${w.namespace} | ${w.title} | ${w.author} | ${w.entry_count} | ${w.hanzi_count} | ${w.pages.length} |`);
-ccLines.push(`| 合計 | ${classicWorks.length} 部 | | ${classicEntries.length} | ${classicsHanzi} | ${classicWorks.reduce((sum, w) => sum + w.pages.length, 0)} |`);
+ccLines.push('## 按語言統計');
+ccLines.push('');
+ccLines.push('| 語言 | 代碼 | 作品 | 條目 | 純漢字 | 含標點字元 |');
+ccLines.push('| :--- | :--- | ---: | ---: | ---: | ---: |');
+for (const [k, v] of Object.entries(classicByLanguage)) ccLines.push(`| ${LANG_LABEL[k] || k} | ${k} | ${v.works} | ${v.entries} | ${v.hanzi_count} | ${v.char_count} |`);
+ccLines.push(`| 合計 | | ${classicWorks.length} | ${classicEntries.length} | ${classicsHanzi} | ${classicsChars} |`);
+ccLines.push('');
+ccLines.push('## 作品一覽');
+ccLines.push('');
+ccLines.push('| 命名空間 | 語言 | 作品 | 作者 | 條目 | 純漢字 | 含標點字元 | 來源 |');
+ccLines.push('| :--- | :--- | :--- | :--- | ---: | ---: | ---: | :--- |');
+for (const w of classicWorks) ccLines.push(`| ${w.namespace} | ${w.language || 'zh'} | ${w.title} | ${w.author} | ${w.entry_count} | ${w.hanzi_count} | ${w.char_count} | ${w.source_kind === 'global' ? 'global' : 'wikisource'} ${w.pages.length} |`);
+ccLines.push(`| 合計 | | ${classicWorks.length} 部 | | ${classicEntries.length} | ${classicsHanzi} | ${classicsChars} | ${classicWorks.reduce((sum, w) => sum + w.pages.length, 0)} |`);
 ccLines.push('');
 for (const w of classicWorks) {
-  ccLines.push(`## ${w.namespace} ｜《${w.title}》｜ ${w.author}（${w.times || ''}）`);
+  const titleDisp = lzhLike(w) ? `《${w.title}》` : `“${w.title}”`;
+  ccLines.push(`## ${w.namespace} ｜${titleDisp}｜ ${w.author}（${w.times || ''}）`);
   ccLines.push('');
+  ccLines.push(`- 語言：${LANG_LABEL[w.language] || w.language}（${w.language} / ${w.script}）｜ 來源類型：${w.source_kind === 'global' ? '多語言快照（global）' : '維基文庫（wikisource）'}`);
   ccLines.push(`- 版本：${w.edition}`);
-  ccLines.push(`- 條目 ${w.entry_count} ｜ 純漢字 ${w.hanzi_count} ｜ 含標點字元 ${w.char_count} ｜ 來源頁 ${w.pages.length} 頁：${w.pages.map((pg) => `${pg.slug} rev ${pg.revid}`).join('、')}`);
+  const pageList = w.pages.map((pg) => (w.source_kind === 'global'
+    ? `${pg.slug}（${pg.site}，sha256 ${String(pg.sha256).slice(0, 12)}…）`
+    : `${pg.slug} rev ${pg.revid}`)).join('、');
+  ccLines.push(`- 條目 ${w.entry_count} ｜ 純漢字 ${w.hanzi_count} ｜ 含標點字元 ${w.char_count} ｜ 來源 ${w.pages.length} 頁：${pageList}`);
   ccLines.push(`- 核驗層級：${w.verification} ｜ 版權：${w.copyright} ｜ 許可：${w.license}`);
   if (w.scope_note) ccLines.push(`- 收錄範圍：${w.scope_note}`);
   if (w.quality_note) ccLines.push(`- 質量說明：${w.quality_note}`);
+  if (w.quality_flag) ccLines.push(`- 質量標記：${w.quality_flag}`);
   if (w.skchar) ccLines.push(`- SKchar 生僻字：${w.skchar.occurrences} 處（本字 ${w.skchar.resolved} / 描述字代 ${w.skchar.substituted} / 〓 佔位 ${w.skchar.placeholder}；碼表 ${w.skchar.code_count} 碼）`);
+  if (w.gaiji) ccLines.push(`- 青空文庫外字：${w.gaiji.occurrences} 處（碼位還原 ${w.gaiji.resolved} / 〓 佔位 ${w.gaiji.placeholder}）`);
   for (const n of w.notes || []) ccLines.push(`- 註：${n}`);
   if ((w.divisions || []).length) {
     ccLines.push('');
@@ -834,7 +878,8 @@ for (const w of classicWorks) {
   for (const e of list) {
     const head = e.heading || (e.kind === 'section' ? '（無題）' : `[${e.kind}]`);
     const div = e.division ? `${e.division}・` : '';
-    ccLines.push(`- ${e.id} ${div}${head}（${e.hanzi_count} 字）`);
+    const size = w.language === 'zh' ? `${e.hanzi_count} 字` : w.language === 'ja' ? `${e.hanzi_count} 漢字・${e.char_count} 字元` : `${e.char_count} 字元`;
+    ccLines.push(`- ${e.id} ${div}${head}（${size}）`);
   }
   ccLines.push('');
   ccLines.push('</details>');
@@ -942,7 +987,8 @@ statLines.push(`| 《园道》章节条目 | ${yuandaoSections.length} | public-
 statLines.push(`| 中国园林总论条目 | ${generalEntries.length} | 通论框架，逐条标注核验层级 |`);
 statLines.push(`| 拓展书目 backlog | ${backlog.length} | 来自 reading-list.md 的 [S]/[A]/[B] 条目；状态：${Object.entries(backlogByStatus).map(([k, v]) => `${k} ${v}`).join(' / ')}（对照 backlog-progress.json） |`);
 statLines.push(`| 108 园注册表索引 | ${gardens.length} | unesco ${gardensIndex.by_tier.unesco} / flagship ${gardensIndex.by_tier.flagship} / registry ${gardensIndex.by_tier.registry}；批次 ${JSON.stringify(gardensIndex.by_batch)} |`);
-statLines.push(`| 开放典籍（公有领域全文） | ${classicEntries.length} | ${classicWorks.length} 部：${classicWorks.map((w) => `${w.id} ${w.entry_count}`).join(' / ')}；纯汉字 ${classicsHanzi} |`);
+statLines.push(`| 开放典籍（公有领域全文） | ${classicEntries.length} | ${classicWorks.length} 部：${classicWorks.map((w) => `${w.id} ${w.entry_count}`).join(' / ')}；纯汉字 ${classicsHanzi}（仅 CJK） |`);
+statLines.push(`| 开放典籍按语言 | ${Object.keys(classicByLanguage).length} 种语言 | ${Object.entries(classicByLanguage).map(([k, v]) => `${LANG_LABEL[k] || k}（${k}）${v.works} 部 ${v.entries} 条 纯汉字 ${v.hanzi_count} / 字元 ${v.char_count}`).join('；')}；来源类型：${Object.entries(classicBySourceKind).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
 statLines.push(`| 开放资源登记 | ${openResources.length} | ${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}；${Object.entries(openCategoryCounts).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
 statLines.push(`| 开放资源对校 collations | ${(collationsDoc?.collations || []).length} | ${(collationsDoc?.collations || []).map((c) => `${c.id}（${c.or_id} ${c.work_ids.join('+')}：对齐 ${c.stats.matched} / 全同 ${c.stats.identical_after_norm} / 有异 ${c.stats.differing}；不替换主本）`).join('；')} |`);
 statLines.push(`| 古画图像登记 image-sources | ${(imageSourcesDoc?.entries || []).length} | BK-033～BK-037 元数据登记（作品/馆藏/版权/数字复用条款）；image_downloaded=false，未下载任何图像 |`);
@@ -993,6 +1039,7 @@ const inputs = [
   ...(fs.existsSync(poeticQuoteSourcesPath) ? [poeticQuoteSourcesPath] : []),
   ...(fs.existsSync(path.join(SOURCES_DIR, 'open', 'wikidata-gardens.json')) ? [path.join(SOURCES_DIR, 'open', 'wikidata-gardens.json')] : []),
   ...walkFiles(path.join(SOURCES_DIR, 'open', 'wikisource'), (f) => f.endsWith('.wikitext') || f.endsWith('.json')),
+  ...walkFiles(path.join(SOURCES_DIR, 'open', 'global'), (f) => f.endsWith('.txt') || f.endsWith('.json')),
   ...walkFiles(path.join(SOURCES_DIR, 'open', 'collation'), (f) => f.endsWith('.txt') || f.endsWith('.json')),
   path.join(KB_DIR, 'ontology.json'),
   path.join(KB_DIR, 'sources.json'),
@@ -1022,6 +1069,9 @@ const manifest = {
     classic_hanzi: classicsHanzi,
     classic_by_work: Object.fromEntries(classicWorks.map((w) => [w.id, w.entry_count])),
     classic_by_kind: classicKindCounts,
+    classic_by_language: classicByLanguage,
+    classic_by_source_kind: classicBySourceKind,
+    classic_global_snapshots: (globalIndexDoc.sources || []).length,
     open_resources: openResources.length,
     open_resources_by_status: openStatusCounts,
     open_resources_by_category: openCategoryCounts,
@@ -1067,7 +1117,7 @@ log(`✓ KB build 完成：`);
 log(`  《园冶》 篇 ${chapters.length} / 段 ${paragraphs.length} / 术语 ${glossary.length} / 图式 ${figures.length} ｜ 原文纯汉字 ${totalHanzi}，含标点 ${totalChars}`);
 log(`  《园道》 章节条目 ${yuandaoSections.length} ｜ ${JSON.stringify(coverageCounts)}`);
 log(`  总论 ${generalEntries.length} ｜ 拓展书目 ${backlog.length}（${Object.entries(backlogByStatus).map(([k, v]) => `${k} ${v}`).join(' / ')}）｜ 108 园索引 ${gardens.length} ｜ 检索文档 ${searchDocs.length}（词项 ${Object.keys(postings).length}）`);
-log(`  开放典籍 ${classicWorks.length} 部 / ${classicEntries.length} 条（纯汉字 ${classicsHanzi}）｜ 开放资源 ${openResources.length}（${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}）`);
+log(`  开放典籍 ${classicWorks.length} 部 / ${classicEntries.length} 条（纯汉字 ${classicsHanzi}；${Object.entries(classicByLanguage).map(([k, v]) => `${k} ${v.works} 部 ${v.entries} 条`).join(' / ')}）｜ 开放资源 ${openResources.length}（${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}）`);
 log(`  对校 ${(collationsDoc?.collations || []).length} 条（${(collationsDoc?.collations || []).map((c) => `${c.id}:${c.stats.matched}对齐`).join(' / ')}）｜ 古画登记 ${(imageSourcesDoc?.entries || []).length} ｜ 拆解映射锚点 ${anatomyAnchorCount}（${Object.keys(anatomyMapDoc?.kinds || {}).length} 形制）｜ 纹样铺地锚点 ${motifAnchorCount} ｜ 机位出处 ${(poeticQuoteSourcesDoc?.entries || []).length}`);
 log(`  引文核验 ${citations.length}（${CIT_STATUS_COLS.map((s) => `${s} ${citationsByStatus[s] || 0}`).join(' / ')}）｜ 园名别名 ${aliasDoc?.aliases?.length || 0}（${new Set((aliasDoc?.aliases || []).map((a) => a.garden_id)).size} 园）｜ 字面提及 正名 ${literalIndex.counts.name_hits} / 别名 ${literalIndex.counts.alias_hits}（${literalIndex.counts.gardens_with_any_hits} 园命中；排除误配 ${literalIndex.counts.excluded_hits} 处）`);
 const claimed = { hanzi: 12189, chars: 15383 };

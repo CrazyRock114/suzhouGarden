@@ -626,40 +626,95 @@
   },
   "classics": {
     "by_kind": {
+      "chapter": 8,
+      "commentary": 1,
       "conclusion": 1,
-      "intro": 1,
-      "postscript": 3,
-      "preface": 14,
-      "section": 684,
+      "intro": 2,
+      "note": 15,
+      "paragraph": 60,
+      "postscript": 5,
+      "preface": 25,
+      "section": 1358,
+      "summary": 1,
       "volume-preface": 12
     },
+    "by_language": {
+      "de": {
+        "char_count": 102290,
+        "entries": 25,
+        "hanzi_count": 0,
+        "works": 1
+      },
+      "en": {
+        "char_count": 194501,
+        "entries": 26,
+        "hanzi_count": 0,
+        "works": 3
+      },
+      "fr": {
+        "char_count": 53982,
+        "entries": 63,
+        "hanzi_count": 0,
+        "works": 2
+      },
+      "ja": {
+        "char_count": 34171,
+        "entries": 21,
+        "hanzi_count": 12264,
+        "works": 1
+      },
+      "zh": {
+        "char_count": 571233,
+        "entries": 1353,
+        "hanzi_count": 464293,
+        "works": 19
+      }
+    },
+    "by_source_kind": {
+      "global": 7,
+      "wikisource": 19
+    },
     "by_work": {
+      "attiret-lettres": 60,
+      "book-of-tea": 7,
       "canglangting-gui": 2,
       "canglangting-su": 4,
+      "chambers-explanatory-discourse": 16,
       "changwuzhi": 277,
+      "dongjing-menghualu": 87,
+      "fancun-meipu": 14,
+      "fortune-wanderings": 3,
       "fusheng-liuji": 59,
+      "gothein-gartenkunst": 25,
       "luoyang-mingyuanji": 23,
+      "luoyang-qielanji": 40,
       "lvyuan-conghua": 57,
       "meihuasuo": 7,
       "pinghuapu": 9,
       "pingshi": 13,
+      "shanghai-yuki": 21,
+      "taoan-mengyi": 130,
+      "watelet-jardin-chinois": 3,
+      "wulin-jiushi": 103,
       "wuxing-yuanlinji": 36,
       "xianqingouji": 110,
-      "yunlinshipu": 118
+      "yangzhou-huafanglu": 42,
+      "yunlinshipu": 118,
+      "zhongwu-jiwen": 222
     },
-    "entries": 715,
-    "source_pages": 34,
-    "works": 12
+    "entries": 1488,
+    "source_pages": 112,
+    "works": 26
   },
   "counts": {
-    "classic_entries": 715,
-    "classic_works": 12,
+    "classic_entries": 1488,
+    "classic_works": 26,
     "garden_literal_alias_hits": 9,
-    "garden_literal_excluded_hits": 34,
-    "garden_literal_name_hits": 574,
+    "garden_literal_excluded_hits": 38,
+    "garden_literal_name_hits": 577,
     "gardens_with_literal_mentions": 19,
     "gardens_with_mentions": 15,
-    "open_resources": 19,
+    "open_resources": 22,
     "paragraph_sections": 61,
     "paragraph_terms": 147
   },
@@ -675,11 +730,11 @@
       "editorial": 5,
       "original": 4
     },
-    "excluded_hits": 34,
+    "excluded_hits": 38,
     "gardens_with_alias_hits": 6,
     "gardens_with_any_hits": 19,
     "gardens_with_name_hits": 18,
-    "name_hits": 574,
+    "name_hits": 577,
     "name_hits_by_layer": {
       "CNG": 15,
       "FSLJ": 3,
@@ -687,13 +742,14 @@
       "LYCH": 8,
       "YD": 32,
       "YYF": 513,
-      "YYG": 2
+      "YYG": 2,
+      "ZWJW": 3
     },
     "name_hits_by_tier": {
       "editorial": 562,
-      "original": 12
+      "original": 15
     },
-    "records_scanned": 1459
+    "records_scanned": 2000
   },
   "garden_literal_exclusion_usage": [
     {
@@ -875,6 +931,42 @@
       "index": 19,
       "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
       "term": "西园"
+    },
+    {
+      "entryId": "TAMY-03-012",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 20,
+      "reason": "《陶庵夢憶》卷三〈包涵所〉「南園在雷峯塔下，北園在飛來峯下」为杭州西湖雷峰塔下南园，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-03-004",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 21,
+      "reason": "《中吳紀聞》卷三〈程光祿〉「所居在南園之側，號晝錦坊」（程師孟徙姑蘇）为蘇州南园旁，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-03-032",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 22,
+      "reason": "《中吳紀聞》卷三〈南園詩〉「南園，乃廣陵王舊圃…亞於滄浪之景」（蘇州南园，大觀末賜蔡京），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "ZWJW-02-036",
+      "garden_id": "ouyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 23,
+      "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+      "term": "涉园"
     }
   ],
   "garden_mentions": {
@@ -1759,6 +1851,14 @@
           "tier": "original"
         },
         {
+          "ctx": "觀者相逐，問其所止。南園在雷峯塔下，北園在飛",
+          "entryId": "TAMY-03-012",
+          "layer": "TAMY",
+          "reason": "《陶庵夢憶》卷三〈包涵所〉「南園在雷峯塔下，北園在飛來峯下」为杭州西湖雷峰塔下南园，非太仓南园",
+          "rule_index": 20,
+          "tier": "original"
+        },
+        {
           "ctx": "作者的公开论述强调江南园林是形式与内容的高度",
           "entryId": "YD-00-02",
           "layer": "YD",
@@ -1805,6 +1905,22 @@
           "reason": "「江南园林／江南園林」中的「南园」二字，非太仓南园",
           "rule_index": 0,
           "tier": "editorial"
+        },
+        {
+          "ctx": "師孟，字公闢。所居在南園之側，號晝錦坊。自高",
+          "entryId": "ZWJW-03-004",
+          "layer": "ZWJW",
+          "reason": "《中吳紀聞》卷三〈程光祿〉「所居在南園之側，號晝錦坊」（程師孟徙姑蘇）为蘇州南园旁，非太仓南园",
+          "rule_index": 21,
+          "tier": "original"
+        },
+        {
+          "ctx": "南園，乃廣陵王舊圃，中有",
+          "entryId": "ZWJW-03-032",
+          "layer": "ZWJW",
+          "reason": "《中吳紀聞》卷三〈南園詩〉「南園，乃廣陵王舊圃…亞於滄浪之景」（蘇州南园，大觀末賜蔡京），非太仓南园",
+          "rule_index": 22,
+          "tier": "original"
         }
       ],
       "garden_id": "taicang-nanyuan",
@@ -1925,18 +2041,26 @@
       "garden_id": "hanshan-si",
       "name": {
         "by_layer": {
-          "YYF": 1
+          "YYF": 1,
+          "ZWJW": 1
         },
         "by_tier": {
-          "editorial": 1
+          "editorial": 1,
+          "original": 1
         },
-        "count": 1,
+        "count": 2,
         "hits": [
           {
             "ctx": "院佛堂旧迹及西园寺、寒山寺禅院门洞，均可见此等",
             "id": "YYF-menchuang-008",
             "layer": "YYF",
             "tier": "editorial"
+          },
+          {
+            "ctx": "漁火對愁眠。姑蘇城外寒山寺，半夜鐘聲到客船。」",
+            "id": "ZWJW-01-008",
+            "layer": "ZWJW",
+            "tier": "original"
           }
         ],
         "term": "寒山寺"
@@ -2926,13 +3050,14 @@
           "CNG": 1,
           "GR": 1,
           "YD": 2,
-          "YYF": 51
+          "YYF": 51,
+          "ZWJW": 2
         },
         "by_tier": {
           "editorial": 54,
-          "original": 1
+          "original": 3
         },
-        "count": 55,
+        "count": 57,
         "hits": [
           {
             "ctx": "2000 年扩展增补沧浪亭、狮子林、艺圃、耦园",
@@ -3263,6 +3388,18 @@
             "id": "YYF-zhuangzhe-061",
             "layer": "YYF",
             "tier": "editorial"
+          },
+          {
+            "ctx": "滄浪亭，在郡學之東，中吳軍",
+            "id": "ZWJW-02-008",
+            "layer": "ZWJW",
+            "tier": "original"
+          },
+          {
+            "ctx": "蘇子美《獨步游滄浪亭》詩云：「花枝低欹草",
+            "id": "ZWJW-05-040",
+            "layer": "ZWJW",
+            "tier": "original"
           }
         ],
         "term": "沧浪亭"
@@ -4892,6 +5029,14 @@
               "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
               "rule_index": 18,
               "tier": "original"
+            },
+            {
+              "ctx": "慶曆中，屏居於吳，日涉園廬以自適。時葉公參亦",
+              "entryId": "ZWJW-02-036",
+              "layer": "ZWJW",
+              "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+              "rule_index": 23,
+              "tier": "original"
             }
           ],
           "hits": [
@@ -4934,6 +5079,14 @@
           "layer": "LYCH",
           "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
           "rule_index": 18,
+          "tier": "original"
+        },
+        {
+          "ctx": "慶曆中，屏居於吳，日涉園廬以自適。時葉公參亦",
+          "entryId": "ZWJW-02-036",
+          "layer": "ZWJW",
+          "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+          "rule_index": 23,
           "tier": "original"
         }
       ],
@@ -5908,17 +6061,17 @@
   },
   "open_resources": {
     "by_category": {
-      "classic-text": 5,
+      "classic-text": 8,
       "dataset": 1,
       "repo": 3,
       "website": 10
     },
     "by_status": {
       "evaluated-not-adopted": 6,
-      "ingested": 2,
+      "ingested": 5,
       "linked": 11
     },
-    "total": 19
+    "total": 22
   },
   "paragraph_sections": {
     "YY-00-06": [

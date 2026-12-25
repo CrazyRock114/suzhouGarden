@@ -14,12 +14,13 @@
   "resources": [
     {
       "category": "classic-text",
-      "evidence": "2026-12-22 經 MediaWiki API 抓取 29 頁；2026-12-23 續抓 5 頁（履園叢話/20、浮生六記 卷二 閑情記趣 / 卷四 浪遊記快、瓶史、瓶花譜），合計 34 頁，逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清人（逝世遠超保護期），原文屬公有領域：15 頁頁面分類直接標 Category:PD-old（長物志 12 卷 + 滄浪亭記(蘇舜欽) + 浮生六記卷二/卷四），其餘為作者/朝代/作品分類；履園叢話/20 標 Category:0%（Textquality 0%，未掛 PD-old）、瓶史/瓶花譜僅作者與 Category:明朝 分類（未掛 PD-old），原文 PD 性依作者逝世年代判定並在 sources.json 逐條注明；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 12 條。",
+      "evidence": "2026-12-22 經 MediaWiki API 抓取 29 頁；2026-12-23 續抓 5 頁（履園叢話/20、浮生六記 卷二 閑情記趣 / 卷四 浪遊記快、瓶史、瓶花譜），合計 34 頁；2026-12-25 續抓 71 頁（范村梅譜 1、中吳紀聞 7、陶庵夢憶 14（含獨立頁〈湖心亭看雪〉與〈陶庵夢憶跋〉）、揚州畫舫錄 21、東京夢華錄 11、武林舊事 11、洛陽伽藍記 6），合計 105 頁，逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清人（逝世遠超保護期），原文屬公有領域：頁面分類直接標 Category:PD-old 者 15 頁（長物志 12 卷 + 滄浪亭記(蘇舜欽) + 浮生六記卷二/卷四），其餘為作者/朝代/作品分類或未標分類（履園叢話/20 標 Category:0%、中吳紀聞卷頁標 Textquality 50%、瓶史/瓶花譜/揚州畫舫錄等僅作者與 Category:明朝 等分類），原文 PD 性依作者逝世年代判定並在 sources.json 逐條注明；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 19 條。",
       "id": "OR-001",
       "kb_refs": {
         "files": [
           "knowledge/sources/open/classics.json",
-          "knowledge/sources/open/wikisource/index.json"
+          "knowledge/sources/open/wikisource/index.json",
+          "knowledge/sources/open/wikisource/skchar-map.json"
         ],
         "sources": [
           "ws-changwuzhi",
@@ -33,7 +34,14 @@
           "ws-lvyuan-conghua",
           "ws-fusheng-liuji",
           "ws-pingshi",
-          "ws-pinghuapu"
+          "ws-pinghuapu",
+          "ws-fancun-meipu",
+          "ws-zhongwu-jiwen",
+          "ws-taoan-mengyi",
+          "ws-yangzhou-huafanglu",
+          "ws-dongjing-menghualu",
+          "ws-wulin-jiushi",
+          "ws-luoyang-qielanji"
         ],
         "works": [
           "changwuzhi",
@@ -47,12 +55,19 @@
           "lvyuan-conghua",
           "fusheng-liuji",
           "pingshi",
-          "pinghuapu"
+          "pinghuapu",
+          "fancun-meipu",
+          "zhongwu-jiwen",
+          "taoan-mengyi",
+          "yangzhou-huafanglu",
+          "dongjing-menghualu",
+          "wulin-jiushi",
+          "luoyang-qielanji"
         ]
       },
       "license": "古籍原文 PD-old（公有領域）；維基文庫轉錄文本 CC BY-SA 4.0",
       "license_class": "cc-by-sa-4.0",
-      "notes": "已入庫 12 部 715 條（純漢字 103446）。2026-12-23 增補 4 部 138 條：履園叢話卷二十（LYCH 57 條，Textquality 0% → work 級 verification: B）、浮生六記卷二/卷四（FSLJ 59 條）、瓶史（PS 13 條）、瓶花譜（PH 9 條）；並修復 parse-open 早期將 -{云}- 單字轉換標記整段刪除的 bug（回補 13 個「云」字：雲林石譜 12、梅花墅記 1）。抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。",
+      "notes": "已入庫 19 部 1353 條（純漢字 464293）。2026-12-23 增補 4 部 138 條：履園叢話卷二十（LYCH 57 條，Textquality 0% → work 級 verification: B）、浮生六記卷二/卷四（FSLJ 59 條）、瓶史（PS 13 條）、瓶花譜（PH 9 條）；2026-12-25 增補 7 部 638 條：范村梅譜（FCMP 14 條）、中吳紀聞（ZWJW 222 條，卷頁 Textquality 50%）、陶庵夢憶（TAMY 130 條）、揚州畫舫錄（YZHF 42 條，含 {{PUA}} 私有區字符 28 處以 〓 佔位並記碼位）、東京夢華錄（DJHL 87 條）、武林舊事（WLJS 103 條）、洛陽伽藍記（LYQL 40 條）；並修復 parse-open 早期將 -{云}- 單字轉換標記整段刪除的 bug（回補 13 個「云」字：雲林石譜 12、梅花墅記 1）。抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。",
       "organization": "維基媒體基金會（Wikimedia Foundation）與維基文庫社群",
       "status": "ingested",
       "title": "維基文庫（中文）zh.wikisource.org",
@@ -338,6 +353,93 @@
       "status": "evaluated-not-adopted",
       "title": "GitHub: kanripo（漢籍リポジトリ 組織）",
       "url": "https://github.com/kanripo"
+    },
+    {
+      "category": "classic-text",
+      "evidence": "2026-12-25 取得作品カード 51215（https://www.aozora.gr.jp/cards/000879/card51215.html）の ZIP ファイル 51215_ruby_56333.zip（39,681 B，sha256 24aa0b94…）。作者 芥川龍之介（1892–1927，1927 年没）。zip 内 shanhai_yuki.txt（78,559 B，CP932，sha256 10b15d45…）を UTF-8 に変換し全文を knowledge/sources/open/global/aozora-51215-shanghai-yuki.txt（116,896 B，sha256 9d8b0378…）として保存（index: knowledge/sources/open/global/index.json）。",
+      "id": "OR-020",
+      "kb_refs": {
+        "files": [
+          "knowledge/sources/open/classics.json",
+          "knowledge/sources/open/global/index.json",
+          "knowledge/sources/open/global/aozora-51215-shanghai-yuki.txt"
+        ],
+        "sources": [
+          "aozora-51215"
+        ],
+        "works": [
+          "shanghai-yuki"
+        ]
+      },
+      "license": "青空文庫公開テキスト（作者 1927 年没・著作権保護期間満了）/ 底本：講談社文芸文庫 2001",
+      "license_class": "public-domain",
+      "notes": "已入庫 1 部 21 條（34,171 字元；漢字 12,264）。冒頭の記号説明・底本情報と ［＃…］ 注記・ルビ《…》 を除去して本文のみ収録（21 節 → 21 條）。外字注記 16 處のうち U+8EC3（軃）・U+5A54（婔）は注記のコードポイントで還元、殘り 14 處は 〓 佔位（條目 gaiji_placeholders に構字説明）。",
+      "organization": "青空文庫（ボランティア運営）",
+      "status": "ingested",
+      "title": "青空文庫（Aozora Bunko）— 芥川龍之介《上海遊記》（作品カード 51215）",
+      "url": "https://www.aozora.gr.jp/"
+    },
+    {
+      "category": "classic-text",
+      "evidence": "2026-12-25 取得 PG テキスト 3 件：#769 pg769.txt（124,551 B，sha256 5a275872…，原書 New York 1906）、#54720 pg54720.txt（622,723 B，sha256 d53fc5e7…，原書 London 1847）、#39803 pg39803.txt（107,023 B，sha256 148af2e1…，原書 London 1773）。PG 頭尾の許諾テキストを除き、#769 は全文、#54720 は CHAP. XIII のみ、#39803 は 1773 年原文層のみを knowledge/sources/open/global/ に保存（index: knowledge/sources/open/global/index.json）。",
+      "id": "OR-021",
+      "kb_refs": {
+        "files": [
+          "knowledge/sources/open/classics.json",
+          "knowledge/sources/open/global/index.json",
+          "knowledge/sources/open/global/gutenberg-769-book-of-tea.txt",
+          "knowledge/sources/open/global/gutenberg-54720-chap13.txt",
+          "knowledge/sources/open/global/gutenberg-39803-explanatory-discourse.txt"
+        ],
+        "sources": [
+          "pg-769",
+          "pg-54720",
+          "pg-39803"
+        ],
+        "works": [
+          "book-of-tea",
+          "fortune-wanderings",
+          "chambers-explanatory-discourse"
+        ]
+      },
+      "license": "原書公有領域（1773/1847/1906 刊，作者 1796/1880/1913 年卒）；電子テキストは Project Gutenberg License",
+      "license_class": "public-domain",
+      "notes": "已入庫 3 部 26 條（194,501 字元）：The Book of Tea 7 章 7 條（104,589 字元）；Three Years' Wanderings CHAP. XIII 提要＋正文＋注 [1] 3 條（31,699）；An Explanatory Discourse 序/導言/正文/腳注 [20]–[32] 16 條（58,213）。PG #39803 の 1978 年 Richard Quaintance 導論・注釋・參考書目（著作権保護下）は一切取り込まず、1773 年原文のみを収録。",
+      "organization": "Project Gutenberg Literary Archive Foundation",
+      "status": "ingested",
+      "title": "Project Gutenberg — #769 The Book of Tea / #54720 CHAP. XIII / #39803 An Explanatory Discourse",
+      "url": "https://www.gutenberg.org/"
+    },
+    {
+      "category": "classic-text",
+      "evidence": "2026-12-25 取得 3 件 OCR 全文（_djvu.txt）：lettresdifiant27pari（487,033 B，sha256 08962e35…，Fisher - University of Toronto 藏本）、essaisurlesjardi00wate（164,136 B，sha256 b89cf093…）、dbc.wroc.pl.008617（1,175,886 B，sha256 7f3ba4f1…，Biblioteka Główna Politechniki Wrocławskiej 藏本）。それぞれ該当章のみを切り出して knowledge/sources/open/global/ に保存（三件とも OCR 未校勘；index: knowledge/sources/open/global/index.json）。",
+      "id": "OR-022",
+      "kb_refs": {
+        "files": [
+          "knowledge/sources/open/classics.json",
+          "knowledge/sources/open/global/index.json",
+          "knowledge/sources/open/global/internet-archive-lettres27-attiret-1743.txt",
+          "knowledge/sources/open/global/internet-archive-watelet-jardin-chinois.txt",
+          "knowledge/sources/open/global/internet-archive-gothein-bd2-kap14.txt"
+        ],
+        "sources": [
+          "ia-lettresdifiant27pari",
+          "ia-essaisurlesjardi00wate",
+          "ia-dbc.wroc.pl.008617"
+        ],
+        "works": [
+          "attiret-lettres",
+          "watelet-jardin-chinois",
+          "gothein-gartenkunst"
+        ]
+      },
+      "license": "古書掃描 OCR（原文公有領域：1749/1774/1914 刊本，作者 1768/1786/1931 年卒）",
+      "license_class": "public-domain",
+      "notes": "已入庫 3 部 88 條（156,272 字元：ATTR 60 條 43,534 / WATEL 3 條 10,448 / GOTH 25 條 102,290）。3 部とも verification B・quality_flag「OCR 未校勘」，OCR 錯字は改めない。頁眉/頁簽/catchword/圖注は正則で除去し本文のみ収録。Attiret は 1743-11-01 北京書簡、Watelet は〈LE JARDIN CHINOIS〉、Gothein は第 14 章 China und Japan（S. 319–363）。",
+      "organization": "Internet Archive",
+      "status": "ingested",
+      "title": "Internet Archive — Lettres édifiantes XXVIIe Recueil (Attiret, 1749) / Essai sur les jardins (Watelet, 1774) / Geschichte der Gartenkunst Bd. 2 (Gothein, 1914)",
+      "url": "https://archive.org/"
     }
   ],
   "schema_version": "2.0.0",

@@ -3,7 +3,7 @@
     "layers": [
       {
         "code": "L0",
-        "desc": "knowledge/sources/ 下按书目存放的原文、校记、原创释义、术语与图式编目；knowledge/sources/open/ 存放开放来源原始快照（wikisource/*.wikitext + index.json + skchar-map.json、wikidata-gardens.json、classics.json）",
+        "desc": "knowledge/sources/ 下按书目存放的原文、校记、原创释义、术语与图式编目；knowledge/sources/open/ 存放开放来源原始快照（wikisource/*.wikitext + index.json + skchar-map.json、global/*.txt + index.json、collation/、wikidata-gardens.json、classics.json）",
         "name": "原典层"
       },
       {
@@ -23,9 +23,9 @@
       }
     ],
     "name": "中国园林·苏州园林知识库",
-    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层（维基文库公有领域古籍 12 部 715 条；2026-12-23 增补履園叢話卷二十 57 条、浮生六記卷二/卷四 59 条、瓶史 13 条、瓶花譜 9 条，共 4 部 138 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
+    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层：维基文库公有领域古籍 19 部 1353 条（2026-12-25 增补 7 部 638 条：范村梅譜/中吳紀聞/陶庵夢憶/揚州畫舫錄/東京夢華錄/武林舊事/洛陽伽藍記）+ 多语言公有领域全文 7 部 135 条（青空文庫《上海遊記》日文 1 部 21 条；Project Gutenberg 英文 3 部 26 条；Internet Archive OCR 法文 2 部 63 条、德文 1 部 25 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
     "slug": "china-suzhou-garden-kb",
-    "version": "2.4.0-phase3"
+    "version": "2.5.0-phase3"
   },
   "module_codes": [
     {
@@ -133,8 +133,8 @@
       "record_type": "garden.record"
     },
     {
-      "description": "开放典籍层的 12 部作品：changwuzhi / xianqingouji / yunlinshipu / luoyang-mingyuanji / wuxing-yuanlinji / canglangting-su / canglangting-gui / meihuasuo / lvyuan-conghua / fusheng-liuji / pingshi / pinghuapu（以 work id 直接标识）",
-      "expected_count": 12,
+      "description": "开放典籍层的 26 部作品：维基文库中文 19 部（changwuzhi / xianqingouji / yunlinshipu / luoyang-mingyuanji / wuxing-yuanlinji / canglangting-su / canglangting-gui / meihuasuo / lvyuan-conghua / fusheng-liuji / pingshi / pinghuapu / fancun-meipu / zhongwu-jiwen / taoan-mengyi / yangzhou-huafanglu / dongjing-menghualu / wulin-jiushi / luoyang-qielanji）＋多语言 7 部（shanghai-yuki 日文 / book-of-tea・fortune-wanderings・chambers-explanatory-discourse 英文 / attiret-lettres・watelet-jardin-chinois 法文 / gothein-gartenkunst 德文）",
+      "expected_count": 26,
       "id_pattern": "^[a-z]+(-[a-z]+)*$",
       "label": "开放典籍作品",
       "license": "public-domain",
@@ -214,8 +214,8 @@
       "record_type": "classic.entry"
     },
     {
-      "description": "knowledge/kb/open-sources.json：古籍文本 / 数据集 / 网站 / 开源仓库登记（status: ingested / queued / linked / evaluated-not-adopted）",
-      "expected_count": 19,
+      "description": "knowledge/kb/open-sources.json：古籍文本 / 数据集 / 网站 / 开源仓库登记（status 四态 ingested / queued / linked / evaluated-not-adopted；当前 22 项：OR-001 维基文库、OR-002 Wikidata、OR-003..006 对校/评估、OR-007..019 网站与仓库、OR-020 青空文庫、OR-021 Project Gutenberg、OR-022 Internet Archive）",
+      "expected_count": 22,
       "id_pattern": "^OR-\\d{3}$",
       "label": "开放资源登记",
       "license": "metadata-only",
@@ -230,6 +230,132 @@
       "license": "metadata-only",
       "prefix": "CIT",
       "record_type": "citation.record"
+    },
+    {
+      "description": "FCMP-001 自序（拟题）+ FCMP-002..013 十二品（江梅、早梅…）+ FCMP-014 後序；14 条。",
+      "expected_count": 14,
+      "id_pattern": "^FCMP-\\d{3}$",
+      "label": "《范村梅譜》条目",
+      "license": "public-domain",
+      "prefix": "FCMP",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "ZWJW-00-001 自序；ZWJW-01..06-<001..> 卷一至卷六逐则（卷页 Textquality 50%）；222 条。",
+      "expected_count": 222,
+      "id_pattern": "^ZWJW-0[0-6]-\\d{3}$",
+      "label": "《中吳紀聞》条目",
+      "license": "public-domain",
+      "prefix": "ZWJW",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "TAMY-00-001 夢憶序 / 00-002 陶庵夢憶序 / 01..08 卷一至卷八逐则（卷三〈湖心亭看雪〉取独立页四段）/ 09-001..004 補遺 / 10-001 伍崇曜跋；130 条。",
+      "expected_count": 130,
+      "id_pattern": "^TAMY-(0\\d|10)-\\d{3}$",
+      "label": "《陶庵夢憶》条目",
+      "license": "public-domain",
+      "prefix": "TAMY",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "YZHF-00-001..003 袁枚序/阮元序/自序；YZHF-01..18 卷一至卷十八逐段；含 {{PUA}} 私有区字符 28 处以 〓 占位并记码位（pua_placeholders）；42 条。",
+      "expected_count": 42,
+      "id_pattern": "^YZHF-(0\\d|1[0-8])-\\d{3}$",
+      "label": "《揚州畫舫錄》条目",
+      "license": "public-domain",
+      "prefix": "YZHF",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "DJHL-00-001 序；DJHL-01..10 卷一至卷十逐节；87 条。",
+      "expected_count": 87,
+      "id_pattern": "^DJHL-(0\\d|10)-\\d{3}$",
+      "label": "《東京夢華錄》条目",
+      "license": "public-domain",
+      "prefix": "DJHL",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "WLJS-00-001 序；WLJS-01..10 卷一至卷十逐节/逐条（卷五湖山勝概三级标题、卷九卷十逐行清单）；103 条。",
+      "expected_count": 103,
+      "id_pattern": "^WLJS-(0\\d|10)-\\d{3}$",
+      "label": "《武林舊事》条目",
+      "license": "public-domain",
+      "prefix": "WLJS",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "LYQL-00-001 序；LYQL-01..05 卷一至卷五依行首粗体寺名切节（34 寺）；40 条。",
+      "expected_count": 40,
+      "id_pattern": "^LYQL-0[0-5]-\\d{3}$",
+      "label": "《洛陽伽藍記》条目",
+      "license": "public-domain",
+      "prefix": "LYQL",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "SHYJ-01-001..21-001：青空文庫 51215 正文 21 节逐一成条；外字 16 处（2 处还原、14 处 〓 占位，见 gaiji_placeholders / gaiji_resolved）；21 条。",
+      "expected_count": 21,
+      "id_pattern": "^SHYJ-(0[1-9]|1\\d|2[01])-001$",
+      "label": "《上海遊記》条目（日文）",
+      "license": "public-domain",
+      "prefix": "SHYJ",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "BOT-01-001..07-001：Project Gutenberg #769 七章（I. The Cup of Humanity … VII. Tea-Masters）；7 条。",
+      "expected_count": 7,
+      "id_pattern": "^BOT-0[1-7]-001$",
+      "label": "The Book of Tea 条目（英文）",
+      "license": "public-domain",
+      "prefix": "BOT",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "FORT-013-000 章提要（Chapter summary）/ FORT-013-001 正文 34 段 / FORT-013-002 注 [1]；3 条。",
+      "expected_count": 3,
+      "id_pattern": "^FORT-013-00[0-2]$",
+      "label": "Fortune CHAP. XIII 条目（英文）",
+      "license": "public-domain",
+      "prefix": "FORT",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "CHAM-01-001 Preface / CHAM-02-001 Introduction / CHAM-03-001 Discourse, &c. / CHAM-04-001..013 脚注 [20]–[32]；16 条。",
+      "expected_count": 16,
+      "id_pattern": "^CHAM-(0[1-3]-001|04-\\d{3})$",
+      "label": "An Explanatory Discourse 条目（英文）",
+      "license": "public-domain",
+      "prefix": "CHAM",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "ATTR-001..060：Internet Archive OCR 逐段（含日期行、称呼、署名与页脚注），OCR 未校勘（verification B）；60 条。",
+      "expected_count": 60,
+      "id_pattern": "^ATTR-\\d{3}$",
+      "label": "Attiret 北京书简条目（法文）",
+      "license": "public-domain",
+      "prefix": "ATTR",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "WATEL-01-001 正文 14 段 / WATEL-02-001 Note sur l’auteur / WATEL-03-001 Remarques；OCR 未校勘（verification B）；3 条。",
+      "expected_count": 3,
+      "id_pattern": "^WATEL-0[1-3]-001$",
+      "label": "Watelet〈LE JARDIN CHINOIS〉条目（法文）",
+      "license": "public-domain",
+      "prefix": "WATEL",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "GOTH-14-001..025：China 14 条（001–014）+ Japan 11 条（015–025），heading 记页眉页码范围（S. N 或 S. N–M，推定）；OCR 未校勘（verification B）；25 条。",
+      "expected_count": 25,
+      "id_pattern": "^GOTH-14-\\d{3}$",
+      "label": "Gothein《Geschichte der Gartenkunst》第十四章条目（德文）",
+      "license": "public-domain",
+      "prefix": "GOTH",
+      "record_type": "classic.entry"
     }
   ],
   "relations": [
@@ -312,13 +438,13 @@
       "type": "entry_in_work"
     },
     {
-      "desc": "开放典籍作品源自 sources.json 中的维基文库来源（ws-*）",
+      "desc": "开放典籍作品源自 sources.json 中的来源（ws-* 维基文库 / aozora-* 青空文庫 / pg-* Project Gutenberg / ia-* Internet Archive）",
       "from": "WORK",
       "to": "source",
       "type": "work_from_source"
     },
     {
-      "desc": "开放资源登记项已入库为某部作品（如 OR-001 维基文库 → 12 部）",
+      "desc": "开放资源登记项已入库为作品（如 OR-001 维基文库 → 中文 19 部；OR-020 青空文庫 → shanghai-yuki；OR-021 Project Gutenberg → 英文 3 部；OR-022 Internet Archive → 法/德文 3 部）",
       "from": "OR",
       "to": "WORK",
       "type": "open_resource_ingested_as"
@@ -363,7 +489,7 @@
     },
     {
       "code": "B",
-      "desc": "可引用，标注为本库原创（三期 M2 起：维基文库 Textquality 0%/25% 未校勘原典文本的 work 与条目亦标 B，不视为已校勘底本，如《履園叢話》卷二十）",
+      "desc": "可引用，标注为本库原创（三期 M2 起：维基文库 Textquality 0%/25% 未校勘原典文本的 work 与条目亦标 B，不视为已校勘底本，如《履園叢話》卷二十）；2026-12-25 起 Internet Archive OCR 未校勘文本（quality_flag「OCR 未校勘」，ATTR/WATEL/GOTH）同样标 B，不改 OCR 错字",
       "label": "本库原创释义/条目（锚定原典或公开来源）"
     },
     {

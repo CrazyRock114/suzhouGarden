@@ -602,13 +602,14 @@
             "CNG": 1,
             "GR": 1,
             "YD": 2,
-            "YYF": 51
+            "YYF": 51,
+            "ZWJW": 2
           },
           "by_tier": {
             "editorial": 54,
-            "original": 1
+            "original": 3
           },
-          "count": 55
+          "count": 57
         },
         "paragraphs": [
           "YY-01-05",
@@ -920,7 +921,7 @@
           "YYC-14"
         ],
         "count": 29,
-        "excluded": 1,
+        "excluded": 2,
         "literal": {
           "by_layer": {
             "CNG": 2,
@@ -1283,12 +1284,14 @@
         "excluded": 0,
         "literal": {
           "by_layer": {
-            "YYF": 1
+            "YYF": 1,
+            "ZWJW": 1
           },
           "by_tier": {
-            "editorial": 1
+            "editorial": 1,
+            "original": 1
           },
-          "count": 1
+          "count": 2
         },
         "paragraphs": [],
         "sections": []
@@ -1698,7 +1701,7 @@
         },
         "chapters": [],
         "count": 0,
-        "excluded": 19,
+        "excluded": 22,
         "literal": {
           "by_layer": {
             "LYCH": 1
