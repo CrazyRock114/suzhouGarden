@@ -725,6 +725,8 @@ export function runAudit() {
     if (s.matched !== (s.identical_after_norm || 0) + (s.differing || 0)) colCheck.push(`${c.id} matched≠全同+有异`);
     if (!(s.matched > 0)) colCheck.push(`${c.id} 无对齐条目`);
     if (!c.conclusion || c.conclusion.length < 20) colCheck.push(`${c.id} 缺 conclusion`);
+    const mr = c.manual_review || {};
+    if (!mr.reviewed_on || !mr.reviewer || !Array.isArray(mr.checks) || !mr.checks.length || !Array.isArray(mr.findings) || !['pass', 'pass_with_caveats', 'fail'].includes(mr.verdict)) colCheck.push(`${c.id} 缺 manual_review 抽检记录（reviewed_on/reviewer/verdict/checks/findings）`);
     if (!(c.snapshots || []).length) colCheck.push(`${c.id} 缺 snapshots`);
     for (const sn of c.snapshots || []) {
       const ip = colPages.find((p) => p.slug === sn.slug);
@@ -742,7 +744,7 @@ export function runAudit() {
     if (r.collation_record && !collationsList.some((c) => c.id === r.collation_record && c.or_id === r.id)) colCheck.push(`${r.id} collation_record ${r.collation_record} 无效`);
   }
   add('collations:valid', colCheck.length === 0 && manifest.counts.collations_total === collationsList.length,
-    colCheck.slice(0, 5).join('; ') || `${collationsList.length} 条对校（${collationsList.map((c) => `${c.id}:${c.or_id}:${c.stats.matched}对齐/${c.stats.differing}有异`).join('；')}），不替换主本；OR 状态 evaluated-not-adopted`);
+    colCheck.slice(0, 5).join('; ') || `${collationsList.length} 条对校（${collationsList.map((c) => `${c.id}:${c.or_id}:${c.stats.matched}对齐/${c.stats.differing}有异`).join('；')}），不替换主本；OR 状态 evaluated-not-adopted；均含 manual_review 抽检记录（${[...new Set(collationsList.map((c) => c.manual_review?.reviewed_on))].join('/')}）`);
 
   // 11.5 古画图像元数据登记（image-sources.json）
   const imageSourcesDoc = readJson(path.join(KB_DIR, 'image-sources.json'));
@@ -755,9 +757,10 @@ export function runAudit() {
     const expBk = `BK-0${33 + i}`;
     if (e.bk !== expBk) imgProblems.push(`${e.id} bk=${e.bk}（应 ${expBk}）`);
     if (!backlogIds.has(e.bk)) imgProblems.push(`${e.id} bk=${e.bk} 不在 backlog`);
-    for (const f of ['title', 'artist', 'date', 'medium', 'original_copyright', 'digital_reuse']) {
+    for (const f of ['title', 'artist', 'date', 'medium', 'original_copyright', 'digital_reuse', 'verified_on', 'verified_status']) {
       if (!e[f] || String(e[f]).trim().length < 2) imgProblems.push(`${e.id} 缺 ${f}`);
     }
+    if (e.verified_status && !['confirmed', 'corrected', 'partially-verified', 'unverified'].includes(e.verified_status)) imgProblems.push(`${e.id} verified_status=${e.verified_status}`);
     if (!Array.isArray(e.holdings) || !e.holdings.length || e.holdings.some((h) => !h.institution || !h.collection)) imgProblems.push(`${e.id} holdings 不完整`);
     if (!Array.isArray(e.urls) || !e.urls.length || e.urls.some((u) => !/^https:\/\//.test(u))) imgProblems.push(`${e.id} urls 非法`);
     if (e.image_downloaded !== false) imgProblems.push(`${e.id} image_downloaded 应为 false`);
@@ -765,7 +768,7 @@ export function runAudit() {
   const imgOk = imgProblems.length === 0 && imgEntries.length === 5
     && typeof imageSourcesDoc.verification_note === 'string' && imageSourcesDoc.verification_note.length > 10
     && manifest.counts.image_sources_total === imgEntries.length;
-  add('image-sources:valid', imgOk, imgProblems.slice(0, 5).join('; ') || `${imgEntries.length} 条古画元数据登记（BK-033～BK-037），均 image_downloaded=false、含未联网复核说明`);
+  add('image-sources:valid', imgOk, imgProblems.slice(0, 5).join('; ') || `${imgEntries.length} 条古画元数据登记（BK-033～BK-037），均 image_downloaded=false、逐条 verified_on/verified_status 与复核说明（2026-12-26 联网复核，部分条目仍有未核实项）`);
 
   // 11.6 拆解映射表（anatomy-map.json）：6 层 / 4 构件 / 形制（ElementKind）
   const ANATOMY_LAYERS = ['terrain', 'rockery', 'walls', 'corridors', 'buildings', 'flora'];
@@ -808,6 +811,7 @@ export function runAudit() {
     && manifest.counts.anatomy_map_parts === Object.keys(anatomyMapDoc.parts || {}).length
     && manifest.counts.anatomy_map_kinds === mappedKinds.length
     && manifest.counts.anatomy_map_anchors === anAnchorCount;
+  if (!statsMd.includes(`锚点 ${anAnchorCount} 条`)) anProblems.push(`kb-stats.md 未显示解剖锚点数 ${anAnchorCount}`);
   add('anatomy-map:valid', anProblems.length === 0 && anCountsOk,
     anProblems.slice(0, 5).join('; ') || `6 层 / 4 构件 / ${mappedKinds.length} 形制，锚点 ${anAnchorCount} 条全部可解析；11 形制中 10 个有锚点（stone_boat 石舫无原典锚点未映射）`);
 
@@ -867,7 +871,7 @@ export function runAudit() {
 
   // 11.9 manifest：M3 输入/快照登记
   const needInputsM3 = [
-    'knowledge/kb/backlog-progress.json', 'knowledge/kb/collations.json', 'knowledge/kb/image-sources.json',
+    'knowledge/kb/backlog-progress.json', 'knowledge/kb/collations.json', 'knowledge/kb/collations-review.json', 'knowledge/kb/image-sources.json',
     'knowledge/kb/anatomy-map.json', 'knowledge/kb/design-motifs.json', 'knowledge/kb/poetic-quote-sources.json',
     'knowledge/sources/open/collation/index.json',
   ];
@@ -875,7 +879,7 @@ export function runAudit() {
   const missM3 = [...needInputsM3.filter((p) => !inputPathSet.has(p)), ...needOutputsM3.filter((p) => !outPaths.has(p))];
   const collTxtInManifest = colPages.every((p) => inputPathSet.has(p.file));
   add('manifest:m3-inputs', missM3.length === 0 && collTxtInManifest && manifest.kb_version === KB_VERSION,
-    missM3.length ? `缺：${missM3.join(', ')}` : `6 个新输入 + collation 快照 ${colPages.length} 页已登记（kb_version ${manifest.kb_version}）`);
+    missM3.length ? `缺：${missM3.join(', ')}` : `7 个新输入 + collation 快照 ${colPages.length} 页已登记（kb_version ${manifest.kb_version}）`);
 
   // ── 12. 全球化擴建（KB 2.5.0-phase3）：多語言作品 / 多語言快照 / 文本潔淨 / 外字統計 ──
   const gWorks = classicWorks.filter((w) => w.source_kind === 'global');

@@ -12,9 +12,8 @@
     "backlog_ingested": 6,
     "citation_segment_status": {
       "adapted": 6,
-      "editorial": 44,
-      "unresolved": 2,
-      "verbatim": 12
+      "editorial": 48,
+      "verbatim": 15
     },
     "citations_by_array": {
       "ARCHITECTURE_TYPOLOGIES": 11,
@@ -25,8 +24,7 @@
     "citations_by_status": {
       "adapted": 1,
       "editorial": 34,
-      "partial": 9,
-      "unresolved": 2,
+      "partial": 11,
       "verbatim": 1
     },
     "citations_total": 47,
@@ -307,9 +305,9 @@
       "sha256": "f3904397298b983b3a3ec4f1e2b32da901d485714d2c8740152ad05c1b0791a6"
     },
     {
-      "bytes": 61111,
+      "bytes": 63394,
       "path": "knowledge/kb/citations.json",
-      "sha256": "3f81716271148f634395b85226f0ff8f85216e556a1a1abe967f6bbf2c43e638"
+      "sha256": "c4ca7f4de87cfb9a9a8a040884e5e6beb14bf652279ff4a1c2783ec534c47dac"
     },
     {
       "bytes": 30193,
@@ -327,19 +325,24 @@
       "sha256": "afdd2d8d6858d4994a2a35dfed121061ca276a69ef263cc0de61ecfde734b7c1"
     },
     {
-      "bytes": 16869,
+      "bytes": 24245,
       "path": "knowledge/kb/collations.json",
-      "sha256": "d2a0ef9d7ee96495fa953d60d845f048dfe846d1d865e6d7c570e479e58d4278"
+      "sha256": "4f06548377131ef9196af29384232e614513e31f5bbccbe4ff4e53c34537d137"
     },
     {
-      "bytes": 6938,
+      "bytes": 7444,
+      "path": "knowledge/kb/collations-review.json",
+      "sha256": "c85df93478219675f76b4f2974a46472e7b63c343ebecf6248d546054e83c766"
+    },
+    {
+      "bytes": 13193,
       "path": "knowledge/kb/image-sources.json",
-      "sha256": "193a20006c05ae2d8efd32637d79155742bd17c41b6e56d21e5ab137b7062f5b"
+      "sha256": "edfa4b9b0daabdce67b2283d98368469bdcba115d2e808d4861cd71d62608ade"
     },
     {
-      "bytes": 17974,
+      "bytes": 18070,
       "path": "knowledge/kb/anatomy-map.json",
-      "sha256": "8438377078bf53a84a65cbd89e78ce3164a2372a9d1f7bed9b77991b1675b084"
+      "sha256": "a584d8174352ab830846efa231e5d1ccad70ae7df29037c521a6b41b076d6d38"
     },
     {
       "bytes": 7765,
@@ -347,9 +350,9 @@
       "sha256": "0bffe8cbac32b8974c79c84a9ae573536a5b41709c44dd3f5036f5d86e188cbc"
     },
     {
-      "bytes": 1710,
+      "bytes": 3209,
       "path": "knowledge/kb/poetic-quote-sources.json",
-      "sha256": "0f3393d477cb605df75309df2ce6dda2122c887dce061e7c89ddbe3c418331d9"
+      "sha256": "67a9e0cf3a1978fb1251a45962230b8490b3f6c8863c6e311fbebc0829739f63"
     },
     {
       "bytes": 6168,
@@ -1055,9 +1058,9 @@
       "sha256": "fb02c7b18abad138a84b8a20a8711b6aff1f98933c74c9dfc510ae197e9689ac"
     },
     {
-      "bytes": 58825,
+      "bytes": 60426,
       "path": "knowledge/kb/index/citations.json",
-      "sha256": "6c48a7b655ffef5d5318403afad8d533a0cd3cbea61d2a988b52a5685f8792b4"
+      "sha256": "7000000f4859262c66c2202dab67dce990ac0a6ea7c0a1cb391a287228a8cb61"
     },
     {
       "bytes": 223387,
@@ -1075,9 +1078,9 @@
       "sha256": "252ba1d3b2a4cdd58436e75b9c5a9b96d0480cfab0d8b2465d1acd59cd393fe0"
     },
     {
-      "bytes": 39767,
+      "bytes": 41863,
       "path": "knowledge/kb/generated/citations.report.md",
-      "sha256": "028ca6881f3aaaf465b66fc7a0736cbecf39bd5ff292e70b2f5ae520b8af106e"
+      "sha256": "2827bdf10e58ba85634872e2e8250557b3b2277d3f8ae372ed725515ee534d03"
     },
     {
       "bytes": 124318,
@@ -1085,9 +1088,9 @@
       "sha256": "9ac781582fbc20f13887d6bc60e801a472f8e2a83489c03106abc6b9951b43f5"
     },
     {
-      "bytes": 4430,
+      "bytes": 4418,
       "path": "knowledge/kb/generated/kb-stats.md",
-      "sha256": "a8ee158de4bffd8249d5634432e95f893b2afc6e7bfd7bd96a0467969a5a2a7f"
+      "sha256": "da4d6171e2846ec505a2bd38e7f46beb27dcac3c002c988cfe42f60b61457a85"
     },
     {
       "bytes": 22709,

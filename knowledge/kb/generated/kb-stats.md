@@ -15,10 +15,10 @@
 | 开放资源登记 | 22 | ingested 5 / evaluated-not-adopted 6 / linked 11；classic-text 8 / dataset 1 / website 10 / repo 3 |
 | 开放资源对校 collations | 3 | COL-001（OR-003 yunlinshipu：对齐 115 / 全同 1 / 有异 114；不替换主本）；COL-002（OR-004 luoyang-mingyuanji：对齐 23 / 全同 0 / 有异 23；不替换主本）；COL-003（OR-005 canglangting-gui：对齐 1 / 全同 0 / 有异 1；不替换主本） |
 | 古画图像登记 image-sources | 5 | BK-033～BK-037 元数据登记（作品/馆藏/版权/数字复用条款）；image_downloaded=false，未下载任何图像 |
-| F3a 拆解映射 anatomy-map | 6 层 / 4 构件 / 31 形制 | 锚点 0 条；stone_boat（石舫）无原典锚点未映射 |
+| F3a 拆解映射 anatomy-map | 6 层 / 4 构件 / 31 形制 | 锚点 126 条；stone_boat（石舫）无原典锚点未映射 |
 | F4 纹样铺地锚点 design-motifs | 10 漏窗 / 7 铺地 | 锚点 49 条；工坊《园冶》评语 2 条 |
 | 机位引文出处 poetic-quote-sources | 0 | 扫描 386 条 poeticQuote（437 机位），逐字子串命中 0 条 |
-| 引文核验登记 citations | 47 | verbatim 1 / partial 9 / adapted 1 / editorial 34 / unresolved 2；分段 verbatim 12 / editorial 44 / adapted 6 / unresolved 2 |
+| 引文核验登记 citations | 47 | verbatim 1 / partial 11 / adapted 1 / editorial 34 / unresolved 0；分段 verbatim 15 / editorial 48 / adapted 6 |
 | 园名别名 garden-aliases | 62 | 50 园有别名；误配排除规则 24 条（命中 38 处） |
 | 园名字面提及（正名+别名） | 586 | 正名 577 / 别名 9；19 园命中；已排除误配 38 处；扫描记录 2000 条 |
 | 检索索引文档数 | 2274 | 词项数 233588 |

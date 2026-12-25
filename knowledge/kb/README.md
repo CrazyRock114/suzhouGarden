@@ -4,7 +4,7 @@
 
 > 零依赖：构建/审计/查询/导出工具仅使用 Node.js 内置模块（`fs` / `path` / `crypto` / `child_process`），要求 Node ≥ 18（本机 v24.14.1）。`knowledge/kb/` 本身不参与 Vite 打包；被前端消费的是两份导出层：`src/data/kb.generated.ts`（由 `export.mjs` 生成，`src/types/kb.ts` 定义类型，compendium 视图 `CitationQuote.tsx`、档案 `KnowledgeCitation.tsx` 读取）与 `src/data/kb.views.generated.ts`（同由 `export.mjs` 生成，F3/F4 视图映射：拆解 / 纹样铺地与工坊评语 / 机位出处，`KbRefList.tsx`、`DeconstructPanel.tsx`、`PropertyInspector.tsx`、`ElementPalette.tsx`、`GardenExperienceView.tsx` 读取）。
 >
-> 版本：`ontology.kb.version = manifest.kb_version = "2.5.0-phase3"`；`schema_version` 仍为 `2.0.0`（二期、三期均为向后兼容的**新增**：新命名空间、新语料、新索引字段，未改既有字段语义）。三期 M1 增补：引文核验登记 `citations.json`（47 条）、园名别名表 `garden-aliases.json`（62 条）+ 字面提及索引、导出层 `kb:export`、compendium 引文双轨渲染。三期 M2（2026-12-23）增补：开放典籍 4 部 138 条（履園叢話卷二十 LYCH 57 条、浮生六記卷二/卷四 FSLJ 59 条、瓶史 PS 13 条、瓶花譜 PH 9 条），并修复 parse-open 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。三期 M3（2026-12-25）增补：修复 `schema/kb-schema.md` 重复副本损坏并加 `schema:single-doc` 守卫、拓展书目对账 `backlog-progress.json`（6 条已入库）、OR-003/004/005 对校快照 `sources/open/collation/`（5 页）与 `collations.json`（COL-001/002/003，只登记不替换主本）、古画元数据登记 `image-sources.json`（5 条，不下载图像）、拆解映射 `anatomy-map.json`（126 锚点）、纹样铺地与评语 `design-motifs.json`（含漏窗 10 / 铺地 7 / 评语 2）、机位引文扫描 `poetic-quote-sources.json`（0 命中，`entries: []`）、二批源评估 `source-evaluations.md`、第二导出文件 `kb.views.generated.ts`；审计 76 → **86 项**。2026-12-25 全球化擴建（`2.5.0-phase3`）增补：新增 7 部中文古籍（维基文库 71 页，累计 19 部 1353 条 / 105 页）与 7 部多语言公有领域全文（青空文庫《上海遊記》日文 1 部、Project Gutenberg 英文 3 部、Internet Archive OCR 法文 2 部/德文 1 部，共 135 条；快照 `sources/open/global/` 7 份 + `index.json`）、14 个命名空间、`language`/`script`/`source_kind`/`gaiji` 与 `pua_placeholders`/`gaiji_placeholders`/`gaiji_resolved` 字段、`tokenize` 升级（假名二元组 + `foldLatin` 拉丁变音折叠）、OR-020..022、6 项审计（§12）；开放典籍合计 26 部 1488 条（5 种语言）、审计 86 → **92 项**。
+> 版本：`ontology.kb.version = manifest.kb_version = "2.5.0-phase3"`；`schema_version` 仍为 `2.0.0`（二期、三期均为向后兼容的**新增**：新命名空间、新语料、新索引字段，未改既有字段语义）。三期 M1 增补：引文核验登记 `citations.json`（47 条）、园名别名表 `garden-aliases.json`（62 条）+ 字面提及索引、导出层 `kb:export`、compendium 引文双轨渲染。三期 M2（2026-12-23）增补：开放典籍 4 部 138 条（履園叢話卷二十 LYCH 57 条、浮生六記卷二/卷四 FSLJ 59 条、瓶史 PS 13 条、瓶花譜 PH 9 条），并修复 parse-open 将 `-{云}-` 单字转换标记整段删除的 bug（回补 13 个「云」字）。三期 M3（2026-12-25）增补：修复 `schema/kb-schema.md` 重复副本损坏并加 `schema:single-doc` 守卫、拓展书目对账 `backlog-progress.json`（6 条已入库）、OR-003/004/005 对校快照 `sources/open/collation/`（5 页）与 `collations.json`（COL-001/002/003，只登记不替换主本）、古画元数据登记 `image-sources.json`（5 条，不下载图像）、拆解映射 `anatomy-map.json`（126 锚点）、纹样铺地与评语 `design-motifs.json`（含漏窗 10 / 铺地 7 / 评语 2）、机位引文扫描 `poetic-quote-sources.json`（0 命中，`entries: []`）、二批源评估 `source-evaluations.md`、第二导出文件 `kb.views.generated.ts`；审计 76 → **86 项**。2026-12-25 全球化擴建（`2.5.0-phase3`）增补：新增 7 部中文古籍（维基文库 71 页，累计 19 部 1353 条 / 105 页）与 7 部多语言公有领域全文（青空文庫《上海遊記》日文 1 部、Project Gutenberg 英文 3 部、Internet Archive OCR 法文 2 部/德文 1 部，共 135 条；快照 `sources/open/global/` 7 份 + `index.json`）、14 个命名空间、`language`/`script`/`source_kind`/`gaiji` 与 `pua_placeholders`/`gaiji_placeholders`/`gaiji_resolved` 字段、`tokenize` 升级（假名二元组 + `foldLatin` 拉丁变音折叠）、OR-020..022、6 项审计（§12）；开放典籍合计 26 部 1488 条（5 种语言）、审计 86 → **92 项**。2026-12-26 内容核验修订（版本号仍 `2.5.0-phase3`，无 schema 变更）：`image-sources.json` 5 条逐条联网复核并新增 `verified_on`/`verified_status`（IMG-004 confirmed、IMG-005 corrected、IMG-001/002/003 partially-verified）；新增 `collations-review.json`（3 条对校复算 + 人工抽检，合并入 `collations.json` 的 `manual_review`）；`citations.json` CIT-028/035 改写为逐字《長物志》原文（原 2 条 unresolved → partial，现 1 verbatim / 11 partial / 1 adapted / 34 editorial / 0 unresolved）并同步改 `compendium.ts` 两处；`poetic-quote-sources.json` note 澄清两套机位口径（329/307 与 437/386）并重算 5 字滑窗；`anatomy-map.json` YY-09-02 note 修正；`build.mjs` 修复 `kb-stats.md` 锚点计数（0 → 126）；`manifest.inputs` 168 → **169**；审计仍 **92 项**全 PASS。
 
 ## 四层架构
 
@@ -35,7 +35,7 @@ knowledge/kb/
 ├── data/
 │   └── trad2simp.tsv         # 繁→简单字归一表（3221 条，OpenCC TSCharacters 首候选，Apache-2.0；仅用于匹配归一化）
 ├── modules.json              # 6 个项目模块 ↔ KB 输入 / views / data_files / upgrade_hooks；compendium 7 数组行号；open_sources 摘要段
-├── manifest.json             # 构建清单：计数、输入(168)/输出(21) sha256、warnings（无时间戳，可复现）
+├── manifest.json             # 构建清单：计数、输入(169)/输出(21) sha256、warnings（无时间戳，可复现）
 ├── schema/
 │   └── kb-schema.md          # 各 JSONL/JSON 记录字段说明、ID 规范、审计不变量（单一文档，kb-schema 2.0.0 · KB 2.5.0-phase3）
 ├── tools/
@@ -43,7 +43,7 @@ knowledge/kb/
 │   ├── fetch-open.mjs        # 【唯一联网】抓取开放来源快照：维基文库 105 页 + 多语言快照 7 份（sources/open/global/）+ Module:SKchar 码表 + Wikidata 九园实体 + --only=collation 对校快照 5 页（sources/open/collation/）
 │   ├── parse-open.mjs        # 【离线·确定性】解析维基文本/多语言快照 → knowledge/sources/open/classics.json
 │   ├── collate-open.mjs      # M3【离线·确定性】对校快照 ↔ 已入库主本 → knowledge/kb/collations.json（COL-001..003）
-│   ├── build.mjs             # 构建：sources + classics.json + open-sources.json + citations.json + garden-aliases.json + M3 六个输入 → corpus / index / generated / manifest
+│   ├── build.mjs             # 构建：sources + classics.json + open-sources.json + citations.json + garden-aliases.json + M3 七个输入（含 collations-review.json） → corpus / index / generated / manifest
 │   ├── audit.mjs             # 审计：92 项完整性 / 引用 / 版权 / 隔离 / 引文核验 / 别名 / M3 收尾 / 导出同步检查（exit 1 on FAIL）
 │   ├── export.mjs            # 导出层：KB 已核验子集 → src/data/kb.generated.ts + src/data/kb.views.generated.ts（--check 双文件逐字节校验；被 audit import）
 │   └── kb.mjs                # 查询 CLI（含 quote / list citations / list backlog / get OR-* / garden 字面提及）
@@ -73,7 +73,7 @@ knowledge/kb/
     └── open-registry.md          # 开放资源登记 22 项清单
 ```
 
-> 导出层（写 `src/`，不在 `knowledge/kb/` 内）：`src/data/kb.generated.ts`（由 `tools/export.mjs` 生成，当前 111,789 B，勿手改）+ `src/data/kb.views.generated.ts`（M3 新增，76,420 B，勿手改）+ `src/types/kb.ts`（类型契约）。
+> 导出层（写 `src/`，不在 `knowledge/kb/` 内）：`src/data/kb.generated.ts`（由 `tools/export.mjs` 生成，当前 114,367 B，勿手改）+ `src/data/kb.views.generated.ts`（M3 新增，76,516 B，勿手改）+ `src/types/kb.ts`（类型契约）。
 
 ## 快速开始
 
@@ -180,7 +180,7 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
 ```
 
 - 构建是**确定性**的：无时间戳、键排序稳定；连续两次 `kb:build` 的 `manifest.json` 逐字节一致（2026-12-22 实测 `DETERMINISTIC_OK`；M3 收尾复测一致）。
-- `manifest.json` 记录每个输出文件的 sha256（21 个输出）；`kb:audit` 会重算比对。`manifest.inputs`（168 个输入）同时纳入维基文库原始快照（105 wikitext + index.json + skchar-map.json）与多语言快照（7 txt + global/index.json）、Wikidata 数据、`kb/citations.json`、`kb/garden-aliases.json`、`kb/data/trad2simp.tsv` 与 M3 六个新输入 + 对校快照 5 页 + index，用于 sha256 溯源（`build.mjs` 不读维基文库原文等原始快照，`audit.mjs` 的 `refs:wikisource-snapshots` / `refs:classics-sources-pages` / `collation-snapshots:hash` 校验快照与索引一致）。
+- `manifest.json` 记录每个输出文件的 sha256（21 个输出）；`kb:audit` 会重算比对。`manifest.inputs`（169 个输入）同时纳入维基文库原始快照（105 wikitext + index.json + skchar-map.json）与多语言快照（7 txt + global/index.json）、Wikidata 数据、`kb/citations.json`、`kb/garden-aliases.json`、`kb/data/trad2simp.tsv` 与 M3 七个新输入 + 对校快照 5 页 + index，用于 sha256 溯源（`build.mjs` 不读维基文库原文等原始快照，`audit.mjs` 的 `refs:wikisource-snapshots` / `refs:classics-sources-pages` / `collation-snapshots:hash` 校验快照与索引一致）。
 - 输入缺失时构建不失败但 `warnings` 计数非零；`kb:audit` 对关键项（如缺少 `general/entries.json` → `counts:general`）判 FAIL。
 - 导出层同样确定性：`export.mjs` 无时间戳、遍历顺序固定；`npm run kb:export -- --check` 校验 `src/data/kb.generated.ts` 与 `src/data/kb.views.generated.ts` 两份生成物与 KB 重渲染逐字节一致（`kb:audit` 的 `export:in-sync` 复用同一检查）。改任何 KB 数据或 `src/data/compendium.ts` 后须重跑 `npm run kb:export`。
 
@@ -209,18 +209,18 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
     - `garden-aliases:exclusions`（24 条规则全部命中、条件合法、`entryId` 可解析；重算 `exclusion_usage` 与 `crossrefs.json` 一致）；`landmark-exclusions:valid`（12 条景点误配规则全部命中并剔除，误配不再进入 `LANDMARK_KB_LINKS.original`）；
     - `index:gardens-literal`（用 `buildLiteralRecords`+`buildLiteralIndex` 重算字面提及，比对 `crossrefs.garden_mentions_literal` / `garden_literal_counts` / `counts` / `manifest.counts` 与 108 园 `kb_mentions.literal/alias/excluded` 全部一致，且编目字段 `count = paragraphs + sections` 不被字面改动）；
     - `manifest:phase3-outputs`（3 个新输入 `citations.json` / `garden-aliases.json` / `data/trad2simp.tsv` 与 2 个新输出 `index/citations.json` / `generated/citations.report.md` 已登记；`kb_version = KB_VERSION`（当前 `2.5.0-phase3`）、`schema_version = 2.0.0`）；
-    - `export:in-sync`（`src/data/kb.generated.ts` 111,789 B 与 `src/data/kb.views.generated.ts` 76,420 B 均与重渲染逐字节一致）。
+    - `export:in-sync`（`src/data/kb.generated.ts` 114,367 B 与 `src/data/kb.views.generated.ts` 76,516 B 均与重渲染逐字节一致）。
 12. **M3 收尾（10，三期 M3）**：
     - `schema:single-doc`（`schema/kb-schema.md` 单一文档：1 个 H1、无重复标题、≥7 节，同时含 `KB 2.5.0-phase3` 与 `kb-schema 2.0.0`）；
     - `backlog:reconciliation`（`backlog-progress.json` 6 条 ↔ `corpus/backlog.books.jsonl` 的 status/coverage/ingested_works/ingested_note/collation_refs 一致；未列入的 35 条不得带入库字段）；
     - `backlog:status-summary`（状态分布 `{ingested: 6, backlog: 35}` 与 manifest / `kb-stats.md` 一致）；
     - `collation-snapshots:hash`（`sources/open/collation/` 5 页快照 sha256/revid 与 `index.json` 一致，slug 不与 wikisource 105 页重复）；
     - `collations:valid`（COL-001..003：`replaced_main_text=false`、`matched = identical_after_norm + differing`、快照 revid/sha256 与 index 一致、OR 为 `evaluated-not-adopted` 且 `collation_record` 互指）；
-    - `image-sources:valid`（IMG-001..005 ↔ BK-033..037，字段齐备、`image_downloaded=false`、含未联网复核说明）；
-    - `anatomy-map:valid`（6 层 / 4 构件 / 31 形制、126 锚点可解析且组内不重复、related note 含「相关/非专述/批评」、`ARCHITECTURE_TYPOLOGIES` 11 形制未映射项仅 `stone_boat`）；
+    - `image-sources:valid`（IMG-001..005 ↔ BK-033..037，字段齐备、`image_downloaded=false`、逐条 `verified_on`/`verified_status`（confirmed/corrected/partially-verified/unverified）与复核说明（2026-12-26 联网复核，部分条目仍有未核实项））；
+    - `anatomy-map:valid`（6 层 / 4 构件 / 31 形制、126 锚点可解析且组内不重复、related note 含「相关/非专述/批评」、`ARCHITECTURE_TYPOLOGIES` 11 形制未映射项仅 `stone_boat`、`kb-stats.md` 统计「锚点 126 条」一致）；
     - `design-motifs:valid`（漏窗 10 / 铺地 7 与 compendium id 一一对应、49 锚点可解析、评语 2 条为《园冶》原文段）；
     - `poetic-quote-sources:valid`（扫描口径 437/386/381/0 一致、0 命中时 `entries` 为空、登记项须逐字命中）；
-    - `manifest:m3-inputs`（6 个新输入 + 对校快照 5 页 + index 已登记，`kb_version = KB_VERSION`）。
+    - `manifest:m3-inputs`（7 个新输入 + 对校快照 5 页 + index 已登记，`kb_version = KB_VERSION`）。
 13. **全球化擴建（6，2026-12-25）**：
     - `classics:multilingual`（26 部 = 维基文库 19 + 多语言 7；语言 de/en/fr/ja/zh；多语言作品 pages = source_ids 且快照登记为输入；`manifest.counts.classic_by_language` / `crossrefs.classics.by_language` 与重算一致；`search.tokenizer = cjk-bigram+kana-bigram+latin-word-v2`）；
     - `refs:global-snapshots`（7 份多语言快照 sha256/bytes 与 `global/index.json` 一致、license public-domain、登记 manifest.inputs）；
@@ -266,7 +266,7 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
 8. 不手改 `corpus/`、`index/`、`generated/`、`manifest.json`、`src/data/kb.generated.ts`、`src/data/kb.views.generated.ts`、`kb/collations.json`；也不手改 `knowledge/sources/open/classics.json`（由 `parse-open.mjs` 生成）与 `knowledge/sources/open/collation/`（由 `fetch-open.mjs --only=collation` 抓取）；
 9. 不提交/部署 `knowledge/_private/` 下任何非 README 文件。
 
-## 已知限制（截至 2026-12-25，KB 2.5.0-phase3）
+## 已知限制（截至 2026-12-26 核验修订，KB 2.5.0-phase3）
 
 一期遗留：
 
@@ -292,14 +292,14 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
 
 三期 M1 新增（2026-12-22）：
 
-- **47 条引文只有 1 条全逐字（verbatim）**：1 verbatim / 9 partial / 1 adapted / 34 editorial / 2 unresolved（分段：verbatim 12 / adapted 6 / editorial 44 / unresolved 2）。`editorial` 不等于伪造，而是「当前 26 部语料无法逐字回链」——含编者释义/归纳/泛称署名，也含库外作品（林逋、苏轼、文徵明、宋之问、周敦颐、李商隐、常建、石涛、张南垣、《桃花源记》等，均未入库）。逐条说明见 `generated/citations.report.md`。
-- **2 条 unresolved（署《长物志》而查无其文）**：CIT-028（芭蕉，原署名「《长物志》亦赞其『最宜粉墙阴角，蕉石相映』」）与 CIT-035（腊梅，原署名「《长物志》称腊梅『色如蜜蜡、香最清烈，冬日园斋不可无』」）——四库本《長物志》CWZ 全 277 条检得 0 命中（意近见 CWZ-02-000 / CWZ-02-008 / CWZ-02-032 但措辞不同）。**只做了登记与 UI 标注，未改 `src/data/compendium.ts` 文案**；改文案待用户决定。
+- **47 条引文只有 1 条全逐字（verbatim）**：1 verbatim / 11 partial / 1 adapted / 34 editorial / 0 unresolved（分段：verbatim 15 / adapted 6 / editorial 48 / unresolved 0，共 69 段；2026-12-26 修订后）。`editorial` 不等于伪造，而是「当前 26 部语料无法逐字回链」——含编者释义/归纳/泛称署名，也含库外作品（林逋、苏轼、文徵明、宋之问、周敦颐、李商隐、常建、石涛、张南垣、《桃花源记》等，均未入库）。逐条说明见 `generated/citations.report.md`。
+- **原 2 条 unresolved 已于 2026-12-26 改写为逐字原文（partial）**：CIT-028（芭蕉，原署名「《长物志》亦赞其『最宜粉墙阴角，蕉石相映』」）与 CIT-035（腊梅，原署名「《长物志》称腊梅『色如蜜蜡、香最清烈、冬日园斋不可无』」）——四库本《長物志》CWZ 全 277 条检得 0 命中（意近见 CWZ-02-000 / CWZ-02-008 / CWZ-02-032 但措辞不同）。现改写为「逐字引《長物志》原文（verbatim 段）+ 编者按语」：CIT-028 引 CWZ-02-032（「緑牕分映但取短者為佳」）；CIT-035 引 CWZ-02-000（「蠟梅冬月最不可少」）与 CWZ-02-008（「蠟梅磬口為上，荷花次之，九英最下，寒月庭際亦不可無」）；并同步修改 `src/data/compendium.ts` 两处 `literaryReference`，CIT-028/035 状态由 unresolved 改为 partial。另更正 CIT-008 `attribution_note`：「旱船」在库内 3 见（WLJS-04-001 ×2 御舟品目/德寿宫北地分、YZHF-17-001 ×1 运石器具），旧注「0 命中」已不成立（三处均非园林建筑石舫，不新增锚点）。
 - **《长物志》改写条的真实出处**：CIT-003（书斋）实为《長物志》卷一「山齋」CWZ-01-007 的改写（adapted，两段 LCS 10 / 9 字）——三期报告 §5.2 初筛「《长物志·室庐》未检出」有误，已在报告中勘误。
 - **字面提及 ≠ 覆盖提升**：`garden_mentions_literal` 只扫描当前语料（2000 条记录：YY 原文/白话、YYF、YYG、YD、CNG、典籍 1256 条；3 部非苏州对照作品 YZHF/WLJS/DJHL 共 232 条按口径不参与 108 园扫描，见 `lib.mjs` `GARDEN_SCAN_EXCLUDED_WORKS`），108 园中 19 园有正名/别名命中（正名 577 / 别名 9 / 误配排除 38）；《园冶》篇首实例对照（YYC）与 `poetry` 等未扫描。**不得**把 `kb_mentions.literal` 当作「KB 已覆盖该园」宣传。
 - **高义园别名「天平山庄」仍 0 命中**：`garden-aliases.json` 收录了该历史名（档案 alias），当前语料中只出现在 `YYC-03` / `YYC-13` 篇首实例（不在字面扫描记录内）。M2 新增《浮生六記》卷四写「天平支硎」「高義園」而未出现「天平山庄」四字，故别名仍 0 命中；正名「高义园」在 FSLJ-04-011 / FSLJ-04-029 命中 2 处。
 - **繁简归一 ≠ UI 转写**：`data/trad2simp.tsv`（OpenCC TSCharacters 首候选，3221 条，Apache-2.0）只用于匹配归一化（`normCjk`）；`CitationQuote` 的 KB 原文轨展示 `KB_QUOTE_TEXT` 库内原样（YY/CWZ 繁体、XQOJ 简体），不做自动繁转简。
-- **`kb.generated.ts` 体积**：111,789 B（109.2 KB，M3 基线 110,351 B 量级——导出只含被引用到的条目原文，3 部对照作品不参与 108 园链接，故不导出其长条目；此前 742,063 B 系对照作品被字面链接带入导出所致）；`GARDEN_KB_LINKS` 22 园（有编目或字面命中的园）、`LANDMARK_KB_LINKS` 87 个景点（按景点名+别名归一后 ≥2 字字面命中）、`COMPENDIUM_CITATIONS` 47 条、`KB_QUOTE_TEXT` 30 条、`KB_ENTRY_TITLES` 416。
-- **compendium 文案未改**：F1 只做展示层双轨（状态徽标 / 分段原文轨 / 编号徽标 / 编者语中性样式 / unresolved 警示 / 核验说明折叠）；`src/data/compendium.ts` 与 `src/types/compendium.ts` 未改。
+- **`kb.generated.ts` 体积**：114,367 B（111.7 KB；较 2026-12-25 的 111,789 B 多 2,578 B，因 CIT-028/035 修订后 `kb_refs` 新增 3 条《長物志》条目原文〔CWZ-02-000 / CWZ-02-008 / CWZ-02-032〕——导出只含被引用到的条目原文，3 部对照作品不参与 108 园链接，故不导出其长条目；此前 742,063 B 系对照作品被字面链接带入导出所致）；`GARDEN_KB_LINKS` 22 园（有编目或字面命中的园）、`LANDMARK_KB_LINKS` 87 个景点（按景点名+别名归一后 ≥2 字字面命中）、`COMPENDIUM_CITATIONS` 47 条、`KB_QUOTE_TEXT` 33 条、`KB_ENTRY_TITLES` 419。
+- **compendium 文案（F1 阶段未改；2026-12-26 已改 2 处）**：F1 只做展示层双轨（状态徽标 / 分段原文轨 / 编号徽标 / 编者语中性样式 / unresolved 警示 / 核验说明折叠），`src/types/compendium.ts` 未改；`src/data/compendium.ts` 仅 2026-12-26 修订 CIT-028/035 时改了两处 `literaryReference`（芭蕉、腊梅，改为逐字引《長物志》原文）。
 
 三期 M2 新增（2026-12-23）：
 
@@ -314,12 +314,12 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
 三期 M3 新增（2026-12-25）：
 
 - **`kb-schema.md` 重复副本损坏已修**：M2 提交 9507684 的 `schema/kb-schema.md` 为 77,502 B、H1 出现 12 次、`## 1. 命名空间` 出现 12 次（H1 被粘进表格行），内容重复 12 遍；已恢复为单一文档（1 个 H1、7 节；补入 M3 字段说明后 48,530 B），去重完整、未新增未证实内容，并新增 `schema:single-doc` 审计守卫。损坏版证据留存于本轮 verifier 证据目录。
-- **OR-003/004/005 只对校不替换主本**：`fetch-open.mjs --only=collation` 抓取维基文库四库本/别本 5 页快照（`yunlinshipu` 卷上/中/下 rev 626783/626787/626791、`luoyang-mingyuanji` 四库本 rev 14234065、`zhenchuan-15` 卷十五 rev 1524111），`collate-open.mjs` 生成 COL-001/002/003：COL-001 对齐 115/118（exact 85 / contain 3 / content 27，归一后仅 1 条全同，平均 Dice 0.804）、COL-002 对齐 23/23（均异，平均 Dice 0.908）、COL-003 对齐 1 组 298 vs 303 字（Dice 0.965，6 处差异块）。三者 `replaced_main_text: false`，OR 状态转 `evaluated-not-adopted` 并挂 `collation_record`。对校为启发式文本比对（`normCjk` 后 LCS / bigram Dice），不是人工校勘定本；`content` 对齐（COL-001 27 条）为启发式，须复核后方可用于引文校改。
+- **OR-003/004/005 只对校不替换主本**：`fetch-open.mjs --only=collation` 抓取维基文库四库本/别本 5 页快照（`yunlinshipu` 卷上/中/下 rev 626783/626787/626791、`luoyang-mingyuanji` 四库本 rev 14234065、`zhenchuan-15` 卷十五 rev 1524111），`collate-open.mjs` 生成 COL-001/002/003：COL-001 对齐 115/118（exact 85 / contain 3 / content 27，归一后仅 1 条全同，平均 Dice 0.804；114 条有异文本共 1026 个差异块：1 字 796 / 2 字 143 / 3–4 字 48 / 5–8 字 24 / ≥9 字 15，其中 23 条含 ≥5 字差异块，含整句级出入〔端石、松化石、林慮石、平泉石等〕）、COL-002 对齐 23/23（均异，平均 Dice 0.908）、COL-003 对齐 1 组 298 vs 303 字（Dice 0.965，6 处差异块）。三者 `replaced_main_text: false`，OR 状态转 `evaluated-not-adopted` 并挂 `collation_record`。对校为启发式文本比对（`normCjk` 后 LCS / bigram Dice），不是人工校勘定本；2026-12-26 只读复算 + 人工抽检写入 `collations-review.json` 并由 `collate-open.mjs` 合并为 `manual_review`（3 条 verdict 均 pass；COL-001 的 27 条 content 对齐逐条确认为同石跨版本；复核者为 AI 助手，非人类校勘专家），残余风险为仍非全文逐字人工校勘。
 - **二批源评估 9 部均不入库**：见 `source-evaluations.md`（元数据为 2026-12-25 维基文库 API 复核，仅元数据未逐页抓正文）。M4 候选排序：① 陶庵夢憶 6/6 ② 遵生八牋选卷七/八/十四–十六 4/6 ③ 吳門表隱试点 4/6 ④ 吳郡志精选卷、廣羣芳譜选卷 4/6 ⑤ 武林舊事/揚州畫舫錄/東京夢華錄/帝京景物略 主题 0 不入库。
-- **古画登记未联网复核、未下载图像**：`image-sources.json` 5 条（BK-033..037）元数据转录自 `reading-list.md`（2026-12-22 核验记录），馆藏号/链接/数字复用条款本轮未重新打开馆方页面核对，`image_downloaded` 均 `false`。
-- **M3-2 机位引文 0 命中**：当前代码重算 108 园蓝图共 437 机位 / 386 条 `poeticQuote`（唯一 381 条）；`normCjk` 逐字子串命中 0 条，5 字滑窗最长公共子串亦 0 命中。`poetic-quote-sources.json` 的 `entries: []`，F3b 仅落代码钩子，前端无可见变化。（2026-12-22 调研报告的 329/307 口径已过时，不引用。2026-12-25 全球化扩建后对 170 段 + 1488 条复扫：逐字命中仍 0，5 字窗口新增 9 条与新增古籍诗句片段重合，按逐字规则仍不登记。）
-- **`anatomy-map.json` / `design-motifs.json` 锚点口径**：`related` 锚点为「相关非专述」，UI 必须标「相关」并展示 note（含原文批评，如漏窗万字纹《园冶·栏杆》「一概屏去」、铺地鹤鹿《园冶·铺地》「犹类狗者可笑」）；`stone_boat`（石舫）无原典锚点未映射，前端不显示锚点区。图式 YYF 条目为编者编目（`KB_VIEW_TEXTS` 取 `description`），UI 标注「图式编目（编者）」，非原典文字。
-- **`kb.views.generated.ts` 体积**：76,420 B（74.6 KB）；`KB_VIEW_ENTRY_TITLES` / `KB_VIEW_TEXTS` 各 99 条、`ANATOMY_KB_MAP` 6 层/4 构件/31 形制（126 锚点）、`MOTIF_KB_MAP` 10 漏窗/7 铺地（49 锚点）、`STUDIO_QUOTES` 2 条、`POETIC_QUOTE_SOURCES` 0 条。两份导出合计 186,771 B。
+- **古画登记 2026-12-26 已联网复核（仍未下载图像）**：`image-sources.json` 5 条（BK-033..037）逐条加 `verified_on: "2026-12-26"` 与 `verified_status`：IMG-004 confirmed（Cleveland Open Access API 1978.67，CC0）；IMG-005 corrected（辽宁文旅厅 2026-03-03：原名《盛世滋生图》、乾隆二十四年〔1759〕、**纸本设色**纵 36.5 × 横 1241 cm，旧记「绢本设色」有误）；IMG-001/002/003 partially-verified（Met API 39654、台北故宫故畫001123N000000000（经搜索引擎返回页全文，直抓被拒）、LACMA 73290 等已核项与未证实项分列）。未证实项：IMG-001 旧记「苏州博物馆藏 1533 年三十一景全本」未获馆方证实（Cahill 1995 讲义称 1533 本下落不明）；IMG-003 旧记馆藏号 M.81.176.1、AC1995.166.1–.4 未能独立核实。`image_downloaded` 均 `false`。
+- **M3-2 机位引文 0 命中（2026-12-26 口径澄清）**：本库有两套 `poeticQuote` 数据并存，非新旧替代：① `garden.scenicViewpoints`（`GardenExperienceView` 实际读取）329 机位 / 307 条（唯一 307），与 2026-12-22 调研报告一致；② 蓝图机位（`generateBlueprintForGarden`）437 机位 / 386 条（唯一 381）——即 `scan_record` 口径。两套交集 263（garden 独有 44、blueprint 独有 118）。两套 `normCjk` 逐字子串命中均 0 条；5 字滑窗 2026-12-26 重算：blueprint 集 3 条 / 4 窗口、garden 集 6 条 / 9 窗口、并集 425 条 7 条 / 11 窗口（均未达逐字命中）。`poetic-quote-sources.json` 的 `entries: []`，F3b 仅落代码钩子，前端无可见变化。（旧表述「329/307 已过时」不准确，已更正；旧注「5 字窗口 9 条」与本次重算 garden 集 9 个窗口数值吻合但未写明集合。）
+- **`anatomy-map.json` / `design-motifs.json` 锚点口径**：`related` 锚点为「相关非专述」，UI 必须标「相关」并展示 note（含原文批评，如漏窗万字纹《园冶·栏杆》「一概屏去」、铺地鹤鹿《园冶·铺地》「犹类狗者可笑」）；`stone_boat`（石舫）无原典锚点未映射，前端不显示锚点区。图式 YYF 条目为编者编目（`KB_VIEW_TEXTS` 取 `description`），UI 标注「图式编目（编者）」，非原典文字。2026-12-26 人工抽检（anatomy 42/126=33.3%、motif 22/51=43.1%）通过；「石舫」语料 0 命中，「旱船」3 见（WLJS-04-001 ×2、YZHF-17-001 ×1）均非园林石舫，仍不映射、不新增锚点。
+- **`kb.views.generated.ts` 体积**：76,516 B（74.7 KB）；`KB_VIEW_ENTRY_TITLES` / `KB_VIEW_TEXTS` 各 99 条、`ANATOMY_KB_MAP` 6 层/4 构件/31 形制（126 锚点）、`MOTIF_KB_MAP` 10 漏窗/7 铺地（49 锚点）、`STUDIO_QUOTES` 2 条、`POETIC_QUOTE_SOURCES` 0 条。两份导出合计 190,883 B。
 
 
 全球化擴建（KB 2.5.0-phase3，2026-12-25）新增：
@@ -328,10 +328,10 @@ kb/{backlog-progress,collations,image-sources,anatomy-map,design-motifs,poetic-q
 - **新增 7 部多语言公有领域全文（`source_kind: "global"`，`sources/open/global/`）**：日文 1 部 21 条（青空文庫 51215《上海遊記》，34,171 字元；漢字 12,264；外字 16 处：U+8EC3→軃、U+5A54→婔 还原 2，`〓` 占位 14 含第二十節見出し）、英文 3 部 26 条（The Book of Tea 7 章 104,589；Fortune CHAP. XIII 提要+正文+注 3 条 31,699；Chambers An Explanatory Discourse 16 条 58,213，已剔除 1978 年导论层）、法文 2 部 63 条（Attiret 1743 年北京书简 60 条 43,534；Watelet〈LE JARDIN CHINOIS〉3 条 10,448）、德文 1 部 25 条（Gothein《Geschichte der Gartenkunst》第十四章 102,290）。共 135 条 384,944 字元。法语/德语/法语 OCR 3 部 `verification: B`、`quality_flag: "OCR 未校勘"`，不改 OCR 错字。
 - **多语言快照只取原文层**：青空文庫去冒頭の記号説明・底本情報与 ［＃…］ 注記/ルビ；Project Gutenberg 去头尾与许可文本；#39803 仅取 1773 年原文层（PREFACE / Introduction / Discourse / FOOTNOTES [20]–[32]），1978 年 Richard Quaintance 导论/注释/参考书目一律不取；Internet Archive OCR 仅裁取目标章（Attiret 信 1743-11-01 / Watelet〈LE JARDIN CHINOIS〉/ Gothein 第 14 章 S. 319–363），页眉/页签/catchword/图注以正则剔除，正文 OCR 错字照录不改。
 - **已知 OCR/解析粗糙处（未校勘）**：Attiret 页脚注（`*` 行）位于原页底位置，正文中保留（ATTR-025 结束于「des corps de」、ATTR-041 页脚注末尾接续下文「logis, en un mot dans le total;…」、ATTR-026 为「* Ce font les titres des femmes…」）；窄栏逐行段已合并但个别段落边界由启发式判定。Gothein 的 `heading` 为页眉页码范围（`S. N` / `S. N–M`，由页眉 OCR 推定，缺页眉页由前后范围覆盖），`part` 分 China（GOTH-14-001..014）/ Japan（GOTH-14-015..025）。Watelet 仅 3 条（正文 14 段 / 作者注 / Remarques）。引用这些 OCR 文本须标注「OCR 未校勘，verification B」。
-- **字段与索引**：work 新增 `language`/`script`/`source_kind`/`gaiji`；多语言 `pages[]` 为快照元数据（slug = 来源 id，含 file/sha256/snapshot_bytes/snapshot_chars/snapshot_lines/site/url/retrieved/license，无 revid）；条目新增 `pua_placeholders`/`gaiji_placeholders`/`gaiji_resolved`。`manifest.counts` 增 `classic_by_language`（zh/ja/en/fr/de）/ `classic_by_source_kind` / `classic_global_snapshots: 7`；`crossrefs.classics` 增 `by_language` / `by_source_kind`；`manifest.inputs` 168（新增 7 份多语言快照 + `global/index.json`）。
+- **字段与索引**：work 新增 `language`/`script`/`source_kind`/`gaiji`；多语言 `pages[]` 为快照元数据（slug = 来源 id，含 file/sha256/snapshot_bytes/snapshot_chars/snapshot_lines/site/url/retrieved/license，无 revid）；条目新增 `pua_placeholders`/`gaiji_placeholders`/`gaiji_resolved`。`manifest.counts` 增 `classic_by_language`（zh/ja/en/fr/de）/ `classic_by_source_kind` / `classic_global_snapshots: 7`；`crossrefs.classics` 增 `by_language` / `by_source_kind`；`manifest.inputs` 169（2026-12-25 新增 7 份多语言快照 + `global/index.json`；2026-12-26 新增 `collations-review.json`）。
 - **对照口径（2026-12-25 用户接受）**：揚州畫舫錄（YZHF）、武林舊事（WLJS）、東京夢華錄（DJHL）为非苏州比较参照，不計入 108 園覆蓋；全文仍入语料、检索与目录（classic.works 26 部 / classic.entries 1488 条不变），但在 108 园字面提及（garden_mentions_literal → GARDEN_KB_LINKS）与景点出处（LANDMARK_KB_LINKS）扫描中整部排除（`lib.mjs` 的 `GARDEN_SCAN_EXCLUDED_WORKS`）。
 - **检索**：`tokenize` 升级为 `cjk-bigram+kana-bigram+latin-word-v2`，新增 `foldLatin`（小写 + ß→ss、œ→oe、æ→ae、ø→o、ł→l、đ→d、þ→th，再 NFD 去组合变音符）；`kb.mjs search` 的整串子串回退与打分同步折叠（`Pékin` 可被 `pekin` 命中）。词项 94,039 → 233,588，文档 1,484 → 2,274。
 - **来源与登记**：`sources.json` 27 → 45 条（新增 7 `ws-*` + `aozora-51215` / `pg-769` / `pg-54720` / `pg-39803` / `ia-lettresdifiant27pari` / `ia-essaisurlesjardi00wate` / `ia-dbc.wroc.pl.008617`）；`open-sources.json` 19 → 22 项（OR-001 更新至 19 部 105 页；新增 OR-020 青空文庫、OR-021 Project Gutenberg、OR-022 Internet Archive，均 `ingested` / `public-domain`）；`ontology.json` namespaces 19 → 33（新增 FCMP/ZWJW/TAMY/YZHF/DJHL/WLJS/LYQL/SHYJ/BOT/FORT/CHAM/ATTR/WATEL/GOTH），WORK 26、OR 22、`verification_levels.B` 说明补 OCR 未校勘。
-- **字面提及（排除 3 部对照作品后）**：扫描记录 1,459 → 2,000 条（不含 YZHF/WLJS/DJHL 232 条），19 园有字面命中（正名 577 / 别名 9 / 误配排除 38）；《浮生六記》《履園叢話》等既有引文核验 47 条不受影响（全 PASS）；`GARDEN_KB_LINKS` 22 园、`LANDMARK_KB_LINKS` 87 景点、`KB_ENTRY_TITLES` 416、`KB_QUOTE_TEXT` 30、`kb.generated.ts` 111,789 B；`kb.views.generated.ts` 76,420 B（99 标题/99 原文，未变）。
+- **字面提及（排除 3 部对照作品后）**：扫描记录 1,459 → 2,000 条（不含 YZHF/WLJS/DJHL 232 条），19 园有字面命中（正名 577 / 别名 9 / 误配排除 38）；《浮生六記》《履園叢話》等既有引文核验 47 条不受影响（全 PASS）；`GARDEN_KB_LINKS` 22 园、`LANDMARK_KB_LINKS` 87 景点、`KB_ENTRY_TITLES` 419、`KB_QUOTE_TEXT` 33、`kb.generated.ts` 114,367 B；`kb.views.generated.ts` 76,516 B（99 标题/99 原文，YY-09-02 note 修正后 +96 B）。
 - **与 M3 二批评估的关系**：`source-evaluations.md` 原结论「M3 本轮 9 部均不入库」为当时口径；M4 按用户「覆盖更多古籍 + 全球其他语言有价值材料」指令，入其 4（陶庵夢憶、揚州畫舫錄、武林舊事、東京夢華錄）＋另 3 部中文（范村梅譜、中吳紀聞、洛陽伽藍記），遵生八牋、吳郡志、吳門表隱、帝京景物略、廣羣芳譜 仍未入库（已在该文档末尾追加状态更新）。
 - **未做/未验证**：未对 OCR 3 部人工校勘（只做结构与页眉/页签/catchword 清洗）；未人工逐字对校维基文库 71 页转录；日文/法文/德文文本仅自动解析，未人工复核；未对多语言条目做独立引文核验；未 commit/push（回写工作树，由用户决定提交）。

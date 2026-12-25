@@ -220,7 +220,7 @@
     },
     {
       "attribution_claim": "江南文人造园雅意",
-      "attribution_note": "署名「江南文人造园雅意」为泛称；「不系舟」「旱船」在库内 0 命中（「石舫」仅见图式描述 YYF-langan-055，派生层）。属编者归纳。",
+      "attribution_note": "署名「江南文人造园雅意」为泛称；「不系舟」库内 0 命中；「旱船」库内 3 见——《武林旧事》卷四〈故都宫殿〉2 见（御舟品目「蘭撓、荃橈、旱船」；德寿宫北地分「絳華（羅木堂）、旱船、俯翠（茅亭）」，南宋临安御苑，对照作品整部排除于 108 园扫描）、〈揚州畫舫錄〉卷十七「拽運以旱船」1 见（运石器具，非园林石舫）；「石舫」仅见图式描述 YYF-langan-055（派生层）。属编者归纳。2026-12-26 更正旧注「旱船 0 命中」（M4 入库 WLJS/YZHF 后已不成立）。",
       "id": "CIT-008",
       "kb_refs": [],
       "quote": "「不系舟，拟画舫而筑于水际，石为船身，木构舱楼；虽无风浪之虞，而有泛舟江湖之致。」——江南文人造园雅意",
@@ -743,10 +743,12 @@
     },
     {
       "attribution_claim": null,
-      "attribution_note": "前段：「听雨轩」见 KB 图式（YYF-wuyu-001、YYF-pudi-002）与术语 YYG-015；「秋雨滴芭蕉，点点入禅心」为编者拟句，非典籍原文。后段：署《长物志》而四库本《長物志》卷二「芭蕉」CWZ-02-032 无此语（已检 CWZ 全 277 条，「最宜粉墙阴角」「蕉石相映」0 命中）——出处待核，建议改标编者释义或替换为原文。",
+      "attribution_note": "前段：「听雨轩」见 KB 图式（YYF-wuyu-001、YYF-pudi-002）与术语 YYG-015；「秋雨滴芭蕉，点点入禅心」为编者拟句，非典籍原文。后段（2026-12-26 修订）：原稿署《长物志》「最宜粉墙阴角，蕉石相映」，四库本《長物志》卷二「芭蕉」CWZ-02-032 及全 277 条查无此语（「最宜粉墙阴角」「蕉石相映」0 命中）；已改引原文 CWZ-02-032「緑牕分映但取短者為佳」作 verbatim 段（逐字核验），后接编者按语「正合粉墙窗畔小景」。",
       "id": "CIT-028",
-      "kb_refs": [],
-      "quote": "拙政园「听雨轩」窗前芭蕉配竹石，「秋雨滴芭蕉，点点入禅心」；《长物志》亦赞其「最宜粉墙阴角，蕉石相映」。",
+      "kb_refs": [
+        "CWZ-02-032"
+      ],
+      "quote": "拙政园「听雨轩」窗前芭蕉配竹石，「秋雨滴芭蕉，点点入禅心」；《长物志》论芭蕉「绿牕分映，但取短者为佳」，正合粉墙窗畔小景。",
       "segments": [
         {
           "kb_refs": [],
@@ -755,11 +757,23 @@
         },
         {
           "kb_refs": [],
-          "status": "unresolved",
-          "text": "《长物志》亦赞其「最宜粉墙阴角，蕉石相映」"
+          "status": "editorial",
+          "text": "；《长物志》论芭蕉"
+        },
+        {
+          "kb_refs": [
+            "CWZ-02-032"
+          ],
+          "status": "verbatim",
+          "text": "「绿牕分映，但取短者为佳」"
+        },
+        {
+          "kb_refs": [],
+          "status": "editorial",
+          "text": "，正合粉墙窗畔小景。"
         }
       ],
-      "status": "unresolved",
+      "status": "partial",
       "target": {
         "array": "SEASONAL_BOTANY",
         "array_label": "四时花木",
@@ -930,23 +944,45 @@
     },
     {
       "attribution_claim": null,
-      "attribution_note": "前段：四库本《長物志》查无此语——CWZ 全 277 条「色如蜜蠟」「香最清烈」0 命中；意近者见 CWZ-02-000「蠟梅冬月最不可少」、CWZ-02-008「蠟梅磬口為上，荷花次之，九英最下，寒月庭際亦不可無」。引文系概括改写而仍加引号署《长物志》——出处待核，建议改标编者语或改引原文。后段南天竹句为编者语，库内 0 命中。",
+      "attribution_note": "前段（2026-12-26 修订）：原稿署《长物志》「色如蜜蜡、香最清烈，冬日园斋不可无」，四库本《長物志》全 277 条查无此语（「色如蜜蠟」「香最清烈」0 命中），系概括改写；已改引原文两处作 verbatim 段（逐字核验）：CWZ-02-000（卷二卷首小引「蠟梅冬月最不可少」）与 CWZ-02-008（卷二「梅」末「蠟梅磬口為上，荷花次之，九英最下，寒月庭際亦不可無」）。后段南天竹句为编者语——库内无「南天竹」条目（「南天竹」0 命中；XQOJ-ZZ-04-007「天竹」为李渔贬语，不引）。",
       "id": "CIT-035",
-      "kb_refs": [],
-      "quote": "《长物志》称腊梅「色如蜜蜡、香最清烈，冬日园斋不可无」；南天竹冬月朱实累累，最宜伴湖石雪景。",
+      "kb_refs": [
+        "CWZ-02-000",
+        "CWZ-02-008"
+      ],
+      "quote": "《长物志》称「蜡梅冬月最不可少」，又谓「蜡梅磬口为上，荷花次之，九英最下，寒月庭际亦不可无」；南天竹冬月朱实累累，最宜伴湖石雪景。",
       "segments": [
         {
           "kb_refs": [],
-          "status": "unresolved",
-          "text": "《长物志》称腊梅「色如蜜蜡、香最清烈，冬日园斋不可无」"
+          "status": "editorial",
+          "text": "《长物志》称"
+        },
+        {
+          "kb_refs": [
+            "CWZ-02-000"
+          ],
+          "status": "verbatim",
+          "text": "「蜡梅冬月最不可少」"
         },
         {
           "kb_refs": [],
           "status": "editorial",
-          "text": "南天竹冬月朱实累累，最宜伴湖石雪景"
+          "text": "，又谓"
+        },
+        {
+          "kb_refs": [
+            "CWZ-02-008"
+          ],
+          "status": "verbatim",
+          "text": "「蜡梅磬口为上，荷花次之，九英最下，寒月庭际亦不可无」"
+        },
+        {
+          "kb_refs": [],
+          "status": "editorial",
+          "text": "；南天竹冬月朱实累累，最宜伴湖石雪景。"
         }
       ],
-      "status": "unresolved",
+      "status": "partial",
       "target": {
         "array": "SEASONAL_BOTANY",
         "array_label": "四时花木",
@@ -1277,9 +1313,10 @@
   "kb_version": "2.5.0-phase3",
   "method": "以 OpenCC TSCharacters 单字繁简表（data/trad2simp.tsv，全表）归一化为简体并仅保留 CJK 字后：verbatim = 段落在 kb_refs 条目原文（YY 用 original_clean，典籍用 paragraphs 拼接）中逐字命中；adapted = 无完整逐字段但与 kb_refs 条目最长连续逐字重合 ≥8 字；editorial = 未能逐字回链的编者释义/归纳/泛称署名/库外作品；unresolved = 明确署已入库典籍之名而该典籍查无其文。所有判定均由 audit.mjs 用同一 normCjk/lcsLength 复算。",
   "revision_notes": [
-    "本表按「全表繁简单字归一（OpenCC TSCharacters，3221 字）+ 逐分句/子句细分段」复核。《三期调研与规划报告》§5.2 的初筛口径（按「……」切整段、仅 ~38 字园名用字归一）得 1 / 4 / 4 / 38；本表为 1 / 9 / 1 / 34 / 2（verbatim / partial / adapted / editorial / unresolved）。",
+    "本表按「全表繁简单字归一（OpenCC TSCharacters，3221 字）+ 逐分句/子句细分段」复核。《三期调研与规划报告》§5.2 的初筛口径（按「……」切整段、仅 ~38 字园名用字归一）得 1 / 4 / 4 / 38；本表初版为 1 / 9 / 1 / 34 / 2（verbatim / partial / adapted / editorial / unresolved；2026-12-26 修订后分布见末条）。",
     "改判明细：① 水榭、曲廊复廊、叠山巨擘戈裕良、曲径通幽 4 条原判 adapted，因含逐字子句改判 partial；② 理水原判 editorial，因中段「疏源之去由，察水之来历」逐字出 YY-03-01 改判 partial；③ 轩馆书斋原判「《长物志·室庐》未检出」，经全表繁简归一在《長物志》卷一「山齋」CWZ-01-007 检出改写来源，改判 adapted（非逐字，最长重合 10 字 / 9 字）——报告 §5.2 该条结论应更正；④ 芭蕉、腊梅与南天竹 2 条署《长物志》而四库本查无此语，单列 unresolved（出处待核），未混入 editorial。",
-    "本表只做「可回链性」判定，不做「化用/意译」的语义判定；editorial 仅表示当前 26 部语料无法逐字回链。"
+    "本表只做「可回链性」判定，不做「化用/意译」的语义判定；editorial 仅表示当前 26 部语料无法逐字回链。",
+    "2026-12-26 修订：CIT-028、CIT-035 两条原 unresolved（署《长物志》而四库本查无此语）已改写为「逐字引《长物志》原文（verbatim 段）+ 编者按语」，改判 partial（CIT-028→CWZ-02-032；CIT-035→CWZ-02-000 + CWZ-02-008），并同步修改 src/data/compendium.ts 两处 literaryReference；另更正 CIT-008 attribution_note（「旱船」库内 3 见，旧注 0 命中已不成立）。分布由 1 / 9 / 1 / 34 / 2 变为 1 / 11 / 1 / 34 / 0（分段 verbatim 12→15、editorial 44→48、adapted 6 不变、unresolved 2→0，共 69 段）。"
   ],
   "schema_version": "1.0.0",
   "scope": "compendium 47 条引文型字段（ARCHITECTURE_TYPOLOGIES 11 / ROCKERY_PRINCIPLES 10 / SEASONAL_BOTANY 14 / SCENERY_TECHNIQUES 12）；后续可扩展到档案文学引文与景点导览词",
