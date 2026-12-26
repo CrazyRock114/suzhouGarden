@@ -66,7 +66,6 @@ knowledge/
 │   ├── modules.json                # 6 模块 ↔ KB 输入 / 视图 / 数据文件 / 升级钩子 + open_sources
 │   ├── manifest.json               # 计数 + 输入(175)/输出(21) sha256（无时间戳，确定性）
 │   ├── schema/kb-schema.md         # 数据模式（单一文档，kb-schema 2.0.0 · KB 2.7.0-phase3）
-
 │   ├── tools/{lib,fetch-open,parse-open,collate-open,build,audit,export,kb}.mjs   # 零依赖 Node 工具（仅 fetch-open 联网）
 │   ├── corpus/                     # 11 个 JSONL：yuanye.{chapters,paragraphs,glossary,figures}、
 │   │                               #   yuandao.sections、general.entries、backlog.books、gardens、
@@ -299,7 +298,7 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 **全球化扩建新增（2026-12-25）**
 
 - **新增 14 部未人工对校**：7 部中文维基文库古籍（71 页）与 7 部多语言公有领域全文（7 份快照）均为自动解析结果（parse 0 warnings），未逐字对校原刊/底本；其中 3 部 OCR 作品（ATTR 60 / WATEL 3 / GOTH 25）标 `verification: B`，不改 OCR 错字。
-- **核验口径**：仅 `Textquality 0%/25%` 与 OCR 未校勘标 B（4 部 145 条），其余 23 部 1759 条为 A；20 部维基文库作品中 17 部未挂 `PD-old`（16 部 A + `lvyuan-conghua` 因 0% 为 B；新增 ZSBJ 5 卷无 Textquality → A），PD 依据依作者卒年判定并记于 `sources.json` / `quality_note`，不因未挂模板降为 B。口径说明见 `kb/source-evaluations.md` §5.4。
+- **核验口径**：仅 `Textquality 0%/25%` 与 OCR 未校勘标 B（**5 部 597 条**：《履園叢話》卷二十 57 条、《吳門表隱》452 条、ATTR 60 条、WATEL 3 条、GOTH 25 条），其余 23 部 1759 条为 A；**21 部**维基文库作品中 **18 部**未挂 `PD-old`（**16 部 A + `lvyuan-conghua` 因 Textquality 0% 为 B + 《吳門表隱》因 Textquality 25% 为 B**；新增 ZSBJ 5 卷无 Textquality → A、WMBY 1 页无 PD-old 模板），PD 依据依作者卒年判定并记于 `sources.json` / `quality_note`，不因未挂模板降为 B。口径说明见 `kb/source-evaluations.md` §5.4。
 - **对照口径（2026-12-25 用户接受）**：《揚州畫舫錄》（YZHF 42 条）、《武林舊事》（WLJS 103 条）、《東京夢華錄》（DJHL 87 条）为非苏州比较参照，**不計入 108 園覆蓋**；全文仍入语料、检索与目录（2026-12-25 时 26 部 / 1488 条；2026-12-26 增補後 28 部 / 2356 条），但 3 部在 108 园字面提及（`garden_mentions_literal` → `GARDEN_KB_LINKS`）与景点出处（`LANDMARK_KB_LINKS`）扫描中整部排除（`lib.mjs` `GARDEN_SCAN_EXCLUDED_WORKS`）。口径与标注见 `classics.json`（description/scope_note）、`generated/classics.catalog.md`、`sources/open/README.md`、`kb/source-evaluations.md` §5.5。
 - **多语言层只取原文层**：PG #39803 已剔除 1978 年 Quaintance 导论/注释/参考书目层；PG 头尾许可、青空文庫底本/入力/校正注记、IA 扫描页眉/页签/catchword 均由解析规则过滤；不统一繁简、不转写、不改 OCR 错字。
 - **孤儿页 `taoan-mengyi-ba`**：《陶庵夢憶跋》页（`taoan-mengyi-ba.wikitext`）在 111 页索引中但未被任何条目直接引用（`TAMY-10-001` 的 `source_slug` 是 `taoan-mengyi-ba-text`）；保留该页于索引，不删除（2026-12-26 增補 WMBY 後索引 110 → 111 頁，孤兒頁仍僅此 1 頁）。
@@ -322,7 +321,6 @@ node knowledge/kb/tools/kb.mjs related XQOJ-JS-02-006              # 作品/分�
 - **字面提及与误配排除**：WMBY 参与 108 园字面扫描，命中 12 园（正名 13 / 别名 4）——拙政园、沧浪亭、狮子林、留园（寒碧山庄）、耦园（涉园/小郁林）、遂园（慕家花园）、西园、寒山寺、北寺塔、保圣寺、石佛寺、五峰园；新增误配排除 6 条（南园←WMBY-03-036/03-078/04-059 苏州旧南园；渔庄←WMBY-03-114 浒墅渔庄；读书台←WMBY-02-067/068 光福/穹窿山朱买臣读书台），园名排除 24 → 30 条；扫描记录 2416 → 2868 条，108 园中 23 园有字面命中（正名 590 / 别名 13 / 误配排除 44）；新增 4 园（五峰园、保圣寺、石佛寺、遂园）。引文 47 条重扫无新增 ≥6 字命中，`citations.json` 该增补仅改 `kb_version`（合并后另含 2026-12-26 内容核验修订，见上「47 条引文只有 1 条全逐字」）。
 - **导出与审计**：`kb.generated.ts` 123,995 B（`GARDEN_KB_LINKS` 26 园 / `LANDMARK_KB_LINKS` 88 景点 / `KB_QUOTE_TEXT` 48 / `KB_ENTRY_TITLES` 434），`kb.views.generated.ts` 76,420 B（仅 `kbVersion` 更新为 2.7.0-phase3），合计 200,415 B；`manifest` 输入 174 / 输出 21；`kb:audit` 92/92 PASS。
 - **未做/未验证**：未人工逐字对校清道光刻本；仅卷一至卷五试点，卷六至卷二十与卷首诗未入库；原页无条目标题（`heading` 全 null）；未与他本对校；未 push。
-
 
 **整合（2026-12-26，KB 2.7.0-phase3 + 2026-12-26 内容核验修订）**
 
