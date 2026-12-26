@@ -623,12 +623,12 @@
   ],
   "counts": {
     "aliases": 62,
-    "exclusions": 30,
+    "exclusions": 40,
     "gardens_with_alias": 50,
-    "landmark_exclusions": 12
+    "landmark_exclusions": 13
   },
   "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
-  "kb_version": "2.7.0-phase3",
+  "kb_version": "2.8.0-phase3",
   "kinds": {
     "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
     "historical-name": "史载曾用名/古称（本园档案明确记载）",
@@ -729,6 +729,14 @@
       "landmark": "可亭",
       "reason": "《陶庵夢憶》卷八〈瑯嬛福地〉「山頂可亭」为「可以建亭」之泛语，非留园可亭",
       "term": "可亭"
+    },
+    {
+      "entryId": "WJZ-14-004",
+      "garden_id": "canglangting",
+      "garden_name": "沧浪亭",
+      "landmark": "翠玲珑",
+      "reason": "《吳郡志》卷十四〈園亭〉滄浪亭條引詩「秋色人林紆黯淡，日光穿竹翠玲瓏」為狀竹影之詩句，非沧浪亭翠玲珑景点",
+      "term": "翠玲珑"
     }
   ],
   "mention_exclusions": [
@@ -943,6 +951,76 @@
       "garden_name": "南园",
       "reason": "《吳門表隱》卷四「明黃部郎暐祠…萬曆初已廢，移建南園」为蘇州舊南園，非太仓南园",
       "term": "南园"
+    },
+    {
+      "entryId": "WJZ-06-006",
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "reason": "《吳郡志》卷六〈官宇〉郡圃條「案：唐有西園，舊木蘭堂基，正在郡圃之西」为唐宋蘇州郡圃西園（今教場一帶），非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-010",
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "reason": "《吳郡志》卷六〈官宇〉西亭條引白居易《題西亭》「西園景多暇」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-011",
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "reason": "《吳郡志》卷六〈官宇〉「西園，在郡圃之西…唐謂之西園，今以作教場」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-031",
+      "garden_id": "xi-yuan",
+      "garden_name": "西园",
+      "reason": "《吳郡志》卷六〈官宇〉觀德堂條「在教場，唐西園地也」为唐蘇州郡圃西園故地，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-077",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳郡志》卷六〈坊市〉「孝友坊【南園東巷】」为蘇州舊南園東巷坊名，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-06-119",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳郡志》卷六〈坊市〉「南宮坊【南園巷】」为蘇州舊南園巷坊名，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-09-020",
+      "garden_id": "yipu",
+      "garden_name": "艺圃",
+      "reason": "《吳郡志》卷九〈古蹟〉「重玄寺藥圃」为唐末僧元達所種藥圃，非艺圃（明文震孟药圃）",
+      "term": "药圃"
+    },
+    {
+      "entryId": "WJZ-14-005",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳郡志》卷十四〈園亭〉「南園，吳越廣陵王元瓊之舊圃也…大觀末，蔡京罷相…詔以園賜之」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-14-006",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳郡志》卷十四〈園亭〉「東莊…與南園，皆廣陵王元尞帥吳時…所創營之」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-14-023",
+      "garden_id": "ouyuan",
+      "garden_name": "耦园",
+      "reason": "《吳郡志》卷十四〈園亭〉復軒條引《遐觀亭》「涉園自成趣」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+      "term": "涉园"
     }
   ],
   "schema_version": "1.0.0"

@@ -631,7 +631,7 @@
       "conclusion": 1,
       "intro": 2,
       "note": 15,
-      "paragraph": 512,
+      "paragraph": 934,
       "postscript": 5,
       "preface": 25,
       "section": 1772,
@@ -664,15 +664,15 @@
         "works": 1
       },
       "zh": {
-        "char_count": 719692,
-        "entries": 2221,
-        "hanzi_count": 583408,
-        "works": 21
+        "char_count": 761301,
+        "entries": 2643,
+        "hanzi_count": 617545,
+        "works": 22
       }
     },
     "by_source_kind": {
       "global": 7,
-      "wikisource": 21
+      "wikisource": 22
     },
     "by_work": {
       "attiret-lettres": 60,
@@ -695,6 +695,7 @@
       "shanghai-yuki": 21,
       "taoan-mengyi": 130,
       "watelet-jardin-chinois": 3,
+      "wujunzhi": 422,
       "wulin-jiushi": 103,
       "wumen-biaoyin": 452,
       "wuxing-yuanlinji": 36,
@@ -704,16 +705,16 @@
       "zhongwu-jiwen": 222,
       "zunsheng-bajian": 416
     },
-    "entries": 2356,
-    "source_pages": 118,
-    "works": 28
+    "entries": 2778,
+    "source_pages": 123,
+    "works": 29
   },
   "counts": {
-    "classic_entries": 2356,
-    "classic_works": 28,
+    "classic_entries": 2778,
+    "classic_works": 29,
     "garden_literal_alias_hits": 13,
-    "garden_literal_excluded_hits": 44,
-    "garden_literal_name_hits": 590,
+    "garden_literal_excluded_hits": 54,
+    "garden_literal_name_hits": 591,
     "gardens_with_literal_mentions": 23,
     "gardens_with_mentions": 15,
     "open_resources": 22,
@@ -733,16 +734,17 @@
       "editorial": 5,
       "original": 8
     },
-    "excluded_hits": 44,
+    "excluded_hits": 54,
     "gardens_with_alias_hits": 7,
     "gardens_with_any_hits": 23,
     "gardens_with_name_hits": 21,
-    "name_hits": 590,
+    "name_hits": 591,
     "name_hits_by_layer": {
       "CNG": 15,
       "FSLJ": 3,
       "GR": 1,
       "LYCH": 8,
+      "WJZ": 1,
       "WMBY": 13,
       "YD": 32,
       "YYF": 513,
@@ -751,9 +753,9 @@
     },
     "name_hits_by_tier": {
       "editorial": 562,
-      "original": 28
+      "original": 29
     },
-    "records_scanned": 2868
+    "records_scanned": 3290
   },
   "garden_literal_exclusion_usage": [
     {
@@ -1025,6 +1027,96 @@
       "index": 29,
       "reason": "《吳門表隱》卷四「明黃部郎暐祠…萬曆初已廢，移建南園」为蘇州舊南園，非太仓南园",
       "term": "南园"
+    },
+    {
+      "entryId": "WJZ-06-006",
+      "garden_id": "xi-yuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 30,
+      "reason": "《吳郡志》卷六〈官宇〉郡圃條「案：唐有西園，舊木蘭堂基，正在郡圃之西」为唐宋蘇州郡圃西園（今教場一帶），非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-010",
+      "garden_id": "xi-yuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 31,
+      "reason": "《吳郡志》卷六〈官宇〉西亭條引白居易《題西亭》「西園景多暇」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-011",
+      "garden_id": "xi-yuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 32,
+      "reason": "《吳郡志》卷六〈官宇〉「西園，在郡圃之西…唐謂之西園，今以作教場」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-031",
+      "garden_id": "xi-yuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 33,
+      "reason": "《吳郡志》卷六〈官宇〉觀德堂條「在教場，唐西園地也」为唐蘇州郡圃西園故地，非 108 園西园（戒幢律院）",
+      "term": "西园"
+    },
+    {
+      "entryId": "WJZ-06-077",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 34,
+      "reason": "《吳郡志》卷六〈坊市〉「孝友坊【南園東巷】」为蘇州舊南園東巷坊名，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-06-119",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 35,
+      "reason": "《吳郡志》卷六〈坊市〉「南宮坊【南園巷】」为蘇州舊南園巷坊名，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-09-020",
+      "garden_id": "yipu",
+      "hits": 1,
+      "ifContains": null,
+      "index": 36,
+      "reason": "《吳郡志》卷九〈古蹟〉「重玄寺藥圃」为唐末僧元達所種藥圃，非艺圃（明文震孟药圃）",
+      "term": "药圃"
+    },
+    {
+      "entryId": "WJZ-14-005",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 37,
+      "reason": "《吳郡志》卷十四〈園亭〉「南園，吳越廣陵王元瓊之舊圃也…大觀末，蔡京罷相…詔以園賜之」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-14-006",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 38,
+      "reason": "《吳郡志》卷十四〈園亭〉「東莊…與南園，皆廣陵王元尞帥吳時…所創營之」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WJZ-14-023",
+      "garden_id": "ouyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 39,
+      "reason": "《吳郡志》卷十四〈園亭〉復軒條引《遐觀亭》「涉園自成趣」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+      "term": "涉园"
     }
   ],
   "garden_mentions": {
@@ -1962,6 +2054,38 @@
           "layer": "TAMY",
           "reason": "《陶庵夢憶》卷三〈包涵所〉「南園在雷峯塔下，北園在飛來峯下」为杭州西湖雷峰塔下南园，非太仓南园",
           "rule_index": 20,
+          "tier": "original"
+        },
+        {
+          "ctx": "孝友坊【南園東巷】",
+          "entryId": "WJZ-06-077",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈坊市〉「孝友坊【南園東巷】」为蘇州舊南園東巷坊名，非太仓南园",
+          "rule_index": 34,
+          "tier": "original"
+        },
+        {
+          "ctx": "南宮坊【南園巷】",
+          "entryId": "WJZ-06-119",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈坊市〉「南宮坊【南園巷】」为蘇州舊南園巷坊名，非太仓南园",
+          "rule_index": 35,
+          "tier": "original"
+        },
+        {
+          "ctx": "南園，吳越廣陵王元瓊之舊",
+          "entryId": "WJZ-14-005",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷十四〈園亭〉「南園，吳越廣陵王元瓊之舊圃也…大觀末，蔡京罷相…詔以園賜之」为蘇州舊南園，非太仓南园",
+          "rule_index": 37,
+          "tier": "original"
+        },
+        {
+          "ctx": "九國誌》謂之東墅】與南園，皆廣陵王元尞帥吳時",
+          "entryId": "WJZ-14-006",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷十四〈園亭〉「東莊…與南園，皆廣陵王元尞帥吳時…所創營之」为蘇州舊南園，非太仓南园",
+          "rule_index": 38,
           "tier": "original"
         },
         {
@@ -3199,6 +3323,7 @@
         "by_layer": {
           "CNG": 1,
           "GR": 1,
+          "WJZ": 1,
           "WMBY": 1,
           "YD": 2,
           "YYF": 51,
@@ -3206,9 +3331,9 @@
         },
         "by_tier": {
           "editorial": 54,
-          "original": 4
+          "original": 5
         },
-        "count": 58,
+        "count": 59,
         "hits": [
           {
             "ctx": "2000 年扩展增补沧浪亭、狮子林、艺圃、耦园",
@@ -3220,6 +3345,12 @@
             "ctx": "雲庵，環水，即蘇子美滄浪亭地也。亟求余作《滄浪",
             "id": "GR-cltgy-001",
             "layer": "GR",
+            "tier": "original"
+          },
+          {
+            "ctx": "滄浪亭，在郡學之南。積水彌",
+            "id": "WJZ-14-004",
+            "layer": "WJZ",
             "tier": "original"
           },
           {
@@ -5234,6 +5365,14 @@
               "tier": "original"
             },
             {
+              "ctx": "陶靖節，處約而平寬。涉園自成趣，矯首復遐觀。",
+              "entryId": "WJZ-14-023",
+              "layer": "WJZ",
+              "reason": "《吳郡志》卷十四〈園亭〉復軒條引《遐觀亭》「涉園自成趣」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+              "rule_index": 39,
+              "tier": "original"
+            },
+            {
               "ctx": "慶曆中，屏居於吳，日涉園廬以自適。時葉公參亦",
               "entryId": "ZWJW-02-036",
               "layer": "ZWJW",
@@ -5295,6 +5434,14 @@
           "layer": "LYCH",
           "reason": "《履園叢話》卷二十「日涉園在上海縣治南」（上海），非耦园前身涉园（耦园涉园为 LYCH-014）",
           "rule_index": 18,
+          "tier": "original"
+        },
+        {
+          "ctx": "陶靖節，處約而平寬。涉園自成趣，矯首復遐觀。",
+          "entryId": "WJZ-14-023",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷十四〈園亭〉復軒條引《遐觀亭》「涉園自成趣」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
+          "rule_index": 39,
           "tier": "original"
         },
         {
@@ -5578,6 +5725,14 @@
               "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃",
               "rule_index": 12,
               "tier": "original"
+            },
+            {
+              "ctx": "重玄寺藥圃。唐末僧元達，年逾八",
+              "entryId": "WJZ-09-020",
+              "layer": "WJZ",
+              "reason": "《吳郡志》卷九〈古蹟〉「重玄寺藥圃」为唐末僧元達所種藥圃，非艺圃（明文震孟药圃）",
+              "rule_index": 36,
+              "tier": "original"
             }
           ],
           "hits": [
@@ -5619,6 +5774,14 @@
           "layer": "GR",
           "reason": "《洛阳名园记》「採藥圃」（洛阳），非苏州艺圃旧名药圃",
           "rule_index": 12,
+          "tier": "original"
+        },
+        {
+          "ctx": "重玄寺藥圃。唐末僧元達，年逾八",
+          "entryId": "WJZ-09-020",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷九〈古蹟〉「重玄寺藥圃」为唐末僧元達所種藥圃，非艺圃（明文震孟药圃）",
+          "rule_index": 36,
           "tier": "original"
         }
       ],
@@ -5943,6 +6106,38 @@
           "layer": "LYCH",
           "reason": "《履園叢話》卷二十扬州「西園曲水」，非苏州西园（戒幢律寺）",
           "rule_index": 19,
+          "tier": "original"
+        },
+        {
+          "ctx": "下，甚廣袤。案：唐有西園，舊木蘭堂基，正在郡",
+          "entryId": "WJZ-06-006",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈官宇〉郡圃條「案：唐有西園，舊木蘭堂基，正在郡圃之西」为唐宋蘇州郡圃西園（今教場一帶），非 108 園西园（戒幢律院）",
+          "rule_index": 30,
+          "tier": "original"
+        },
+        {
+          "ctx": "方歲晚，復嗟塵務拘。西園景多暇，可以少躊躇。",
+          "entryId": "WJZ-06-010",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈官宇〉西亭條引白居易《題西亭》「西園景多暇」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+          "rule_index": 31,
+          "tier": "original"
+        },
+        {
+          "ctx": "西園，在郡圃之西，隙地直",
+          "entryId": "WJZ-06-011",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈官宇〉「西園，在郡圃之西…唐謂之西園，今以作教場」为唐蘇州郡圃西園，非 108 園西园（戒幢律院）",
+          "rule_index": 32,
+          "tier": "original"
+        },
+        {
+          "ctx": "觀德堂，在教場，唐西園地也。紹興二十一年，",
+          "entryId": "WJZ-06-031",
+          "layer": "WJZ",
+          "reason": "《吳郡志》卷六〈官宇〉觀德堂條「在教場，唐西園地也」为唐蘇州郡圃西園故地，非 108 園西园（戒幢律院）",
+          "rule_index": 33,
           "tier": "original"
         },
         {

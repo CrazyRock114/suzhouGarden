@@ -24,7 +24,7 @@ const OPEN_DIR = path.join(SOURCES_DIR, 'open');
 const WS_DIR = path.join(OPEN_DIR, 'wikisource');
 const WS_INDEX = path.join(WS_DIR, 'index.json');
 const WD_FILE = path.join(OPEN_DIR, 'wikidata-gardens.json');
-const FETCH_DATE = '2026-12-26';
+const FETCH_DATE = '2026-12-27';
 
 // ───────────────────────── 抓取清单 ─────────────────────────
 
@@ -124,6 +124,12 @@ export const WIKISOURCE_PAGES = [
   // ── 五批（2026-12-26 續補）──
   // 《吳門表隱》（清·顧震濤）—— 單頁 20 卷本；試點入卷一至卷五（1 頁）
   { slug: 'wumen-biaoyin', work: 'wumen-biaoyin', title: '吳門表隱' },
+  // ── 六批（2026-12-27 增補）──
+  // 《吳郡志》（宋·范成大）—— 精選卷：卷六、七〈官宇〉、卷八、九〈古跡〉、卷十四〈園亭〉（5 頁）
+  ...[6, 7, 8, 9, 14].map((v) => {
+    const n = String(v).padStart(2, '0');
+    return { slug: `wujunzhi-${n}`, work: 'wujunzhi', volume: v, title: `吳郡志/卷${n}` };
+  }),
 ];
 
 /** Wikidata 园林实体（九园 QID；名称以抓取回的 zh 标签为准，与 108 园注册表对账） */
