@@ -346,12 +346,14 @@ const citationSegmentStatus = tally(citations.flatMap((c) => c.segments || []), 
 
 const backlogProgressPath = path.join(KB_DIR, 'backlog-progress.json');
 const collationsPath = path.join(KB_DIR, 'collations.json');
+const collationsReviewPath = path.join(KB_DIR, 'collations-review.json');
 const imageSourcesPath = path.join(KB_DIR, 'image-sources.json');
 const anatomyMapPath = path.join(KB_DIR, 'anatomy-map.json');
 const designMotifsPath = path.join(KB_DIR, 'design-motifs.json');
 const poeticQuoteSourcesPath = path.join(KB_DIR, 'poetic-quote-sources.json');
 const backlogProgressDoc = fs.existsSync(backlogProgressPath) ? readJson(backlogProgressPath) : null;
 const collationsDoc = fs.existsSync(collationsPath) ? readJson(collationsPath) : null;
+const collationsReviewDoc = fs.existsSync(collationsReviewPath) ? readJson(collationsReviewPath) : null;
 const imageSourcesDoc = fs.existsSync(imageSourcesPath) ? readJson(imageSourcesPath) : null;
 const anatomyMapDoc = fs.existsSync(anatomyMapPath) ? readJson(anatomyMapPath) : null;
 const designMotifsDoc = fs.existsSync(designMotifsPath) ? readJson(designMotifsPath) : null;
@@ -359,6 +361,7 @@ const poeticQuoteSourcesDoc = fs.existsSync(poeticQuoteSourcesPath) ? readJson(p
 for (const [p, doc, name] of [
   [backlogProgressPath, backlogProgressDoc, 'backlog-progress.json'],
   [collationsPath, collationsDoc, 'collations.json'],
+  [collationsReviewPath, collationsReviewDoc, 'collations-review.json'],
   [imageSourcesPath, imageSourcesDoc, 'image-sources.json'],
   [anatomyMapPath, anatomyMapDoc, 'anatomy-map.json'],
   [designMotifsPath, designMotifsDoc, 'design-motifs.json'],
@@ -992,7 +995,7 @@ statLines.push(`| 开放典籍按语言 | ${Object.keys(classicByLanguage).lengt
 statLines.push(`| 开放资源登记 | ${openResources.length} | ${Object.entries(openStatusCounts).map(([k, v]) => `${k} ${v}`).join(' / ')}；${Object.entries(openCategoryCounts).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
 statLines.push(`| 开放资源对校 collations | ${(collationsDoc?.collations || []).length} | ${(collationsDoc?.collations || []).map((c) => `${c.id}（${c.or_id} ${c.work_ids.join('+')}：对齐 ${c.stats.matched} / 全同 ${c.stats.identical_after_norm} / 有异 ${c.stats.differing}；不替换主本）`).join('；')} |`);
 statLines.push(`| 古画图像登记 image-sources | ${(imageSourcesDoc?.entries || []).length} | BK-033～BK-037 元数据登记（作品/馆藏/版权/数字复用条款）；image_downloaded=false，未下载任何图像 |`);
-statLines.push(`| F3a 拆解映射 anatomy-map | ${Object.keys(anatomyMapDoc?.layers || {}).length} 层 / ${Object.keys(anatomyMapDoc?.parts || {}).length} 构件 / ${Object.keys(anatomyMapDoc?.kinds || {}).length} 形制 | 锚点 ${countAnchorRefs(anatomyMapDoc)} 条；stone_boat（石舫）无原典锚点未映射 |`);
+statLines.push(`| F3a 拆解映射 anatomy-map | ${Object.keys(anatomyMapDoc?.layers || {}).length} 层 / ${Object.keys(anatomyMapDoc?.parts || {}).length} 构件 / ${Object.keys(anatomyMapDoc?.kinds || {}).length} 形制 | 锚点 ${anatomyAnchorCount} 条；stone_boat（石舫）无原典锚点未映射 |`);
 statLines.push(`| F4 纹样铺地锚点 design-motifs | ${Object.keys(designMotifsDoc?.lattice || {}).length} 漏窗 / ${Object.keys(designMotifsDoc?.paving || {}).length} 铺地 | 锚点 ${countAnchorRefs(designMotifsDoc?.lattice || {}) + countAnchorRefs(designMotifsDoc?.paving || {})} 条；工坊《园冶》评语 ${(designMotifsDoc?.studio_quotes || []).length} 条 |`);
 statLines.push(`| 机位引文出处 poetic-quote-sources | ${(poeticQuoteSourcesDoc?.entries || []).length} | 扫描 ${poeticQuoteSourcesDoc?.scan_record?.quotes_scanned ?? '?'} 条 poeticQuote（${poeticQuoteSourcesDoc?.scan_record?.viewpoints_total ?? '?'} 机位），逐字子串命中 ${poeticQuoteSourcesDoc?.scan_record?.exact_substring_hits ?? '?'} 条 |`);
 statLines.push(`| 引文核验登记 citations | ${citations.length} | ${CIT_STATUS_COLS.map((s) => `${s} ${citationsByStatus[s] || 0}`).join(' / ')}；分段 ${Object.entries(citationSegmentStatus).map(([k, v]) => `${k} ${v}`).join(' / ')} |`);
@@ -1033,6 +1036,7 @@ const inputs = [
   ...(fs.existsSync(trad2simpPath) ? [trad2simpPath] : []),
   ...(fs.existsSync(backlogProgressPath) ? [backlogProgressPath] : []),
   ...(fs.existsSync(collationsPath) ? [collationsPath] : []),
+  ...(fs.existsSync(collationsReviewPath) ? [collationsReviewPath] : []),
   ...(fs.existsSync(imageSourcesPath) ? [imageSourcesPath] : []),
   ...(fs.existsSync(anatomyMapPath) ? [anatomyMapPath] : []),
   ...(fs.existsSync(designMotifsPath) ? [designMotifsPath] : []),

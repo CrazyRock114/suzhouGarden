@@ -12,6 +12,7 @@
 //       3) 正文前 160 字二元组 Dice ≥ 0.45 且为当前最高分（content，启发式对齐，仅此类标注 inferred）
 //     OR-004 / OR-005 依已知标题/段首句在归一文本中顺序定位（missing 则直接报错，不静默跳过）。
 //   - 不替换主本：所有对校记录 replaced_main_text=false；OR-003/004/005 在 open-sources.json 登记为 evaluated-not-adopted。
+//   - 人工抽检：读取 kb/collations-review.json（人工维护），按 COL id 合并为各记录的 manual_review 字段；缺失则由 audit 报错。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,7 @@ const OUT_PATH = path.join(KB_DIR, 'collations.json');
 const COLLATION_DIR = path.join(SOURCES_DIR, 'open', 'collation');
 const COLLATION_INDEX = path.join(COLLATION_DIR, 'index.json');
 const CLASSICS_PATH = path.join(SOURCES_DIR, 'open', 'classics.json');
+const REVIEW_PATH = path.join(KB_DIR, 'collations-review.json');
 const norm = (s) => normCjk(s);
 
 function bigramCounts(s) {
@@ -191,6 +193,24 @@ function collateYunlinshipu(classics, index) {
     avg_lcs_ratio: avgRatio,
     identical_ids: rows.filter((r) => r.cmp.identical).map((r) => r.m.id),
   };
+  // 全部有异条目的差异块规模统计（与 examples 同一 diffHunks 算法），供 conclusion 与人工抽检对照
+  const blockStats = { total: 0, len1: 0, len2: 0, len3_4: 0, len5_8: 0, len9plus: 0, entries_ge5: 0 };
+  for (const r of rows) {
+    if (r.cmp.identical) continue;
+    const hs = diffHunks(r.cmp.mainText, r.cmp.snapText) || [];
+    let ge5 = false;
+    for (const h of hs) {
+      const len = Math.max(Array.from(h.a).length, Array.from(h.b).length);
+      blockStats.total += 1;
+      if (len === 1) blockStats.len1 += 1;
+      else if (len === 2) blockStats.len2 += 1;
+      else if (len <= 4) blockStats.len3_4 += 1;
+      else if (len <= 8) blockStats.len5_8 += 1;
+      else blockStats.len9plus += 1;
+      if (len >= 5) ge5 = true;
+    }
+    if (ge5) blockStats.entries_ge5 += 1;
+  }
   return {
     id: 'COL-001',
     or_id: 'OR-003',
@@ -204,7 +224,7 @@ function collateYunlinshipu(classics, index) {
     snapshot_unmatched: snapshotUnmatched,
     examples,
     replaced_main_text: false,
-    conclusion: `四庫全書本分卷上/中/下共 ${siku.length} 節（無序、跋、縐雲石記），與已入庫說郛系本 ${mains.length} 條對齊 ${rows.length} 條（精確標題 ${byHow.exact}、標題包含 ${byHow.contain}、正文相似度 ${byHow.content}）；歸一後僅 ${identical} 條逐字全同，其餘 ${differing} 條皆異（平均 Dice ${avgDice}、平均 LCS 比 ${avgRatio}），差異以四庫本異體/省筆字（如 靣、竒、産、髙、朩、礲）與個別字句為主，且兩本分卷、石名與條目拆分不同（說郛本多「又」子條、將鎮江石合黃山/峴山為一條）。故不替換主本（說郛系本有現代標點），四庫本僅作對校參考登記。`,
+    conclusion: `四庫全書本分卷上/中/下共 ${siku.length} 節（無序、跋、縐雲石記），與已入庫說郛系本 ${mains.length} 條對齊 ${rows.length} 條（精確標題 ${byHow.exact}、標題包含 ${byHow.contain}、正文相似度 ${byHow.content}）；歸一後僅 ${identical} 條逐字全同，其餘 ${differing} 條皆異（平均 Dice ${avgDice}、平均 LCS 比 ${avgRatio}），差異以四庫本異體/省筆字（如 靣、竒、産、髙、朩、礲）與個別字句為主，且兩本分卷、石名與條目拆分不同（說郛本多「又」子條、將鎮江石合黃山/峴山為一條）。另統計 ${differing} 條有異文本共 ${blockStats.total} 個差異塊（1 字 ${blockStats.len1}、2 字 ${blockStats.len2}、3–4 字 ${blockStats.len3_4}、5–8 字 ${blockStats.len5_8}、≥9 字 ${blockStats.len9plus}），其中 ${blockStats.entries_ge5} 條含 ≥5 字差異塊（如端石、松化石、林慮石、平泉石），含整句級出入。故不替換主本（說郛系本有現代標點），四庫本僅作對校參考登記。`,
   };
 }
 
@@ -382,16 +402,22 @@ function collateZhenchuan(classics, index) {
 export function buildCollations() {
   const classics = readJson(CLASSICS_PATH);
   const index = readJson(COLLATION_INDEX);
+  const reviewDoc = fs.existsSync(REVIEW_PATH) ? readJson(REVIEW_PATH) : null;
+  const reviews = reviewDoc?.reviews || {};
   const collations = [
     collateYunlinshipu(classics, index),
     collateLuoyang(classics, index),
     collateZhenchuan(classics, index),
   ];
+  for (const c of collations) {
+    const rv = reviews[c.id];
+    if (rv) c.manual_review = { reviewed_on: reviewDoc.reviewed_on, reviewer: reviewDoc.reviewer, ...rv };
+  }
   return {
     schema_version: '1.0.0',
-    description: '开放资源 OR-003/OR-004/OR-005 对校记录（由 knowledge/kb/tools/collate-open.mjs 离线生成，确定性）。仅登记版本比对结果；不进入 corpus，不替换已入库主本（replaced_main_text=false）。',
+    description: '开放资源 OR-003/OR-004/OR-005 对校记录（由 knowledge/kb/tools/collate-open.mjs 离线生成，确定性）。仅登记版本比对结果；不进入 corpus，不替换已入库主本（replaced_main_text=false）。manual_review 来自人工维护输入 knowledge/kb/collations-review.json 的抽检审读。',
     generated_by: 'knowledge/kb/tools/collate-open.mjs',
-    inputs: ['knowledge/sources/open/collation/index.json', ...index.pages.map((p) => p.file), 'knowledge/sources/open/classics.json'],
+    inputs: ['knowledge/sources/open/collation/index.json', ...index.pages.map((p) => p.file), 'knowledge/sources/open/classics.json', 'knowledge/kb/collations-review.json'],
     collations,
   };
 }
