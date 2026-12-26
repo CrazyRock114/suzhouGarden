@@ -1,5 +1,5 @@
 {
-  "accessed": "2026-12-26",
+  "accessed": "2026-12-27",
   "note": "本文件登记知识库引用的全部来源。verification 采用 ontology.json 的 A–D/U 五级；凡涉及受版权书籍，只登记事实性元数据、公开目录与公开二手材料，不登记全文。开放典籍层为公有领域全文快照：维基文库（ws-*，逐页 revid/sha256 见 knowledge/sources/open/wikisource/index.json）与多语言快照（aozora-* / pg-* / ia-*，逐份 sha256 见 knowledge/sources/open/global/index.json）；开放资源登记表见 knowledge/kb/open-sources.json。",
   "schema_version": "2.0.0",
   "sources": [
@@ -550,6 +550,19 @@
       "notes": "底本為維基文庫 2026-12-26 快照（單頁〈吳門表隱〉rev 8745193，pageid 106914，547,003 B）；本庫試點取卷一至卷五（5 卷），逐條切分共 452 條（WMBY-01-001..WMBY-05-070；卷一 95、卷二 92、卷三 115、卷四 80、卷五 70），卷六至卷二十與卷首「吳門表隱詩」未入庫。原頁無條目標題，條目 heading / heading_source 為 null、kind: paragraph。頁面標 Category:25%（Textquality 25%，未校勘轉錄），work 級 verification: B；未掛 Category:PD-old（分類含 Category:25%、Category:清朝、Category:顧震濤 等），原文 PD 性依作者顧震濤（清道光間人，書中記至道光二十一年）逝世年代判定。卷中缺字「□」17 處照錄，未補；「虎邱」15 見照錄未改作「虎丘」；無私有區字元。",
       "title": "吳門表隱（卷一–卷五）",
       "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%96%80%E8%A1%A8%E9%9A%B1",
+      "verification": "B"
+    },
+    {
+      "author": "宋·范成大",
+      "copyright": "public-domain",
+      "edition": "維基文庫本（卷六 rev 2432468／卷七 rev 2432477／卷八 rev 2432465／卷九 rev 2432471／卷十四 rev 10041217；頁面標記 Textquality 25%）",
+      "id": "ws-wujunzhi",
+      "in_kb": "knowledge/sources/open/classics.json（work: wujunzhi，422 條）；原始快照 knowledge/sources/open/wikisource/wujunzhi-06.wikitext、wujunzhi-07.wikitext、wujunzhi-08.wikitext、wujunzhi-09.wikitext、wujunzhi-14.wikitext（5 頁）",
+      "kind": "open-classic-text",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "notes": "底本為維基文庫 2026-12-27 快照（卷六 rev 2432468、卷七 rev 2432477、卷八 rev 2432465、卷九 rev 2432471、卷十四 rev 10041217）；本庫取《吳郡志》五十卷本之卷六、七〈官宇〉（含倉庫場務、坊市）、卷八、九〈古蹟〉、卷十四〈園亭〉5 卷，逐條切分共 422 條（WJZ-06-001..WJZ-14-027；卷六 136、卷七 195、卷八 38、卷九 26、卷十四 27），其餘 45 卷未入庫。原頁無條目標題，條目 heading / heading_source 為 null、kind: paragraph；卷七 184 條「* 」名單行逐行成條並去前綴；卷六坊市逐行成條（四隅小節歸 chapter）。頁面均標 Textquality 25%（Category:25%；卷七、卷十四另有 Category:包含Unicode私有区字符的条目），work 級 verification: B；未掛 Category:PD-old，原文 PD 性依作者范成大（1126–1193）卒年判定。私有區字元 2 處（{{PUA}} 模板，卷七 U+E11D、卷十四 U+E812）以 〓 佔位並記碼位（pua_placeholders）；缺字「□」2 處照錄，未補。",
+      "title": "吳郡志（卷六、七、八、九、十四）",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B706",
       "verification": "B"
     }
   ]

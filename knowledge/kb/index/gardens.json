@@ -604,6 +604,7 @@
           "by_layer": {
             "CNG": 1,
             "GR": 1,
+            "WJZ": 1,
             "WMBY": 1,
             "YD": 2,
             "YYF": 51,
@@ -611,9 +612,9 @@
           },
           "by_tier": {
             "editorial": 54,
-            "original": 4
+            "original": 5
           },
-          "count": 58
+          "count": 59
         },
         "paragraphs": [
           "YY-01-05",
@@ -816,7 +817,7 @@
           "YYC-14"
         ],
         "count": 39,
-        "excluded": 2,
+        "excluded": 3,
         "literal": {
           "by_layer": {
             "CNG": 2,
@@ -929,7 +930,7 @@
           "YYC-14"
         ],
         "count": 29,
-        "excluded": 2,
+        "excluded": 3,
         "literal": {
           "by_layer": {
             "CNG": 2,
@@ -1250,7 +1251,7 @@
           "YYC-02"
         ],
         "count": 3,
-        "excluded": 6,
+        "excluded": 10,
         "literal": {
           "by_layer": {
             "WMBY": 3,
@@ -1716,7 +1717,7 @@
         },
         "chapters": [],
         "count": 0,
-        "excluded": 25,
+        "excluded": 29,
         "literal": {
           "by_layer": {
             "LYCH": 1

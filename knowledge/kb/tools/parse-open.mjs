@@ -2147,6 +2147,87 @@ function parseWumenBiaoyin() {
   return { ctx, entries, divisions };
 }
 
+// ───────────────────────── 29. 《吳郡志》選卷（卷六、七、八、九、十四） ─────────────────────────
+// 宋・范成大《吳郡志》五十卷（維基文庫分卷本，Textquality 25%，未校勘轉錄）；本庫取與園學相關五卷：
+// 卷六、卷七〈官宇〉（含倉庫場務、坊市）、卷八、卷九〈古蹟〉、卷十四〈園亭〉。
+// 原頁無條目標題，以 ==篇==（part）與 ===小節===（chapter）分層；卷七「* 」名單行逐行成條並去前綴；
+// 卷六坊市逐行成條（四隅小節歸 chapter）；其餘按空行分塊。所有條目 heading: null、kind: paragraph；照錄原文不改字。
+
+const WJZ_VOLUMES = [
+  { no: 6, label: '卷六', slug: 'wujunzhi-06' },
+  { no: 7, label: '卷七', slug: 'wujunzhi-07' },
+  { no: 8, label: '卷八', slug: 'wujunzhi-08' },
+  { no: 9, label: '卷九', slug: 'wujunzhi-09' },
+  { no: 14, label: '卷十四', slug: 'wujunzhi-14' },
+];
+
+function parseWujunzhi() {
+  const ctx = newCtx();
+  const entries = [];
+  const divisions = [];
+  for (const vol of WJZ_VOLUMES) {
+    const nn = String(vol.no).padStart(2, '0');
+    const slug = vol.slug;
+    const raw = wrapRawPua(readText(path.join(WS_DIR, `${slug}.wikitext`)));
+    const lines = raw.split('\n');
+    let part = null;
+    let chapter = null;
+    let started = false;
+    let order = 0;
+    let buf = [];
+    const pushEntry = (paras, ch, pua) => {
+      if (!paras.length) return;
+      order += 1;
+      const e = mkEntry('wujunzhi', {
+        id: `WJZ-${nn}-${String(order).padStart(3, '0')}`,
+        division_no: vol.no, division: vol.label,
+        part, chapter: ch, heading: null, heading_source: null, kind: 'paragraph',
+        paragraphs: paras, source_slug: slug,
+      });
+      if (pua.length) e.pua_placeholders = pua.slice();
+      entries.push(e);
+    };
+    const flush = () => {
+      if (!buf.length) return;
+      const rawBlock = buf.join('\n');
+      buf = [];
+      if (!rawBlock.trim()) return;
+      const pua0 = ctx.puaEvents.length;
+      const paras = plainParagraphs(rawBlock, ctx);
+      const pua = ctx.puaEvents.slice(pua0);
+      pushEntry(paras, chapter, pua);
+    };
+    const addLine = (rawLine, ch) => {
+      const pua0 = ctx.puaEvents.length;
+      const text = normText(joinBlockLines(toPlain(rawLine.trim().replace(/^\*+\s*/, ''), ctx)));
+      const pua = ctx.puaEvents.slice(pua0);
+      if (!text) return;
+      pushEntry([text], ch, pua);
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i];
+      const t = rawLine.trim();
+      if (t.startsWith('{{Textquality') || t.startsWith('{{header2') || /^\|/.test(t) || t === '}}') continue;
+      if (/^==[^=].*==$/.test(t)) { flush(); started = true; part = t.replace(/^=+|=+$/g, '').trim(); chapter = null; continue; }
+      if (!started) continue;
+      if (/^===[^=].*===$/.test(t)) { flush(); chapter = t.replace(/^=+|=+$/g, '').trim(); continue; }
+      if (!t) { flush(); continue; }
+      if (t.startsWith('*')) { flush(); addLine(t, chapter); continue; }
+      if (part === '坊市') {
+        flush();
+        const isList = /^[^【].*坊【/.test(t);
+        addLine(t, isList ? chapter : null);
+        continue;
+      }
+      buf.push(rawLine);
+    }
+    flush();
+    if (!started) ctx.warnings.push(`吳郡志：${slug} 未找到 ==篇== 標題行`);
+    divisions.push({ no: vol.no, label: vol.label, slug, entry_count: order });
+  }
+  return { ctx, entries, divisions };
+}
+
 // ───────────────────────── 作品元数据 ─────────────────────────
 
 function pagesFor(base) {
@@ -2787,6 +2868,34 @@ const WORKS = [];
   }, p));
 }
 
+// 29) 《吳郡志》選卷（卷六、七、八、九、十四）
+{
+  const p = parseWujunzhi();
+  WORKS.push(finalizeWork({
+    id: 'wujunzhi', namespace: 'WJZ', title: '吳郡志（卷六、七、八、九、十四）', author: '宋·范成大', author_name: '范成大', times: '宋',
+    edition: '維基文庫本（卷六 rev 2432468／卷七 rev 2432477／卷八 rev 2432465／卷九 rev 2432471／卷十四 rev 10041217；頁面標記 Textquality 25%）',
+    genre: '蘇州方志',
+    source_ids: ['ws-wujunzhi'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'B',
+    quality_flag: 'Textquality 25%',
+    description: '宋范成大《吳郡志》五十卷，蘇州地方志。本庫取與官宇、古蹟、園亭相關之五卷：卷六、卷七〈官宇〉（含倉庫場務、坊市），卷八、卷九〈古蹟〉，卷十四〈園亭〉，共 422 條（卷六 136、卷七 195、卷八 38、卷九 26、卷十四 27）；記唐宋蘇州官署、倉場、坊市、寺觀古蹟、園亭第宅。',
+    scope_note: '僅收卷六、七、八、九、十四 5 卷（維基文庫《吳郡志》五十卷本之卷06、07、08、09、14）；其餘 45 卷（沿革、分野、戶口、土貢、風俗、學校、營寨、官宇其餘各卷、古蹟其餘各卷、封爵、牧守、題名、人物、進士、列女、方技、仙釋、雜詠等）未入庫。',
+    quality_note: '5 卷頁面均標 Textquality 25%（Category:25%），未校勘轉錄，可能存在訛字、誤斷；按現行核驗口徑 verification: B（與《履園叢話》卷二十、《吳門表隱》同級）。頁面未掛 Category:PD-old，原文 PD 性依作者范成大（1126–1193）卒年判定。本庫未與宋紹定刻本／四庫本對校。',
+    notes: [
+      '底本為維基文庫 2026-12-27 快照（卷六 rev 2432468、卷七 rev 2432477、卷八 rev 2432465、卷九 rev 2432471、卷十四 rev 10041217）。每卷以「==篇==」（官宇、倉庫場務【市樓附】、坊市、古蹟、園亭）與卷六坊市「===樂橋東南===」等四隅小節分層：part 為 == 篇題，chapter 為 === 小節。',
+      '原頁無條目標題，所有條目 heading / heading_source 為 null、kind: paragraph；條目 id 採 WJZ-<卷>-<序號>（每卷自 001 起：WJZ-06-001 … WJZ-14-027）。',
+      '卷七〈官宇〉184 條原頁以「* 」名單行逐條列出（自提點刑獄司、提舉常平茶鹽司等屬官題名），逐行成條並去「* 」前綴；其餘 11 條為空行分塊段落。',
+      '卷六〈坊市〉原頁逐行列出坊名（含一行兩坊如「吳敝坊【…】平權坊【…】」），逐行成條；四隅小節（樂橋東南 17、樂橋東北 16、樂橋西南 15、樂橋西北 15）歸 chapter，〈坊市〉引文 1 條、【補注】1 條與儒學坊長段 1 條 chapter 為 null（共 66 條）。',
+      '卷六「{{*|州刺史，常教此舞。}}」→「〔注：州刺史，常教此舞。〕」；-{云}- → 云；-{万俟}- → 万俟；【…】夾注照錄原文。',
+      '私有區字元 2 處（{{PUA|…}} 模板，均為不可還原之碼位）：卷七 U+E11D（WJZ-07-069「曾〓【以朝散大夫…」）、卷十四 U+E812（WJZ-14-025「時過諸〓騰邑中…」），正文作「〓」並記於條目 pua_placeholders；無 SKchar、無外字。',
+      '原文缺字「□」2 處照錄（卷七「紹熙五年□月到任」、卷十四「沈□：清江繞檻白鷗飛」），未補。',
+      '五卷原頁卷次與本庫 division（卷六／卷七／卷八／卷九／卷十四）一致；維基文庫《吳郡志》全書 50 卷，其餘 45 卷未收。',
+    ],
+  }, p));
+}
+
 // ───────────────────────── 汇总与写出 ─────────────────────────
 
 const allEntries = WORKS.flatMap((w) => w.entries);
@@ -2804,7 +2913,7 @@ const doc = {
   global_index: 'knowledge/sources/open/global/index.json',
   fetched: index.fetched,
   global_fetched: globalIndex.fetched,
-  note: '开放典籍层：公有领域古籍全文（维基文库快照解析 21 部语言 zh；多语种开放文本 7 部 language ja/en/fr/de，快照在 knowledge/sources/open/global/）。每条 entry 为最小可引用单元；原文照录不改字（中文）／照录不清洗 OCR 错字（多语种）；〔注：…〕为维基文库脚注模板 {{*|…}} 的转写；〓 为无法还原的生僻字/外字占位。hanzi_count 只统计 CJK 汉字（拉丁文本为 0；日文本仅计汉字，假名不计），字数按语言分列见 by_language。',
+  note: '开放典籍层：公有领域古籍全文（维基文库快照解析 22 部语言 zh；多语种开放文本 7 部 language ja/en/fr/de，快照在 knowledge/sources/open/global/）。每条 entry 为最小可引用单元；原文照录不改字（中文）／照录不清洗 OCR 错字（多语种）；〔注：…〕为维基文库脚注模板 {{*|…}} 的转写；〓 为无法还原的生僻字/外字占位。hanzi_count 只统计 CJK 汉字（拉丁文本为 0；日文本仅计汉字，假名不计），字数按语言分列见 by_language。',
   work_count: WORKS.length,
   entry_count: allEntries.length,
   hanzi_count: allEntries.reduce((s, e) => s + e.hanzi_count, 0),

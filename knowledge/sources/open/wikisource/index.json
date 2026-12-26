@@ -1,7 +1,7 @@
 {
-  "fetched": "2026-12-26",
+  "fetched": "2026-12-27",
   "license_note": "维基文库文本页面的转录部分以 CC BY-SA 4.0 授权；所录古籍原文本身属公有领域（PD-old）。快照保存抓取时的页面维基文本（wikitext），逐页记录 revid / timestamp / api_sha1 / 本地 sha256。",
-  "page_count": 111,
+  "page_count": 116,
   "pages": [
     {
       "api_sha1": "f5e05f5d231fad436d824c38aa164d5904ab6028",
@@ -2703,6 +2703,108 @@
       "title": "吳門表隱",
       "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%96%80%E8%A1%A8%E9%9A%B1",
       "work": "wumen-biaoyin"
+    },
+    {
+      "api_sha1": "8281442a416d23c23342f3775fb83a5af16f2ca0",
+      "categories": [
+        "Category:25%"
+      ],
+      "file": "knowledge/sources/open/wikisource/wujunzhi-06.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2432468",
+      "pageid": 125617,
+      "requested_title": "吳郡志/卷06",
+      "revid": 2432468,
+      "sha256": "2a5dd7bfaba8dfb0c0f1d21f32b8f2184f86a94f43aa87399fd7d4de7fd6f814",
+      "size": 35309,
+      "slug": "wujunzhi-06",
+      "timestamp": "2024-07-05T14:18:37Z",
+      "title": "吳郡志/卷06",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B706",
+      "volume": 6,
+      "work": "wujunzhi"
+    },
+    {
+      "api_sha1": "14f37f8b28e08300dc7d832320e4f5200eb12a1a",
+      "categories": [
+        "Category:25%",
+        "Category:包含Unicode私有区字符的条目"
+      ],
+      "file": "knowledge/sources/open/wikisource/wujunzhi-07.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2432477",
+      "pageid": 125618,
+      "requested_title": "吳郡志/卷07",
+      "revid": 2432477,
+      "sha256": "0c338e91ef10e37cc63228c62dc892adf56366a06917ab60e3bfd4f937e73ad9",
+      "size": 29253,
+      "slug": "wujunzhi-07",
+      "timestamp": "2024-07-05T14:19:15Z",
+      "title": "吳郡志/卷07",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B707",
+      "volume": 7,
+      "work": "wujunzhi"
+    },
+    {
+      "api_sha1": "8836e083d9af801e4b79ac84b832c08f18fa7ba8",
+      "categories": [
+        "Category:25%"
+      ],
+      "file": "knowledge/sources/open/wikisource/wujunzhi-08.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2432465",
+      "pageid": 125619,
+      "requested_title": "吳郡志/卷08",
+      "revid": 2432465,
+      "sha256": "c80db56a7082d64dce2abb17de464da407ecfbb5cbc6dfbb2d72972c370009c4",
+      "size": 17266,
+      "slug": "wujunzhi-08",
+      "timestamp": "2024-07-05T14:18:29Z",
+      "title": "吳郡志/卷08",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B708",
+      "volume": 8,
+      "work": "wujunzhi"
+    },
+    {
+      "api_sha1": "f5491d75c7a623a82957c67de6d9f2437a3d0d64",
+      "categories": [
+        "Category:25%"
+      ],
+      "file": "knowledge/sources/open/wikisource/wujunzhi-09.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2432471",
+      "pageid": 125620,
+      "requested_title": "吳郡志/卷09",
+      "revid": 2432471,
+      "sha256": "463c47c435df697d6bf2c93f53e3edf7ff48b6bdf079b2a3043585892afb7f11",
+      "size": 10720,
+      "slug": "wujunzhi-09",
+      "timestamp": "2024-07-05T14:18:46Z",
+      "title": "吳郡志/卷09",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B709",
+      "volume": 9,
+      "work": "wujunzhi"
+    },
+    {
+      "api_sha1": "8ca7ec24e309b986d2ac50ef8cf77b24003ec84f",
+      "categories": [
+        "Category:25%",
+        "Category:包含Unicode私有区字符的条目"
+      ],
+      "file": "knowledge/sources/open/wikisource/wujunzhi-14.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=10041217",
+      "pageid": 125625,
+      "requested_title": "吳郡志/卷14",
+      "revid": 10041217,
+      "sha256": "87cc0faba81b775d7afeca4f23a36ffdd51500e9702e6a70cf748e8ac4a7fcaa",
+      "size": 34672,
+      "slug": "wujunzhi-14",
+      "timestamp": "2026-09-21T13:58:38Z",
+      "title": "吳郡志/卷14",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%83%A1%E5%BF%97/%E5%8D%B714",
+      "volume": 14,
+      "work": "wujunzhi"
     }
   ],
   "schema_version": "2.0.0",

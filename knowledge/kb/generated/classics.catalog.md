@@ -1,18 +1,18 @@
 # 開放典籍層目錄（自動生成）
 
 > 由 knowledge/sources/open/classics.json 經 knowledge/kb/tools/build.mjs 生成，請勿手改；改數據源後重跑 npm run kb:build。
-> 口徑：公有領域全文（維基文庫快照 21 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 28 部 2356 條（中文 21 部 2221 條 / 日本語 1 部 21 條 / English 3 部 26 條 / Français 2 部 63 條 / Deutsch 1 部 25 條），純漢字 595672（僅計 CJK 漢字，拉丁文本為 0），含標點字元 1104636。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。
+> 口徑：公有領域全文（維基文庫快照 22 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 29 部 2778 條（中文 22 部 2643 條 / 日本語 1 部 21 條 / English 3 部 26 條 / Français 2 部 63 條 / Deutsch 1 部 25 條），純漢字 629809（僅計 CJK 漢字，拉丁文本為 0），含標點字元 1146245。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。
 
 ## 按語言統計
 
 | 語言 | 代碼 | 作品 | 條目 | 純漢字 | 含標點字元 |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| 中文 | zh | 21 | 2221 | 583408 | 719692 |
+| 中文 | zh | 22 | 2643 | 617545 | 761301 |
 | 日本語 | ja | 1 | 21 | 12264 | 34171 |
 | English | en | 3 | 26 | 0 | 194501 |
 | Français | fr | 2 | 63 | 0 | 53982 |
 | Deutsch | de | 1 | 25 | 0 | 102290 |
-| 合計 | | 28 | 2356 | 595672 | 1104636 |
+| 合計 | | 29 | 2778 | 629809 | 1146245 |
 
 ## 作品一覽
 
@@ -46,7 +46,8 @@
 | GOTH | de | Geschichte der Gartenkunst, Bd. 2 — XIV. Kapitel: China und Japan | Marie Luise Gothein（1863–1931） | 25 | 0 | 102290 | global 1 |
 | ZSBJ | zh | 遵生八牋（卷七、八、十四–十六） | 明·高濂 | 416 | 91429 | 113927 | wikisource 5 |
 | WMBY | zh | 吳門表隱（卷一–卷五） | 清·顧震濤 | 452 | 27686 | 34532 | wikisource 1 |
-| 合計 | | 28 部 | | 2356 | 595672 | 1104636 | 118 |
+| WJZ | zh | 吳郡志（卷六、七、八、九、十四） | 宋·范成大 | 422 | 34137 | 41609 | wikisource 5 |
+| 合計 | | 29 部 | | 2778 | 629809 | 1146245 | 123 |
 
 ## CWZ ｜《長物志》｜ 明·文震亨（明）
 
@@ -3018,6 +3019,459 @@
 - WMBY-05-068 卷五・[paragraph]（30 字）
 - WMBY-05-069 卷五・[paragraph]（49 字）
 - WMBY-05-070 卷五・[paragraph]（47 字）
+
+</details>
+
+## WJZ ｜《吳郡志（卷六、七、八、九、十四）》｜ 宋·范成大（宋）
+
+- 語言：中文（zh / Hani）｜ 來源類型：維基文庫（wikisource）
+- 版本：維基文庫本（卷六 rev 2432468／卷七 rev 2432477／卷八 rev 2432465／卷九 rev 2432471／卷十四 rev 10041217；頁面標記 Textquality 25%）
+- 條目 422 ｜ 純漢字 34137 ｜ 含標點字元 41609 ｜ 來源 5 頁：wujunzhi-06 rev 2432468、wujunzhi-07 rev 2432477、wujunzhi-08 rev 2432465、wujunzhi-09 rev 2432471、wujunzhi-14 rev 10041217
+- 核驗層級：B ｜ 版權：public-domain ｜ 許可：PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）
+- 收錄範圍：僅收卷六、七、八、九、十四 5 卷（維基文庫《吳郡志》五十卷本之卷06、07、08、09、14）；其餘 45 卷（沿革、分野、戶口、土貢、風俗、學校、營寨、官宇其餘各卷、古蹟其餘各卷、封爵、牧守、題名、人物、進士、列女、方技、仙釋、雜詠等）未入庫。
+- 質量說明：5 卷頁面均標 Textquality 25%（Category:25%），未校勘轉錄，可能存在訛字、誤斷；按現行核驗口徑 verification: B（與《履園叢話》卷二十、《吳門表隱》同級）。頁面未掛 Category:PD-old，原文 PD 性依作者范成大（1126–1193）卒年判定。本庫未與宋紹定刻本／四庫本對校。
+- 質量標記：Textquality 25%
+- 註：底本為維基文庫 2026-12-27 快照（卷六 rev 2432468、卷七 rev 2432477、卷八 rev 2432465、卷九 rev 2432471、卷十四 rev 10041217）。每卷以「==篇==」（官宇、倉庫場務【市樓附】、坊市、古蹟、園亭）與卷六坊市「===樂橋東南===」等四隅小節分層：part 為 == 篇題，chapter 為 === 小節。
+- 註：原頁無條目標題，所有條目 heading / heading_source 為 null、kind: paragraph；條目 id 採 WJZ-<卷>-<序號>（每卷自 001 起：WJZ-06-001 … WJZ-14-027）。
+- 註：卷七〈官宇〉184 條原頁以「* 」名單行逐條列出（自提點刑獄司、提舉常平茶鹽司等屬官題名），逐行成條並去「* 」前綴；其餘 11 條為空行分塊段落。
+- 註：卷六〈坊市〉原頁逐行列出坊名（含一行兩坊如「吳敝坊【…】平權坊【…】」），逐行成條；四隅小節（樂橋東南 17、樂橋東北 16、樂橋西南 15、樂橋西北 15）歸 chapter，〈坊市〉引文 1 條、【補注】1 條與儒學坊長段 1 條 chapter 為 null（共 66 條）。
+- 註：卷六「{{*|州刺史，常教此舞。}}」→「〔注：州刺史，常教此舞。〕」；-{云}- → 云；-{万俟}- → 万俟；【…】夾注照錄原文。
+- 註：私有區字元 2 處（{{PUA|…}} 模板，均為不可還原之碼位）：卷七 U+E11D（WJZ-07-069「曾〓【以朝散大夫…」）、卷十四 U+E812（WJZ-14-025「時過諸〓騰邑中…」），正文作「〓」並記於條目 pua_placeholders；無 SKchar、無外字。
+- 註：原文缺字「□」2 處照錄（卷七「紹熙五年□月到任」、卷十四「沈□：清江繞檻白鷗飛」），未補。
+- 註：五卷原頁卷次與本庫 division（卷六／卷七／卷八／卷九／卷十四）一致；維基文庫《吳郡志》全書 50 卷，其餘 45 卷未收。
+
+| 卷/部門 | 主題 | 條目數 |
+| :--- | :--- | ---: |
+| 卷六 | — | 136 |
+| 卷七 | — | 195 |
+| 卷八 | — | 38 |
+| 卷九 | — | 26 |
+| 卷十四 | — | 27 |
+
+<details><summary>條目清單（422 條，點擊展開）</summary>
+
+- WJZ-06-001 卷六・[paragraph]（68 字）
+- WJZ-06-002 卷六・[paragraph]（52 字）
+- WJZ-06-003 卷六・[paragraph]（21 字）
+- WJZ-06-004 卷六・[paragraph]（404 字）
+- WJZ-06-005 卷六・[paragraph]（55 字）
+- WJZ-06-006 卷六・[paragraph]（113 字）
+- WJZ-06-007 卷六・[paragraph]（60 字）
+- WJZ-06-008 卷六・[paragraph]（144 字）
+- WJZ-06-009 卷六・[paragraph]（92 字）
+- WJZ-06-010 卷六・[paragraph]（215 字）
+- WJZ-06-011 卷六・[paragraph]（97 字）
+- WJZ-06-012 卷六・[paragraph]（41 字）
+- WJZ-06-013 卷六・[paragraph]（1302 字）
+- WJZ-06-014 卷六・[paragraph]（63 字）
+- WJZ-06-015 卷六・[paragraph]（85 字）
+- WJZ-06-016 卷六・[paragraph]（187 字）
+- WJZ-06-017 卷六・[paragraph]（69 字）
+- WJZ-06-018 卷六・[paragraph]（650 字）
+- WJZ-06-019 卷六・[paragraph]（32 字）
+- WJZ-06-020 卷六・[paragraph]（44 字）
+- WJZ-06-021 卷六・[paragraph]（1556 字）
+- WJZ-06-022 卷六・[paragraph]（841 字）
+- WJZ-06-023 卷六・[paragraph]（699 字）
+- WJZ-06-024 卷六・[paragraph]（475 字）
+- WJZ-06-025 卷六・[paragraph]（42 字）
+- WJZ-06-026 卷六・[paragraph]（27 字）
+- WJZ-06-027 卷六・[paragraph]（55 字）
+- WJZ-06-028 卷六・[paragraph]（70 字）
+- WJZ-06-029 卷六・[paragraph]（22 字）
+- WJZ-06-030 卷六・[paragraph]（38 字）
+- WJZ-06-031 卷六・[paragraph]（27 字）
+- WJZ-06-032 卷六・[paragraph]（24 字）
+- WJZ-06-033 卷六・[paragraph]（40 字）
+- WJZ-06-034 卷六・[paragraph]（217 字）
+- WJZ-06-035 卷六・[paragraph]（81 字）
+- WJZ-06-036 卷六・[paragraph]（26 字）
+- WJZ-06-037 卷六・[paragraph]（7 字）
+- WJZ-06-038 卷六・[paragraph]（8 字）
+- WJZ-06-039 卷六・[paragraph]（10 字）
+- WJZ-06-040 卷六・[paragraph]（7 字）
+- WJZ-06-041 卷六・[paragraph]（6 字）
+- WJZ-06-042 卷六・[paragraph]（7 字）
+- WJZ-06-043 卷六・[paragraph]（8 字）
+- WJZ-06-044 卷六・[paragraph]（7 字）
+- WJZ-06-045 卷六・[paragraph]（13 字）
+- WJZ-06-046 卷六・[paragraph]（8 字）
+- WJZ-06-047 卷六・[paragraph]（8 字）
+- WJZ-06-048 卷六・[paragraph]（52 字）
+- WJZ-06-049 卷六・[paragraph]（7 字）
+- WJZ-06-050 卷六・[paragraph]（7 字）
+- WJZ-06-051 卷六・[paragraph]（40 字）
+- WJZ-06-052 卷六・[paragraph]（26 字）
+- WJZ-06-053 卷六・[paragraph]（8 字）
+- WJZ-06-054 卷六・[paragraph]（12 字）
+- WJZ-06-055 卷六・[paragraph]（12 字）
+- WJZ-06-056 卷六・[paragraph]（8 字）
+- WJZ-06-057 卷六・[paragraph]（15 字）
+- WJZ-06-058 卷六・[paragraph]（8 字）
+- WJZ-06-059 卷六・[paragraph]（7 字）
+- WJZ-06-060 卷六・[paragraph]（23 字）
+- WJZ-06-061 卷六・[paragraph]（9 字）
+- WJZ-06-062 卷六・[paragraph]（8 字）
+- WJZ-06-063 卷六・[paragraph]（7 字）
+- WJZ-06-064 卷六・[paragraph]（14 字）
+- WJZ-06-065 卷六・[paragraph]（7 字）
+- WJZ-06-066 卷六・[paragraph]（7 字）
+- WJZ-06-067 卷六・[paragraph]（7 字）
+- WJZ-06-068 卷六・[paragraph]（8 字）
+- WJZ-06-069 卷六・[paragraph]（7 字）
+- WJZ-06-070 卷六・[paragraph]（21 字）
+- WJZ-06-071 卷六・[paragraph]（24 字）
+- WJZ-06-072 卷六・[paragraph]（7 字）
+- WJZ-06-073 卷六・[paragraph]（7 字）
+- WJZ-06-074 卷六・[paragraph]（5 字）
+- WJZ-06-075 卷六・[paragraph]（7 字）
+- WJZ-06-076 卷六・[paragraph]（6 字）
+- WJZ-06-077 卷六・[paragraph]（7 字）
+- WJZ-06-078 卷六・[paragraph]（6 字）
+- WJZ-06-079 卷六・[paragraph]（7 字）
+- WJZ-06-080 卷六・[paragraph]（7 字）
+- WJZ-06-081 卷六・[paragraph]（10 字）
+- WJZ-06-082 卷六・[paragraph]（6 字）
+- WJZ-06-083 卷六・[paragraph]（6 字）
+- WJZ-06-084 卷六・[paragraph]（8 字）
+- WJZ-06-085 卷六・[paragraph]（7 字）
+- WJZ-06-086 卷六・[paragraph]（7 字）
+- WJZ-06-087 卷六・[paragraph]（6 字）
+- WJZ-06-088 卷六・[paragraph]（7 字）
+- WJZ-06-089 卷六・[paragraph]（6 字）
+- WJZ-06-090 卷六・[paragraph]（7 字）
+- WJZ-06-091 卷六・[paragraph]（7 字）
+- WJZ-06-092 卷六・[paragraph]（6 字）
+- WJZ-06-093 卷六・[paragraph]（6 字）
+- WJZ-06-094 卷六・[paragraph]（7 字）
+- WJZ-06-095 卷六・[paragraph]（7 字）
+- WJZ-06-096 卷六・[paragraph]（8 字）
+- WJZ-06-097 卷六・[paragraph]（9 字）
+- WJZ-06-098 卷六・[paragraph]（8 字）
+- WJZ-06-099 卷六・[paragraph]（8 字）
+- WJZ-06-100 卷六・[paragraph]（7 字）
+- WJZ-06-101 卷六・[paragraph]（7 字）
+- WJZ-06-102 卷六・[paragraph]（7 字）
+- WJZ-06-103 卷六・[paragraph]（6 字）
+- WJZ-06-104 卷六・[paragraph]（6 字）
+- WJZ-06-105 卷六・[paragraph]（14 字）
+- WJZ-06-106 卷六・[paragraph]（14 字）
+- WJZ-06-107 卷六・[paragraph]（6 字）
+- WJZ-06-108 卷六・[paragraph]（5 字）
+- WJZ-06-109 卷六・[paragraph]（7 字）
+- WJZ-06-110 卷六・[paragraph]（7 字）
+- WJZ-06-111 卷六・[paragraph]（12 字）
+- WJZ-06-112 卷六・[paragraph]（7 字）
+- WJZ-06-113 卷六・[paragraph]（7 字）
+- WJZ-06-114 卷六・[paragraph]（6 字）
+- WJZ-06-115 卷六・[paragraph]（6 字）
+- WJZ-06-116 卷六・[paragraph]（7 字）
+- WJZ-06-117 卷六・[paragraph]（7 字）
+- WJZ-06-118 卷六・[paragraph]（6 字）
+- WJZ-06-119 卷六・[paragraph]（6 字）
+- WJZ-06-120 卷六・[paragraph]（6 字）
+- WJZ-06-121 卷六・[paragraph]（6 字）
+- WJZ-06-122 卷六・[paragraph]（7 字）
+- WJZ-06-123 卷六・[paragraph]（6 字）
+- WJZ-06-124 卷六・[paragraph]（12 字）
+- WJZ-06-125 卷六・[paragraph]（9 字）
+- WJZ-06-126 卷六・[paragraph]（8 字）
+- WJZ-06-127 卷六・[paragraph]（8 字）
+- WJZ-06-128 卷六・[paragraph]（7 字）
+- WJZ-06-129 卷六・[paragraph]（8 字）
+- WJZ-06-130 卷六・[paragraph]（6 字）
+- WJZ-06-131 卷六・[paragraph]（8 字）
+- WJZ-06-132 卷六・[paragraph]（7 字）
+- WJZ-06-133 卷六・[paragraph]（7 字）
+- WJZ-06-134 卷六・[paragraph]（6 字）
+- WJZ-06-135 卷六・[paragraph]（26 字）
+- WJZ-06-136 卷六・[paragraph]（553 字）
+- WJZ-07-001 卷七・[paragraph]（811 字）
+- WJZ-07-002 卷七・[paragraph]（29 字）
+- WJZ-07-003 卷七・[paragraph]（23 字）
+- WJZ-07-004 卷七・[paragraph]（27 字）
+- WJZ-07-005 卷七・[paragraph]（35 字）
+- WJZ-07-006 卷七・[paragraph]（27 字）
+- WJZ-07-007 卷七・[paragraph]（27 字）
+- WJZ-07-008 卷七・[paragraph]（31 字）
+- WJZ-07-009 卷七・[paragraph]（25 字）
+- WJZ-07-010 卷七・[paragraph]（29 字）
+- WJZ-07-011 卷七・[paragraph]（36 字）
+- WJZ-07-012 卷七・[paragraph]（36 字）
+- WJZ-07-013 卷七・[paragraph]（28 字）
+- WJZ-07-014 卷七・[paragraph]（26 字）
+- WJZ-07-015 卷七・[paragraph]（30 字）
+- WJZ-07-016 卷七・[paragraph]（30 字）
+- WJZ-07-017 卷七・[paragraph]（26 字）
+- WJZ-07-018 卷七・[paragraph]（30 字）
+- WJZ-07-019 卷七・[paragraph]（29 字）
+- WJZ-07-020 卷七・[paragraph]（28 字）
+- WJZ-07-021 卷七・[paragraph]（30 字）
+- WJZ-07-022 卷七・[paragraph]（28 字）
+- WJZ-07-023 卷七・[paragraph]（25 字）
+- WJZ-07-024 卷七・[paragraph]（35 字）
+- WJZ-07-025 卷七・[paragraph]（33 字）
+- WJZ-07-026 卷七・[paragraph]（31 字）
+- WJZ-07-027 卷七・[paragraph]（31 字）
+- WJZ-07-028 卷七・[paragraph]（47 字）
+- WJZ-07-029 卷七・[paragraph]（34 字）
+- WJZ-07-030 卷七・[paragraph]（32 字）
+- WJZ-07-031 卷七・[paragraph]（31 字）
+- WJZ-07-032 卷七・[paragraph]（32 字）
+- WJZ-07-033 卷七・[paragraph]（51 字）
+- WJZ-07-034 卷七・[paragraph]（53 字）
+- WJZ-07-035 卷七・[paragraph]（43 字）
+- WJZ-07-036 卷七・[paragraph]（35 字）
+- WJZ-07-037 卷七・[paragraph]（46 字）
+- WJZ-07-038 卷七・[paragraph]（36 字）
+- WJZ-07-039 卷七・[paragraph]（41 字）
+- WJZ-07-040 卷七・[paragraph]（41 字）
+- WJZ-07-041 卷七・[paragraph]（29 字）
+- WJZ-07-042 卷七・[paragraph]（39 字）
+- WJZ-07-043 卷七・[paragraph]（37 字）
+- WJZ-07-044 卷七・[paragraph]（38 字）
+- WJZ-07-045 卷七・[paragraph]（45 字）
+- WJZ-07-046 卷七・[paragraph]（42 字）
+- WJZ-07-047 卷七・[paragraph]（54 字）
+- WJZ-07-048 卷七・[paragraph]（54 字）
+- WJZ-07-049 卷七・[paragraph]（33 字）
+- WJZ-07-050 卷七・[paragraph]（57 字）
+- WJZ-07-051 卷七・[paragraph]（51 字）
+- WJZ-07-052 卷七・[paragraph]（43 字）
+- WJZ-07-053 卷七・[paragraph]（37 字）
+- WJZ-07-054 卷七・[paragraph]（41 字）
+- WJZ-07-055 卷七・[paragraph]（40 字）
+- WJZ-07-056 卷七・[paragraph]（56 字）
+- WJZ-07-057 卷七・[paragraph]（37 字）
+- WJZ-07-058 卷七・[paragraph]（35 字）
+- WJZ-07-059 卷七・[paragraph]（31 字）
+- WJZ-07-060 卷七・[paragraph]（32 字）
+- WJZ-07-061 卷七・[paragraph]（35 字）
+- WJZ-07-062 卷七・[paragraph]（31 字）
+- WJZ-07-063 卷七・[paragraph]（52 字）
+- WJZ-07-064 卷七・[paragraph]（31 字）
+- WJZ-07-065 卷七・[paragraph]（39 字）
+- WJZ-07-066 卷七・[paragraph]（37 字）
+- WJZ-07-067 卷七・[paragraph]（35 字）
+- WJZ-07-068 卷七・[paragraph]（25 字）
+- WJZ-07-069 卷七・[paragraph]（40 字）
+- WJZ-07-070 卷七・[paragraph]（38 字）
+- WJZ-07-071 卷七・[paragraph]（33 字）
+- WJZ-07-072 卷七・[paragraph]（39 字）
+- WJZ-07-073 卷七・[paragraph]（58 字）
+- WJZ-07-074 卷七・[paragraph]（34 字）
+- WJZ-07-075 卷七・[paragraph]（35 字）
+- WJZ-07-076 卷七・[paragraph]（36 字）
+- WJZ-07-077 卷七・[paragraph]（27 字）
+- WJZ-07-078 卷七・[paragraph]（24 字）
+- WJZ-07-079 卷七・[paragraph]（34 字）
+- WJZ-07-080 卷七・[paragraph]（26 字）
+- WJZ-07-081 卷七・[paragraph]（36 字）
+- WJZ-07-082 卷七・[paragraph]（24 字）
+- WJZ-07-083 卷七・[paragraph]（37 字）
+- WJZ-07-084 卷七・[paragraph]（88 字）
+- WJZ-07-085 卷七・[paragraph]（35 字）
+- WJZ-07-086 卷七・[paragraph]（56 字）
+- WJZ-07-087 卷七・[paragraph]（18 字）
+- WJZ-07-088 卷七・[paragraph]（9 字）
+- WJZ-07-089 卷七・[paragraph]（9 字）
+- WJZ-07-090 卷七・[paragraph]（891 字）
+- WJZ-07-091 卷七・[paragraph]（14 字）
+- WJZ-07-092 卷七・[paragraph]（12 字）
+- WJZ-07-093 卷七・[paragraph]（22 字）
+- WJZ-07-094 卷七・[paragraph]（7 字）
+- WJZ-07-095 卷七・[paragraph]（7 字）
+- WJZ-07-096 卷七・[paragraph]（12 字）
+- WJZ-07-097 卷七・[paragraph]（15 字）
+- WJZ-07-098 卷七・[paragraph]（45 字）
+- WJZ-07-099 卷七・[paragraph]（18 字）
+- WJZ-07-100 卷七・[paragraph]（17 字）
+- WJZ-07-101 卷七・[paragraph]（16 字）
+- WJZ-07-102 卷七・[paragraph]（16 字）
+- WJZ-07-103 卷七・[paragraph]（19 字）
+- WJZ-07-104 卷七・[paragraph]（19 字）
+- WJZ-07-105 卷七・[paragraph]（28 字）
+- WJZ-07-106 卷七・[paragraph]（36 字）
+- WJZ-07-107 卷七・[paragraph]（27 字）
+- WJZ-07-108 卷七・[paragraph]（27 字）
+- WJZ-07-109 卷七・[paragraph]（26 字）
+- WJZ-07-110 卷七・[paragraph]（28 字）
+- WJZ-07-111 卷七・[paragraph]（30 字）
+- WJZ-07-112 卷七・[paragraph]（39 字）
+- WJZ-07-113 卷七・[paragraph]（32 字）
+- WJZ-07-114 卷七・[paragraph]（32 字）
+- WJZ-07-115 卷七・[paragraph]（36 字）
+- WJZ-07-116 卷七・[paragraph]（34 字）
+- WJZ-07-117 卷七・[paragraph]（40 字）
+- WJZ-07-118 卷七・[paragraph]（43 字）
+- WJZ-07-119 卷七・[paragraph]（39 字）
+- WJZ-07-120 卷七・[paragraph]（31 字）
+- WJZ-07-121 卷七・[paragraph]（35 字）
+- WJZ-07-122 卷七・[paragraph]（34 字）
+- WJZ-07-123 卷七・[paragraph]（37 字）
+- WJZ-07-124 卷七・[paragraph]（39 字）
+- WJZ-07-125 卷七・[paragraph]（30 字）
+- WJZ-07-126 卷七・[paragraph]（27 字）
+- WJZ-07-127 卷七・[paragraph]（31 字）
+- WJZ-07-128 卷七・[paragraph]（29 字）
+- WJZ-07-129 卷七・[paragraph]（36 字）
+- WJZ-07-130 卷七・[paragraph]（15 字）
+- WJZ-07-131 卷七・[paragraph]（32 字）
+- WJZ-07-132 卷七・[paragraph]（35 字）
+- WJZ-07-133 卷七・[paragraph]（46 字）
+- WJZ-07-134 卷七・[paragraph]（37 字）
+- WJZ-07-135 卷七・[paragraph]（45 字）
+- WJZ-07-136 卷七・[paragraph]（35 字）
+- WJZ-07-137 卷七・[paragraph]（34 字）
+- WJZ-07-138 卷七・[paragraph]（31 字）
+- WJZ-07-139 卷七・[paragraph]（39 字）
+- WJZ-07-140 卷七・[paragraph]（34 字）
+- WJZ-07-141 卷七・[paragraph]（27 字）
+- WJZ-07-142 卷七・[paragraph]（38 字）
+- WJZ-07-143 卷七・[paragraph]（27 字）
+- WJZ-07-144 卷七・[paragraph]（32 字）
+- WJZ-07-145 卷七・[paragraph]（51 字）
+- WJZ-07-146 卷七・[paragraph]（33 字）
+- WJZ-07-147 卷七・[paragraph]（27 字）
+- WJZ-07-148 卷七・[paragraph]（40 字）
+- WJZ-07-149 卷七・[paragraph]（23 字）
+- WJZ-07-150 卷七・[paragraph]（38 字）
+- WJZ-07-151 卷七・[paragraph]（31 字）
+- WJZ-07-152 卷七・[paragraph]（32 字）
+- WJZ-07-153 卷七・[paragraph]（29 字）
+- WJZ-07-154 卷七・[paragraph]（28 字）
+- WJZ-07-155 卷七・[paragraph]（36 字）
+- WJZ-07-156 卷七・[paragraph]（33 字）
+- WJZ-07-157 卷七・[paragraph]（35 字）
+- WJZ-07-158 卷七・[paragraph]（26 字）
+- WJZ-07-159 卷七・[paragraph]（25 字）
+- WJZ-07-160 卷七・[paragraph]（22 字）
+- WJZ-07-161 卷七・[paragraph]（24 字）
+- WJZ-07-162 卷七・[paragraph]（28 字）
+- WJZ-07-163 卷七・[paragraph]（27 字）
+- WJZ-07-164 卷七・[paragraph]（23 字）
+- WJZ-07-165 卷七・[paragraph]（23 字）
+- WJZ-07-166 卷七・[paragraph]（21 字）
+- WJZ-07-167 卷七・[paragraph]（22 字）
+- WJZ-07-168 卷七・[paragraph]（21 字）
+- WJZ-07-169 卷七・[paragraph]（21 字）
+- WJZ-07-170 卷七・[paragraph]（27 字）
+- WJZ-07-171 卷七・[paragraph]（25 字）
+- WJZ-07-172 卷七・[paragraph]（20 字）
+- WJZ-07-173 卷七・[paragraph]（30 字）
+- WJZ-07-174 卷七・[paragraph]（25 字）
+- WJZ-07-175 卷七・[paragraph]（24 字）
+- WJZ-07-176 卷七・[paragraph]（23 字）
+- WJZ-07-177 卷七・[paragraph]（20 字）
+- WJZ-07-178 卷七・[paragraph]（31 字）
+- WJZ-07-179 卷七・[paragraph]（20 字）
+- WJZ-07-180 卷七・[paragraph]（23 字）
+- WJZ-07-181 卷七・[paragraph]（25 字）
+- WJZ-07-182 卷七・[paragraph]（24 字）
+- WJZ-07-183 卷七・[paragraph]（33 字）
+- WJZ-07-184 卷七・[paragraph]（21 字）
+- WJZ-07-185 卷七・[paragraph]（21 字）
+- WJZ-07-186 卷七・[paragraph]（36 字）
+- WJZ-07-187 卷七・[paragraph]（32 字）
+- WJZ-07-188 卷七・[paragraph]（14 字）
+- WJZ-07-189 卷七・[paragraph]（20 字）
+- WJZ-07-190 卷七・[paragraph]（22 字）
+- WJZ-07-191 卷七・[paragraph]（157 字）
+- WJZ-07-192 卷七・[paragraph]（59 字）
+- WJZ-07-193 卷七・[paragraph]（17 字）
+- WJZ-07-194 卷七・[paragraph]（32 字）
+- WJZ-07-195 卷七・[paragraph]（7 字）
+- WJZ-08-001 卷八・[paragraph]（7 字）
+- WJZ-08-002 卷八・[paragraph]（40 字）
+- WJZ-08-003 卷八・[paragraph]（62 字）
+- WJZ-08-004 卷八・[paragraph]（22 字）
+- WJZ-08-005 卷八・[paragraph]（181 字）
+- WJZ-08-006 卷八・[paragraph]（30 字）
+- WJZ-08-007 卷八・[paragraph]（49 字）
+- WJZ-08-008 卷八・[paragraph]（22 字）
+- WJZ-08-009 卷八・[paragraph]（24 字）
+- WJZ-08-010 卷八・[paragraph]（6 字）
+- WJZ-08-011 卷八・[paragraph]（41 字）
+- WJZ-08-012 卷八・[paragraph]（521 字）
+- WJZ-08-013 卷八・[paragraph]（1465 字）
+- WJZ-08-014 卷八・[paragraph]（11 字）
+- WJZ-08-015 卷八・[paragraph]（7 字）
+- WJZ-08-016 卷八・[paragraph]（395 字）
+- WJZ-08-017 卷八・[paragraph]（508 字）
+- WJZ-08-018 卷八・[paragraph]（30 字）
+- WJZ-08-019 卷八・[paragraph]（57 字）
+- WJZ-08-020 卷八・[paragraph]（107 字）
+- WJZ-08-021 卷八・[paragraph]（25 字）
+- WJZ-08-022 卷八・[paragraph]（76 字）
+- WJZ-08-023 卷八・[paragraph]（48 字）
+- WJZ-08-024 卷八・[paragraph]（107 字）
+- WJZ-08-025 卷八・[paragraph]（184 字）
+- WJZ-08-026 卷八・[paragraph]（91 字）
+- WJZ-08-027 卷八・[paragraph]（69 字）
+- WJZ-08-028 卷八・[paragraph]（21 字）
+- WJZ-08-029 卷八・[paragraph]（30 字）
+- WJZ-08-030 卷八・[paragraph]（15 字）
+- WJZ-08-031 卷八・[paragraph]（17 字）
+- WJZ-08-032 卷八・[paragraph]（19 字）
+- WJZ-08-033 卷八・[paragraph]（33 字）
+- WJZ-08-034 卷八・[paragraph]（32 字）
+- WJZ-08-035 卷八・[paragraph]（41 字）
+- WJZ-08-036 卷八・[paragraph]（70 字）
+- WJZ-08-037 卷八・[paragraph]（60 字）
+- WJZ-08-038 卷八・[paragraph]（7 字）
+- WJZ-09-001 卷九・[paragraph]（21 字）
+- WJZ-09-002 卷九・[paragraph]（534 字）
+- WJZ-09-003 卷九・[paragraph]（23 字）
+- WJZ-09-004 卷九・[paragraph]（45 字）
+- WJZ-09-005 卷九・[paragraph]（17 字）
+- WJZ-09-006 卷九・[paragraph]（73 字）
+- WJZ-09-007 卷九・[paragraph]（44 字）
+- WJZ-09-008 卷九・[paragraph]（57 字）
+- WJZ-09-009 卷九・[paragraph]（85 字）
+- WJZ-09-010 卷九・[paragraph]（5 字）
+- WJZ-09-011 卷九・[paragraph]（5 字）
+- WJZ-09-012 卷九・[paragraph]（5 字）
+- WJZ-09-013 卷九・[paragraph]（37 字）
+- WJZ-09-014 卷九・[paragraph]（99 字）
+- WJZ-09-015 卷九・[paragraph]（90 字）
+- WJZ-09-016 卷九・[paragraph]（201 字）
+- WJZ-09-017 卷九・[paragraph]（65 字）
+- WJZ-09-018 卷九・[paragraph]（89 字）
+- WJZ-09-019 卷九・[paragraph]（843 字）
+- WJZ-09-020 卷九・[paragraph]（165 字）
+- WJZ-09-021 卷九・[paragraph]（88 字）
+- WJZ-09-022 卷九・[paragraph]（14 字）
+- WJZ-09-023 卷九・[paragraph]（30 字）
+- WJZ-09-024 卷九・[paragraph]（60 字）
+- WJZ-09-025 卷九・[paragraph]（89 字）
+- WJZ-09-026 卷九・[paragraph]（38 字）
+- WJZ-14-001 卷十四・[paragraph]（130 字）
+- WJZ-14-002 卷十四・[paragraph]（56 字）
+- WJZ-14-003 卷十四・[paragraph]（629 字）
+- WJZ-14-004 卷十四・[paragraph]（1646 字）
+- WJZ-14-005 卷十四・[paragraph]（566 字）
+- WJZ-14-006 卷十四・[paragraph]（122 字）
+- WJZ-14-007 卷十四・[paragraph]（116 字）
+- WJZ-14-008 卷十四・[paragraph]（55 字）
+- WJZ-14-009 卷十四・[paragraph]（125 字）
+- WJZ-14-010 卷十四・[paragraph]（64 字）
+- WJZ-14-011 卷十四・[paragraph]（356 字）
+- WJZ-14-012 卷十四・[paragraph]（88 字）
+- WJZ-14-013 卷十四・[paragraph]（1121 字）
+- WJZ-14-014 卷十四・[paragraph]（76 字）
+- WJZ-14-015 卷十四・[paragraph]（188 字）
+- WJZ-14-016 卷十四・[paragraph]（19 字）
+- WJZ-14-017 卷十四・[paragraph]（33 字）
+- WJZ-14-018 卷十四・[paragraph]（14 字）
+- WJZ-14-019 卷十四・[paragraph]（39 字）
+- WJZ-14-020 卷十四・[paragraph]（34 字）
+- WJZ-14-021 卷十四・[paragraph]（72 字）
+- WJZ-14-022 卷十四・[paragraph]（248 字）
+- WJZ-14-023 卷十四・[paragraph]（370 字）
+- WJZ-14-024 卷十四・[paragraph]（1475 字）
+- WJZ-14-025 卷十四・[paragraph]（179 字）
+- WJZ-14-026 卷十四・[paragraph]（11 字）
+- WJZ-14-027 卷十四・[paragraph]（1531 字）
 
 </details>
 
