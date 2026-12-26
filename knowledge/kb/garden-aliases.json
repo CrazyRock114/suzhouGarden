@@ -628,7 +628,7 @@
     "landmark_exclusions": 12
   },
   "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
-  "kb_version": "2.5.0-phase3",
+  "kb_version": "2.6.0-phase3",
   "kinds": {
     "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
     "historical-name": "史载曾用名/古称（本园档案明确记载）",

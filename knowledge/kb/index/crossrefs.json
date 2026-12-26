@@ -634,9 +634,9 @@
       "paragraph": 60,
       "postscript": 5,
       "preface": 25,
-      "section": 1358,
+      "section": 1772,
       "summary": 1,
-      "volume-preface": 12
+      "volume-preface": 14
     },
     "by_language": {
       "de": {
@@ -664,15 +664,15 @@
         "works": 1
       },
       "zh": {
-        "char_count": 571233,
-        "entries": 1353,
-        "hanzi_count": 464293,
-        "works": 19
+        "char_count": 685160,
+        "entries": 1769,
+        "hanzi_count": 555722,
+        "works": 20
       }
     },
     "by_source_kind": {
       "global": 7,
-      "wikisource": 19
+      "wikisource": 20
     },
     "by_work": {
       "attiret-lettres": 60,
@@ -700,15 +700,16 @@
       "xianqingouji": 110,
       "yangzhou-huafanglu": 42,
       "yunlinshipu": 118,
-      "zhongwu-jiwen": 222
+      "zhongwu-jiwen": 222,
+      "zunsheng-bajian": 416
     },
-    "entries": 1488,
-    "source_pages": 112,
-    "works": 26
+    "entries": 1904,
+    "source_pages": 117,
+    "works": 27
   },
   "counts": {
-    "classic_entries": 1488,
-    "classic_works": 26,
+    "classic_entries": 1904,
+    "classic_works": 27,
     "garden_literal_alias_hits": 9,
     "garden_literal_excluded_hits": 38,
     "garden_literal_name_hits": 577,
@@ -749,7 +750,7 @@
       "editorial": 562,
       "original": 15
     },
-    "records_scanned": 2000
+    "records_scanned": 2416
   },
   "garden_literal_exclusion_usage": [
     {

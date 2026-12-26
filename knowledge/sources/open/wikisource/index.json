@@ -1,7 +1,7 @@
 {
-  "fetched": "2026-12-25",
+  "fetched": "2026-12-26",
   "license_note": "维基文库文本页面的转录部分以 CC BY-SA 4.0 授权；所录古籍原文本身属公有领域（PD-old）。快照保存抓取时的页面维基文本（wikitext），逐页记录 revid / timestamp / api_sha1 / 本地 sha256。",
-  "page_count": 105,
+  "page_count": 110,
   "pages": [
     {
       "api_sha1": "f5e05f5d231fad436d824c38aa164d5904ab6028",
@@ -2263,6 +2263,102 @@
       "url": "https://zh.wikisource.org/wiki/%E6%B4%9B%E9%99%BD%E4%BC%BD%E8%97%8D%E8%A8%98/%E5%8D%B7%E4%BA%94",
       "volume": 5,
       "work": "luoyang-qielanji"
+    },
+    {
+      "api_sha1": "10b285560fcc243e7c78248b4c92d6c22dbf40ed",
+      "categories": [],
+      "file": "knowledge/sources/open/wikisource/zunsheng-bajian-07.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=853245",
+      "pageid": 113775,
+      "requested_title": "遵生八牋/卷07",
+      "revid": 853245,
+      "sha256": "8ead30df307f67bba919c9bacdf0afded3db8144b28b2a59f4d401f29350b53f",
+      "size": 57670,
+      "slug": "zunsheng-bajian-07",
+      "timestamp": "2017-04-13T13:22:38Z",
+      "title": "遵生八牋/卷07",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B707",
+      "volume": 7,
+      "work": "zunsheng-bajian"
+    },
+    {
+      "api_sha1": "2e337be814ac71d265ab4c88b0ed766133c35ce9",
+      "categories": [
+        "Category:包含Unicode私有区字符的条目"
+      ],
+      "file": "knowledge/sources/open/wikisource/zunsheng-bajian-08.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=1504965",
+      "pageid": 113776,
+      "requested_title": "遵生八牋/卷08",
+      "revid": 1504965,
+      "sha256": "6fbfd63617ba89a2330d34d5629f2a443c166e60b3be5c0ca9fd4286db6a3661",
+      "size": 58724,
+      "slug": "zunsheng-bajian-08",
+      "timestamp": "2018-10-14T11:29:21Z",
+      "title": "遵生八牋/卷08",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B708",
+      "volume": 8,
+      "work": "zunsheng-bajian"
+    },
+    {
+      "api_sha1": "3d010925ef9f398bf1c4bf1c0f43e1b21c0ee9e8",
+      "categories": [],
+      "file": "knowledge/sources/open/wikisource/zunsheng-bajian-14.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2609569",
+      "pageid": 113783,
+      "requested_title": "遵生八牋/卷14",
+      "revid": 2609569,
+      "sha256": "fbc5fd9060fce38603e583dedf96a168cc7e57c2c0966602e24ea3e2dd0f73c5",
+      "size": 86912,
+      "slug": "zunsheng-bajian-14",
+      "timestamp": "2025-10-26T00:29:09Z",
+      "title": "遵生八牋/卷14",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B714",
+      "volume": 14,
+      "work": "zunsheng-bajian"
+    },
+    {
+      "api_sha1": "0b06a6536d475d4fe9ce0f8bb23ead57ac004108",
+      "categories": [
+        "Category:包含Unicode私有区字符的条目"
+      ],
+      "file": "knowledge/sources/open/wikisource/zunsheng-bajian-15.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=2491395",
+      "pageid": 113784,
+      "requested_title": "遵生八牋/卷15",
+      "revid": 2491395,
+      "sha256": "0937aa8c4a9b9fd6cff5295d13a7c51776b5a918b49260500eb489b9ef942467",
+      "size": 76937,
+      "slug": "zunsheng-bajian-15",
+      "timestamp": "2024-11-14T09:56:05Z",
+      "title": "遵生八牋/卷15",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B715",
+      "volume": 15,
+      "work": "zunsheng-bajian"
+    },
+    {
+      "api_sha1": "338daa216acc118a83ddc1bf456a969d679c0a57",
+      "categories": [
+        "Category:植物"
+      ],
+      "file": "knowledge/sources/open/wikisource/zunsheng-bajian-16.wikitext",
+      "license": "public-domain (PD-old 原文) / CC BY-SA 4.0 (维基文库转录)",
+      "oldid_url": "https://zh.wikisource.org/w/index.php?oldid=853254",
+      "pageid": 113786,
+      "requested_title": "遵生八牋/卷16",
+      "revid": 853254,
+      "sha256": "62ba18298515d51e56d28add3549d517a26e422562ff821dbbc535c5cbb05c77",
+      "size": 68484,
+      "slug": "zunsheng-bajian-16",
+      "timestamp": "2017-04-13T13:24:00Z",
+      "title": "遵生八牋/卷16",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B716",
+      "volume": 16,
+      "work": "zunsheng-bajian"
     }
   ],
   "schema_version": "2.0.0",

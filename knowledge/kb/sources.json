@@ -1,5 +1,5 @@
 {
-  "accessed": "2026-12-25",
+  "accessed": "2026-12-26",
   "note": "本文件登记知识库引用的全部来源。verification 采用 ontology.json 的 A–D/U 五级；凡涉及受版权书籍，只登记事实性元数据、公开目录与公开二手材料，不登记全文。开放典籍层为公有领域全文快照：维基文库（ws-*，逐页 revid/sha256 见 knowledge/sources/open/wikisource/index.json）与多语言快照（aozora-* / pg-* / ia-*，逐份 sha256 见 knowledge/sources/open/global/index.json）；开放资源登记表见 knowledge/kb/open-sources.json。",
   "schema_version": "2.0.0",
   "sources": [
@@ -433,6 +433,19 @@
       "notes": "底本為維基文庫 2026-12-25 快照；序 1 頁 + 卷一至卷五 5 頁，依行首粗體寺名切節共 40 條。",
       "title": "洛陽伽藍記",
       "url": "https://zh.wikisource.org/wiki/%E6%B4%9B%E9%99%BD%E4%BC%BD%E8%97%8D%E8%A8%98/%E5%BA%8F",
+      "verification": "A"
+    },
+    {
+      "author": "明·高濂",
+      "copyright": "public-domain",
+      "edition": "維基文庫本（卷07 rev 853245／卷08 rev 1504965／卷14 rev 2609569／卷15 rev 2491395／卷16 rev 853254）",
+      "id": "ws-zunsheng-bajian",
+      "in_kb": "knowledge/sources/open/classics.json（work: zunsheng-bajian，416 條）；原始快照 knowledge/sources/open/wikisource/zunsheng-bajian-07.wikitext、zunsheng-bajian-08.wikitext、zunsheng-bajian-14.wikitext、zunsheng-bajian-15.wikitext、zunsheng-bajian-16.wikitext（5 頁）",
+      "kind": "open-classic-text",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "notes": "底本為維基文庫 2026-12-26 快照；僅收《遵生八牋》18 卷本之卷07、08、14、15、16（起居安樂箋上／下卷、燕閑清賞箋上／中／下卷）5 頁，逐條切分共 416 條（ZSBJ-07/08/14/15/16；卷七 32、卷八 77、卷十四 30、卷十五 77、卷十六 200）。卷七、卷十五原頁無 = 標題標記，依原頁獨立行小題表逐條切分（照錄原文不改字）；卷首引文 2 條為本庫擬題（heading_source: editor）。私有區字元 12 處（{{PUA}} 模板 4、原始 8）以 〓 佔位並記碼位（pua_placeholders）。頁面未掛 Category:PD-old（卷07、卷14 無分類；卷08、卷15 有 Category:包含Unicode私有区字符的条目；卷16 有 Category:植物），原文 PD 性依作者高濂（明萬曆間人，萬曆辛卯 1591 自序）逝世年代判定；5 卷均未標 Textquality 模板，verification A。",
+      "title": "遵生八牋（卷七、八、十四–十六）",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B707",
       "verification": "A"
     },
     {

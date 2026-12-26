@@ -832,7 +832,7 @@ const ccLines = [];
 ccLines.push('# 開放典籍層目錄（自動生成）');
 ccLines.push('');
 ccLines.push('> 由 knowledge/sources/open/classics.json 經 knowledge/kb/tools/build.mjs 生成，請勿手改；改數據源後重跑 npm run kb:build。');
-ccLines.push(`> 口徑：公有領域全文（維基文庫快照 19 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 ${classicWorks.length} 部 ${classicEntries.length} 條（${langSummary}），純漢字 ${classicsHanzi}（僅計 CJK 漢字，拉丁文本為 0），含標點字元 ${classicsChars}。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。`);
+ccLines.push(`> 口徑：公有領域全文（維基文庫快照 ${classicWorks.filter((w) => w.source_kind === 'wikisource').length} 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 ${classicWorks.length} 部 ${classicEntries.length} 條（${langSummary}），純漢字 ${classicsHanzi}（僅計 CJK 漢字，拉丁文本為 0），含標點字元 ${classicsChars}。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。`);
 ccLines.push('');
 ccLines.push('## 按語言統計');
 ccLines.push('');

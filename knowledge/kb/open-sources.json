@@ -14,7 +14,7 @@
   "resources": [
     {
       "category": "classic-text",
-      "evidence": "2026-12-22 經 MediaWiki API 抓取 29 頁；2026-12-23 續抓 5 頁（履園叢話/20、浮生六記 卷二 閑情記趣 / 卷四 浪遊記快、瓶史、瓶花譜），合計 34 頁；2026-12-25 續抓 71 頁（范村梅譜 1、中吳紀聞 7、陶庵夢憶 14（含獨立頁〈湖心亭看雪〉與〈陶庵夢憶跋〉）、揚州畫舫錄 21、東京夢華錄 11、武林舊事 11、洛陽伽藍記 6），合計 105 頁，逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清人（逝世遠超保護期），原文屬公有領域：頁面分類直接標 Category:PD-old 者 15 頁（長物志 12 卷 + 滄浪亭記(蘇舜欽) + 浮生六記卷二/卷四），其餘為作者/朝代/作品分類或未標分類（履園叢話/20 標 Category:0%、中吳紀聞卷頁標 Textquality 50%、瓶史/瓶花譜/揚州畫舫錄等僅作者與 Category:明朝 等分類），原文 PD 性依作者逝世年代判定並在 sources.json 逐條注明；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 19 條。",
+      "evidence": "2026-12-22 經 MediaWiki API 抓取 29 頁；2026-12-23 續抓 5 頁（履園叢話/20、浮生六記 卷二 閑情記趣 / 卷四 浪遊記快、瓶史、瓶花譜），合計 34 頁；2026-12-25 續抓 71 頁（范村梅譜 1、中吳紀聞 7、陶庵夢憶 14（含獨立頁〈湖心亭看雪〉與〈陶庵夢憶跋〉）、揚州畫舫錄 21、東京夢華錄 11、武林舊事 11、洛陽伽藍記 6），合計 105 頁；2026-12-26 續抓 5 頁（遵生八牋 卷07、08、14、15、16），合計 110 頁（卷07、卷14 無分類；卷08、卷15 為 Category:包含Unicode私有区字符的条目；卷16 為 Category:植物，均未掛 PD-old，PD 性依作者高濂（明萬曆間人，1591 自序）逝世年代判定），逐頁記錄 revid / timestamp / api_sha1 / sha256 / categories（見 knowledge/sources/open/wikisource/index.json）。作者均為宋、明、清人（逝世遠超保護期），原文屬公有領域：頁面分類直接標 Category:PD-old 者 15 頁（長物志 12 卷 + 滄浪亭記(蘇舜欽) + 浮生六記卷二/卷四），其餘為作者/朝代/作品分類或未標分類（履園叢話/20 標 Category:0%、中吳紀聞卷頁標 Textquality 50%、瓶史/瓶花譜/揚州畫舫錄等僅作者與 Category:明朝 等分類），原文 PD 性依作者逝世年代判定並在 sources.json 逐條注明；閑情偶寄居室部 5 頁無分類標籤（總頁《閑情偶寄》rev 1501662 為 Category:PD-old）、種植部 5 頁為 Category:植物。詳 sources.json 的 ws-* 20 條。",
       "id": "OR-001",
       "kb_refs": {
         "files": [
@@ -41,7 +41,8 @@
           "ws-yangzhou-huafanglu",
           "ws-dongjing-menghualu",
           "ws-wulin-jiushi",
-          "ws-luoyang-qielanji"
+          "ws-luoyang-qielanji",
+          "ws-zunsheng-bajian"
         ],
         "works": [
           "changwuzhi",
@@ -62,12 +63,13 @@
           "yangzhou-huafanglu",
           "dongjing-menghualu",
           "wulin-jiushi",
-          "luoyang-qielanji"
+          "luoyang-qielanji",
+          "zunsheng-bajian"
         ]
       },
       "license": "古籍原文 PD-old（公有領域）；維基文庫轉錄文本 CC BY-SA 4.0",
       "license_class": "cc-by-sa-4.0",
-      "notes": "已入庫 19 部 1353 條（純漢字 464293）。2026-12-23 增補 4 部 138 條：履園叢話卷二十（LYCH 57 條，Textquality 0% → work 級 verification: B）、浮生六記卷二/卷四（FSLJ 59 條）、瓶史（PS 13 條）、瓶花譜（PH 9 條）；2026-12-25 增補 7 部 638 條：范村梅譜（FCMP 14 條）、中吳紀聞（ZWJW 222 條，卷頁 Textquality 50%）、陶庵夢憶（TAMY 130 條）、揚州畫舫錄（YZHF 42 條，含 {{PUA}} 私有區字符 28 處以 〓 佔位並記碼位）、東京夢華錄（DJHL 87 條）、武林舊事（WLJS 103 條）、洛陽伽藍記（LYQL 40 條）；並修復 parse-open 早期將 -{云}- 單字轉換標記整段刪除的 bug（回補 13 個「云」字：雲林石譜 12、梅花墅記 1）。抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。",
+      "notes": "已入庫 20 部 1769 條（純漢字 555722）。2026-12-23 增補 4 部 138 條：履園叢話卷二十（LYCH 57 條，Textquality 0% → work 級 verification: B）、浮生六記卷二/卷四（FSLJ 59 條）、瓶史（PS 13 條）、瓶花譜（PH 9 條）；2026-12-25 增補 7 部 638 條：范村梅譜（FCMP 14 條）、中吳紀聞（ZWJW 222 條，卷頁 Textquality 50%）、陶庵夢憶（TAMY 130 條）、揚州畫舫錄（YZHF 42 條，含 {{PUA}} 私有區字符 28 處以 〓 佔位並記碼位）、東京夢華錄（DJHL 87 條）、武林舊事（WLJS 103 條）、洛陽伽藍記（LYQL 40 條）；並修復 parse-open 早期將 -{云}- 單字轉換標記整段刪除的 bug（回補 13 個「云」字：雲林石譜 12、梅花墅記 1）。2026-12-26 增補《遵生八牋》選卷 5 卷 416 條（ZSBJ：卷七 32、卷八 77、卷十四 30、卷十五 77、卷十六 200；卷七、卷十五原頁無標題依原頁獨立行小題表切分；私有區字元 12 處以 〓 佔位並記碼位；5 卷未標 Textquality，verification A）；抓取腳本 knowledge/kb/tools/fetch-open.mjs：批量 ≤6 頁/請求、間隔 ≥6.5s、失敗指數退避（匿名 API 短間隔會被限流）；解析腳本 knowledge/kb/tools/parse-open.mjs（離線、確定性）。",
       "organization": "維基媒體基金會（Wikimedia Foundation）與維基文庫社群",
       "status": "ingested",
       "title": "維基文庫（中文）zh.wikisource.org",
@@ -449,5 +451,5 @@
     "linked": "仅登记链接：许可未核实、站点条款不明或受版权保护，只记录入口与用途，不抓取正文",
     "queued": "候选入库：许可明确开放（公有领域或 CC 系），已核实页面存在，但本轮尚未抓取"
   },
-  "updated": "2026-12-25"
+  "updated": "2026-12-26"
 }

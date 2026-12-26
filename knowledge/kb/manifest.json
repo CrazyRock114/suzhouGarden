@@ -39,9 +39,9 @@
       "paragraph": 60,
       "postscript": 5,
       "preface": 25,
-      "section": 1358,
+      "section": 1772,
       "summary": 1,
-      "volume-preface": 12
+      "volume-preface": 14
     },
     "classic_by_language": {
       "de": {
@@ -69,15 +69,15 @@
         "works": 1
       },
       "zh": {
-        "char_count": 571233,
-        "entries": 1353,
-        "hanzi_count": 464293,
-        "works": 19
+        "char_count": 685160,
+        "entries": 1769,
+        "hanzi_count": 555722,
+        "works": 20
       }
     },
     "classic_by_source_kind": {
       "global": 7,
-      "wikisource": 19
+      "wikisource": 20
     },
     "classic_by_work": {
       "attiret-lettres": 60,
@@ -105,12 +105,13 @@
       "xianqingouji": 110,
       "yangzhou-huafanglu": 42,
       "yunlinshipu": 118,
-      "zhongwu-jiwen": 222
+      "zhongwu-jiwen": 222,
+      "zunsheng-bajian": 416
     },
-    "classic_entries": 1488,
+    "classic_entries": 1904,
     "classic_global_snapshots": 7,
-    "classic_hanzi": 476557,
-    "classic_works": 26,
+    "classic_hanzi": 567986,
+    "classic_works": 27,
     "collation_snapshots": 5,
     "collations_total": 3,
     "design_motif_anchors": 49,
@@ -140,8 +141,8 @@
       "linked": 11
     },
     "poetic_quote_sources_entries": 0,
-    "search_docs": 2274,
-    "search_tokens": 233588,
+    "search_docs": 2691,
+    "search_tokens": 259183,
     "yuandao_coverage": {
       "edition-note": 2,
       "outline-only": 31,
@@ -297,24 +298,24 @@
       "sha256": "7e9d18ef28fb6d773569acd59eaa0c5742fb8c24d13a46fd0f2179da1cb86d32"
     },
     {
-      "bytes": 3101785,
+      "bytes": 3690880,
       "path": "knowledge/sources/open/classics.json",
-      "sha256": "ee76031050d051c823e55e9fae56645b01a08540c52be713f35f66c6bf02cac7"
+      "sha256": "9faed149ba18df4555491b71441ce90e52d0d7235fd38ee0c1eaa6be59c9cc59"
     },
     {
-      "bytes": 27213,
+      "bytes": 27882,
       "path": "knowledge/kb/open-sources.json",
-      "sha256": "f3904397298b983b3a3ec4f1e2b32da901d485714d2c8740152ad05c1b0791a6"
+      "sha256": "15e064844258a4f2d6ce5d1f1195c7551c86526468650dcadbc9f00b7262469d"
     },
     {
-      "bytes": 61111,
+      "bytes": 63010,
       "path": "knowledge/kb/citations.json",
-      "sha256": "3f81716271148f634395b85226f0ff8f85216e556a1a1abe967f6bbf2c43e638"
+      "sha256": "152bee2b8b131af16967d909ac68e6752258f3009f25bdd95741bab60b352b3a"
     },
     {
       "bytes": 30193,
       "path": "knowledge/kb/garden-aliases.json",
-      "sha256": "3923b08b0ea49e93870bbe7ecf3da7e5ed7fe5854b1f43d3b302acc496828ded"
+      "sha256": "e7d14094b86528e93b0d43d3992877ce78074ea6203e637a11f7d639542369a4"
     },
     {
       "bytes": 26464,
@@ -497,9 +498,9 @@
       "sha256": "756fe5867d315c00a865841c24dad312acf0556a191aea37b0447efd810c1f14"
     },
     {
-      "bytes": 96791,
+      "bytes": 100956,
       "path": "knowledge/sources/open/wikisource/index.json",
-      "sha256": "22294413a325c746e8d1cacac2eefdf7392095089ea7846629f7f25ba00aeb71"
+      "sha256": "fcf47679be632c275ed6e698b4848750c5dd0b7df09eb085f663394aa0d2596a"
     },
     {
       "bytes": 2911,
@@ -892,6 +893,31 @@
       "sha256": "3412320fa59e355ded8d6754ca342bf003765473f80be5a571d424b8c32d1e67"
     },
     {
+      "bytes": 57670,
+      "path": "knowledge/sources/open/wikisource/zunsheng-bajian-07.wikitext",
+      "sha256": "8ead30df307f67bba919c9bacdf0afded3db8144b28b2a59f4d401f29350b53f"
+    },
+    {
+      "bytes": 58724,
+      "path": "knowledge/sources/open/wikisource/zunsheng-bajian-08.wikitext",
+      "sha256": "6fbfd63617ba89a2330d34d5629f2a443c166e60b3be5c0ca9fd4286db6a3661"
+    },
+    {
+      "bytes": 86912,
+      "path": "knowledge/sources/open/wikisource/zunsheng-bajian-14.wikitext",
+      "sha256": "fbc5fd9060fce38603e583dedf96a168cc7e57c2c0966602e24ea3e2dd0f73c5"
+    },
+    {
+      "bytes": 76937,
+      "path": "knowledge/sources/open/wikisource/zunsheng-bajian-15.wikitext",
+      "sha256": "0937aa8c4a9b9fd6cff5295d13a7c51776b5a918b49260500eb489b9ef942467"
+    },
+    {
+      "bytes": 68484,
+      "path": "knowledge/sources/open/wikisource/zunsheng-bajian-16.wikitext",
+      "sha256": "62ba18298515d51e56d28add3549d517a26e422562ff821dbbc535c5cbb05c77"
+    },
+    {
       "bytes": 116896,
       "path": "knowledge/sources/open/global/aozora-51215-shanghai-yuki.txt",
       "sha256": "9d8b0378db97ba55f84be0700b2d38c0937006a344f6233fbfa67839822aa2db"
@@ -962,19 +988,19 @@
       "sha256": "114dfe069a923b179492c049aba1d50eda035b9c4376d817f0cfed6224e62bbf"
     },
     {
-      "bytes": 21011,
+      "bytes": 21714,
       "path": "knowledge/kb/ontology.json",
-      "sha256": "752a696ae6ea380925fa877a894f9ddd8cb2b3600705eebf02d31dffbae9d805"
+      "sha256": "862fcb26441637a4ebc02a10872c18dc7efda4f197a41dea2c50df9217a4c237"
     },
     {
-      "bytes": 35857,
+      "bytes": 37633,
       "path": "knowledge/kb/sources.json",
-      "sha256": "6da38b489b7c417e1b2314bdb0380a5f3000e1da58aa787de58bf31f5cb4054c"
+      "sha256": "620b029e132f5fd2a7d32db3b95fba90b335cd8215b6cd689aa0aa09ec96a07b"
     },
     {
-      "bytes": 11858,
+      "bytes": 11859,
       "path": "knowledge/kb/modules.json",
-      "sha256": "835196e60e368e64e0765831c18e9e3d4c6bf408c9352bfaa66fc2ea105d40a1"
+      "sha256": "825ddc07241afa41d1214f963685e90a1d8365c616c8adf7254b19dd578d00ce"
     },
     {
       "bytes": 128550,
@@ -997,7 +1023,7 @@
       "sha256": "1eeaaf4113310204aeb9402b0d75217680945d1a20f5670481a1ef40369c122f"
     }
   ],
-  "kb_version": "2.5.0-phase3",
+  "kb_version": "2.6.0-phase3",
   "outputs": [
     {
       "bytes": 50084,
@@ -1005,14 +1031,14 @@
       "sha256": "ceec034bcab0941775f755a2c499b2eef4d427b541d5f114bb0384734a47ac0d"
     },
     {
-      "bytes": 2804663,
+      "bytes": 3351700,
       "path": "knowledge/kb/corpus/classics.entries.jsonl",
-      "sha256": "a0208f7ae8addbc3b7e1448240a929bf14e9bae93c3eb139f696d205722d8b48"
+      "sha256": "1d85949904cc6a93948aeb0a88e1dfaf50fe6c6ef811969e64a1185f4793556f"
     },
     {
-      "bytes": 102842,
+      "bytes": 109674,
       "path": "knowledge/kb/corpus/classics.works.jsonl",
-      "sha256": "841bc7cc7ed93383cac2f260e04cbe6982e321a0c72f0f3ca3447c8b8c9fbc04"
+      "sha256": "56b2d192969aec4c64ecf2fee37879405f65b7b0d9b9cdd8496565627cc79768"
     },
     {
       "bytes": 40212,
@@ -1025,9 +1051,9 @@
       "sha256": "83ff10a6df3f9a948aa3cfbb0f0750080016ceaab1df2a64fe96e169443bbcff"
     },
     {
-      "bytes": 23065,
+      "bytes": 23712,
       "path": "knowledge/kb/corpus/open.resources.jsonl",
-      "sha256": "acc6eb558d833d2a6fd96cedc67af32706662e0f52eea737123591cf43398c0f"
+      "sha256": "ea0e193edd33004bd26a65d31c4f2e6101470b56044597172508dcf5e33c944a"
     },
     {
       "bytes": 54175,
@@ -1055,14 +1081,14 @@
       "sha256": "fb02c7b18abad138a84b8a20a8711b6aff1f98933c74c9dfc510ae197e9689ac"
     },
     {
-      "bytes": 58825,
+      "bytes": 59971,
       "path": "knowledge/kb/index/citations.json",
-      "sha256": "6c48a7b655ffef5d5318403afad8d533a0cd3cbea61d2a988b52a5685f8792b4"
+      "sha256": "02b5adcdcb553a571680c32787d68e7a7186bbc7a93b5ecbd79bd5142e10497e"
     },
     {
-      "bytes": 223387,
+      "bytes": 223417,
       "path": "knowledge/kb/index/crossrefs.json",
-      "sha256": "208e5ab4cd3b82bb2872b84c77dd7f1f3249b929898ca84835035be8dcdfee79"
+      "sha256": "305ef9b3a4e745f6f75f4d13db479117d4cca78c5fc6de681f43c4d450255a32"
     },
     {
       "bytes": 108455,
@@ -1070,29 +1096,29 @@
       "sha256": "3100a04e5454225bcda5b6bd53397b0d77f86ac351356b5327f0ddc70dae1201"
     },
     {
-      "bytes": 4982463,
+      "bytes": 5675284,
       "path": "knowledge/kb/index/search.json",
-      "sha256": "252ba1d3b2a4cdd58436e75b9c5a9b96d0480cfab0d8b2465d1acd59cd393fe0"
+      "sha256": "b914b8c56a157c8a84b4a12a4a7e8aaa9b2699ef38e9cb7961bc2d7f6b02710a"
     },
     {
-      "bytes": 39767,
+      "bytes": 42274,
       "path": "knowledge/kb/generated/citations.report.md",
-      "sha256": "028ca6881f3aaaf465b66fc7a0736cbecf39bd5ff292e70b2f5ae520b8af106e"
+      "sha256": "efa4da8fce9cc4b6ad91a9d30c4570c5a8c1de6ad981ee7c9af9fef1c70ac5fe"
     },
     {
-      "bytes": 124318,
+      "bytes": 150353,
       "path": "knowledge/kb/generated/classics.catalog.md",
-      "sha256": "9ac781582fbc20f13887d6bc60e801a472f8e2a83489c03106abc6b9951b43f5"
+      "sha256": "24c8e3d41706883ffb18cd054811cbc86827cc0aaf84431e08e66b2152742369"
     },
     {
-      "bytes": 4430,
+      "bytes": 4452,
       "path": "knowledge/kb/generated/kb-stats.md",
-      "sha256": "a8ee158de4bffd8249d5634432e95f893b2afc6e7bfd7bd96a0467969a5a2a7f"
+      "sha256": "ecb0c68bf89190281780bb7e8fb47739af12f7ed05eba5ff80cf26435bf5c74f"
     },
     {
-      "bytes": 22709,
+      "bytes": 23356,
       "path": "knowledge/kb/generated/open-registry.md",
-      "sha256": "3485ab4cb5509c44287ef4179c9c860a37fc636cf1eee86ebf637bcb4cd83105"
+      "sha256": "19607b3b0ee8546c4b6c6ffe1b6a683606ded1b9bd7f5cd06d04cc68e1e6f55b"
     },
     {
       "bytes": 15990,

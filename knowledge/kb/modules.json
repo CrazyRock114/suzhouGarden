@@ -268,6 +268,6 @@
     "corpus": "knowledge/kb/corpus/open.resources.jsonl",
     "classics_works": "knowledge/kb/corpus/classics.works.jsonl",
     "classics_entries": "knowledge/kb/corpus/classics.entries.jsonl",
-    "desc": "开放资源登记表（OR-*：classic-text/dataset/website/repo）与开放典籍层（26 部 5 种语言、1488 条、纯汉字 476557 / 含标点字元 956177；维基文库 19 部 105 页 + 多语言快照 7 部，逐页 revid / 快照 sha256 可追溯）"
+    "desc": "开放资源登记表（OR-*：classic-text/dataset/website/repo）与开放典籍层（27 部 5 种语言、1904 条、纯汉字 567986 / 含标点字元 1070104；维基文库 20 部 110 页 + 多语言快照 7 部，逐页 revid / 快照 sha256 可追溯）"
   }
 }
