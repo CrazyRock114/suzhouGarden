@@ -23,9 +23,9 @@
       }
     ],
     "name": "中国园林·苏州园林知识库",
-    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层：维基文库公有领域古籍 19 部 1353 条（2026-12-25 增补 7 部 638 条：范村梅譜/中吳紀聞/陶庵夢憶/揚州畫舫錄/東京夢華錄/武林舊事/洛陽伽藍記）+ 多语言公有领域全文 7 部 135 条（青空文庫《上海遊記》日文 1 部 21 条；Project Gutenberg 英文 3 部 26 条；Internet Archive OCR 法文 2 部 63 条、德文 1 部 25 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
+    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层：维基文库公有领域古籍 21 部 2221 条（2026-12-26 增补《遵生八牋》选卷 5 卷 416 条：ZSBJ；2026-12-26 增补《吳門表隱》试点 5 卷 452 条：WMBY；2026-12-25 增补 7 部 638 条：范村梅譜/中吳紀聞/陶庵夢憶/揚州畫舫錄/東京夢華錄/武林舊事/洛陽伽藍記）+ 多语言公有领域全文 7 部 135 条（青空文庫《上海遊記》日文 1 部 21 条；Project Gutenberg 英文 3 部 26 条；Internet Archive OCR 法文 2 部 63 条、德文 1 部 25 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
     "slug": "china-suzhou-garden-kb",
-    "version": "2.5.0-phase3"
+    "version": "2.7.0-phase3"
   },
   "module_codes": [
     {
@@ -133,8 +133,8 @@
       "record_type": "garden.record"
     },
     {
-      "description": "开放典籍层的 26 部作品：维基文库中文 19 部（changwuzhi / xianqingouji / yunlinshipu / luoyang-mingyuanji / wuxing-yuanlinji / canglangting-su / canglangting-gui / meihuasuo / lvyuan-conghua / fusheng-liuji / pingshi / pinghuapu / fancun-meipu / zhongwu-jiwen / taoan-mengyi / yangzhou-huafanglu / dongjing-menghualu / wulin-jiushi / luoyang-qielanji）＋多语言 7 部（shanghai-yuki 日文 / book-of-tea・fortune-wanderings・chambers-explanatory-discourse 英文 / attiret-lettres・watelet-jardin-chinois 法文 / gothein-gartenkunst 德文）",
-      "expected_count": 26,
+      "description": "开放典籍层的 27 部作品：维基文库中文 20 部（changwuzhi / xianqingouji / yunlinshipu / luoyang-mingyuanji / wuxing-yuanlinji / canglangting-su / canglangting-gui / meihuasuo / lvyuan-conghua / fusheng-liuji / pingshi / pinghuapu / fancun-meipu / zhongwu-jiwen / taoan-mengyi / yangzhou-huafanglu / dongjing-menghualu / wulin-jiushi / luoyang-qielanji / zunsheng-bajian）＋多语言 7 部（shanghai-yuki 日文 / book-of-tea・fortune-wanderings・chambers-explanatory-discourse 英文 / attiret-lettres・watelet-jardin-chinois 法文 / gothein-gartenkunst 德文）",
+      "expected_count": 27,
       "id_pattern": "^[a-z]+(-[a-z]+)*$",
       "label": "开放典籍作品",
       "license": "public-domain",
@@ -356,6 +356,24 @@
       "license": "public-domain",
       "prefix": "GOTH",
       "record_type": "classic.entry"
+    },
+    {
+      "description": "《遵生八牋》選卷（卷七、八、十四–十六，5 卷）条目：卷七 32 / 卷八 77 / 卷十四 30 / 卷十五 77 / 卷十六 200，共 416 条（含卷首小引 2 条，heading_source: editor）；卷七、卷十五原页无 = 标题，依原页独立行小題表逐条切分；私有区字符 12 处以 〓 占位（pua_placeholders）。",
+      "expected_count": 416,
+      "id_pattern": "^ZSBJ-(07|08|14|15|16)-\\d{3}$",
+      "label": "《遵生八牋》選卷条目",
+      "license": "public-domain",
+      "prefix": "ZSBJ",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "《吳門表隱》試點（卷一–卷五，5 卷）條目：卷一 95 / 卷二 92 / 卷三 115 / 卷四 80 / 卷五 70，共 452 條；維基文庫單頁 20 卷本（Textquality 25%，verification B），原頁無條目標題（heading: null，kind: paragraph），每卷以空行分隔的單行條目為 1 條；卷六至卷二十與卷首詩未入庫。",
+      "expected_count": 452,
+      "id_pattern": "^WMBY-0[1-5]-\\d{3}$",
+      "label": "《吳門表隱》試點條目",
+      "license": "public-domain",
+      "prefix": "WMBY",
+      "record_type": "classic.entry"
     }
   ],
   "relations": [
@@ -444,7 +462,7 @@
       "type": "work_from_source"
     },
     {
-      "desc": "开放资源登记项已入库为作品（如 OR-001 维基文库 → 中文 19 部；OR-020 青空文庫 → shanghai-yuki；OR-021 Project Gutenberg → 英文 3 部；OR-022 Internet Archive → 法/德文 3 部）",
+      "desc": "开放资源登记项已入库为作品（如 OR-001 维基文库 → 中文 20 部；OR-020 青空文庫 → shanghai-yuki；OR-021 Project Gutenberg → 英文 3 部；OR-022 Internet Archive → 法/德文 3 部）",
       "from": "OR",
       "to": "WORK",
       "type": "open_resource_ingested_as"

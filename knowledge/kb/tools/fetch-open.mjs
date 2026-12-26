@@ -10,7 +10,7 @@
 //   - 只抓取公有领域古籍（PD-old）的转录文本；维基文库转录部分以 CC BY-SA 4.0 授权，古籍原文本身属公有领域。
 //   - 对校快照（--only=collation）与已入库语料快照分开存放于 knowledge/sources/open/collation/：
 //     用 action=parse（oldid 固定修订版）取渲染后的纯文本，供 knowledge/kb/tools/collate-open.mjs 离线对校；
-//     不进入 wikisource/index.json（那里是已入库 12 部作品的 34 页 wikitext 快照）。
+//     不进入 wikisource/index.json（那里是已入库 21 部作品的 111 页 wikitext 快照）。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ const OPEN_DIR = path.join(SOURCES_DIR, 'open');
 const WS_DIR = path.join(OPEN_DIR, 'wikisource');
 const WS_INDEX = path.join(WS_DIR, 'index.json');
 const WD_FILE = path.join(OPEN_DIR, 'wikidata-gardens.json');
-const FETCH_DATE = '2026-12-25';
+const FETCH_DATE = '2026-12-26';
 
 // ───────────────────────── 抓取清单 ─────────────────────────
 
@@ -115,6 +115,15 @@ export const WIKISOURCE_PAGES = [
     const cn = ['一', '二', '三', '四', '五'][i];
     return { slug: `luoyang-qielanji-${String(i + 1).padStart(2, '0')}`, work: 'luoyang-qielanji', volume: i + 1, title: `洛陽伽藍記/卷${cn}` };
   }),
+  // ── 四批（2026-12-26 增補）──
+  // 《遵生八牋》選卷（明·高濂）—— 卷七、八（起居安樂箋 上/下卷）、卷十四–十六（燕閑清賞箋 上/中/下卷）
+  ...[7, 8, 14, 15, 16].map((v) => {
+    const n = String(v).padStart(2, '0');
+    return { slug: `zunsheng-bajian-${n}`, work: 'zunsheng-bajian', volume: v, title: `遵生八牋/卷${n}` };
+  }),
+  // ── 五批（2026-12-26 續補）──
+  // 《吳門表隱》（清·顧震濤）—— 單頁 20 卷本；試點入卷一至卷五（1 頁）
+  { slug: 'wumen-biaoyin', work: 'wumen-biaoyin', title: '吳門表隱' },
 ];
 
 /** Wikidata 园林实体（九园 QID；名称以抓取回的 zh 标签为准，与 108 园注册表对账） */

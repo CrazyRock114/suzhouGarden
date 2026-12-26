@@ -10,8 +10,8 @@
 | 中国园林总论条目 | 16 | 通论框架，逐条标注核验层级 |
 | 拓展书目 backlog | 41 | 来自 reading-list.md 的 [S]/[A]/[B] 条目；状态：ingested 6 / backlog 35（对照 backlog-progress.json） |
 | 108 园注册表索引 | 108 | unesco 9 / flagship 24 / registry 75；批次 {"1":33,"2":26,"3":31,"4":18} |
-| 开放典籍（公有领域全文） | 1488 | 26 部：changwuzhi 277 / xianqingouji 110 / yunlinshipu 118 / luoyang-mingyuanji 23 / wuxing-yuanlinji 36 / canglangting-su 4 / canglangting-gui 2 / meihuasuo 7 / lvyuan-conghua 57 / fusheng-liuji 59 / pingshi 13 / pinghuapu 9 / fancun-meipu 14 / zhongwu-jiwen 222 / taoan-mengyi 130 / yangzhou-huafanglu 42 / dongjing-menghualu 87 / wulin-jiushi 103 / luoyang-qielanji 40 / shanghai-yuki 21 / book-of-tea 7 / fortune-wanderings 3 / chambers-explanatory-discourse 16 / attiret-lettres 60 / watelet-jardin-chinois 3 / gothein-gartenkunst 25；纯汉字 476557（仅 CJK） |
-| 开放典籍按语言 | 5 种语言 | 中文（zh）19 部 1353 条 纯汉字 464293 / 字元 571233；日本語（ja）1 部 21 条 纯汉字 12264 / 字元 34171；English（en）3 部 26 条 纯汉字 0 / 字元 194501；Français（fr）2 部 63 条 纯汉字 0 / 字元 53982；Deutsch（de）1 部 25 条 纯汉字 0 / 字元 102290；来源类型：wikisource 19 / global 7 |
+| 开放典籍（公有领域全文） | 2356 | 28 部：changwuzhi 277 / xianqingouji 110 / yunlinshipu 118 / luoyang-mingyuanji 23 / wuxing-yuanlinji 36 / canglangting-su 4 / canglangting-gui 2 / meihuasuo 7 / lvyuan-conghua 57 / fusheng-liuji 59 / pingshi 13 / pinghuapu 9 / fancun-meipu 14 / zhongwu-jiwen 222 / taoan-mengyi 130 / yangzhou-huafanglu 42 / dongjing-menghualu 87 / wulin-jiushi 103 / luoyang-qielanji 40 / shanghai-yuki 21 / book-of-tea 7 / fortune-wanderings 3 / chambers-explanatory-discourse 16 / attiret-lettres 60 / watelet-jardin-chinois 3 / gothein-gartenkunst 25 / zunsheng-bajian 416 / wumen-biaoyin 452；纯汉字 595672（仅 CJK） |
+| 开放典籍按语言 | 5 种语言 | 中文（zh）21 部 2221 条 纯汉字 583408 / 字元 719692；日本語（ja）1 部 21 条 纯汉字 12264 / 字元 34171；English（en）3 部 26 条 纯汉字 0 / 字元 194501；Français（fr）2 部 63 条 纯汉字 0 / 字元 53982；Deutsch（de）1 部 25 条 纯汉字 0 / 字元 102290；来源类型：wikisource 21 / global 7 |
 | 开放资源登记 | 22 | ingested 5 / evaluated-not-adopted 6 / linked 11；classic-text 8 / dataset 1 / website 10 / repo 3 |
 | 开放资源对校 collations | 3 | COL-001（OR-003 yunlinshipu：对齐 115 / 全同 1 / 有异 114；不替换主本）；COL-002（OR-004 luoyang-mingyuanji：对齐 23 / 全同 0 / 有异 23；不替换主本）；COL-003（OR-005 canglangting-gui：对齐 1 / 全同 0 / 有异 1；不替换主本） |
 | 古画图像登记 image-sources | 5 | BK-033～BK-037 元数据登记（作品/馆藏/版权/数字复用条款）；image_downloaded=false，未下载任何图像 |
@@ -19,9 +19,9 @@
 | F4 纹样铺地锚点 design-motifs | 10 漏窗 / 7 铺地 | 锚点 49 条；工坊《园冶》评语 2 条 |
 | 机位引文出处 poetic-quote-sources | 0 | 扫描 386 条 poeticQuote（437 机位），逐字子串命中 0 条 |
 | 引文核验登记 citations | 47 | verbatim 1 / partial 11 / adapted 1 / editorial 34 / unresolved 0；分段 verbatim 15 / editorial 48 / adapted 6 |
-| 园名别名 garden-aliases | 62 | 50 园有别名；误配排除规则 24 条（命中 38 处） |
-| 园名字面提及（正名+别名） | 586 | 正名 577 / 别名 9；19 园命中；已排除误配 38 处；扫描记录 2000 条 |
-| 检索索引文档数 | 2274 | 词项数 233588 |
+| 园名别名 garden-aliases | 62 | 50 园有别名；误配排除规则 30 条（命中 44 处） |
+| 园名字面提及（正名+别名） | 603 | 正名 590 / 别名 13；23 园命中；已排除误配 44 处；扫描记录 2868 条 |
+| 检索索引文档数 | 3144 | 词项数 267977 |
 
 ## 《园冶》分篇统计
 

@@ -1,5 +1,5 @@
 {
-  "accessed": "2026-12-25",
+  "accessed": "2026-12-26",
   "note": "本文件登记知识库引用的全部来源。verification 采用 ontology.json 的 A–D/U 五级；凡涉及受版权书籍，只登记事实性元数据、公开目录与公开二手材料，不登记全文。开放典籍层为公有领域全文快照：维基文库（ws-*，逐页 revid/sha256 见 knowledge/sources/open/wikisource/index.json）与多语言快照（aozora-* / pg-* / ia-*，逐份 sha256 见 knowledge/sources/open/global/index.json）；开放资源登记表见 knowledge/kb/open-sources.json。",
   "schema_version": "2.0.0",
   "sources": [
@@ -436,6 +436,19 @@
       "verification": "A"
     },
     {
+      "author": "明·高濂",
+      "copyright": "public-domain",
+      "edition": "維基文庫本（卷07 rev 853245／卷08 rev 1504965／卷14 rev 2609569／卷15 rev 2491395／卷16 rev 853254）",
+      "id": "ws-zunsheng-bajian",
+      "in_kb": "knowledge/sources/open/classics.json（work: zunsheng-bajian，416 條）；原始快照 knowledge/sources/open/wikisource/zunsheng-bajian-07.wikitext、zunsheng-bajian-08.wikitext、zunsheng-bajian-14.wikitext、zunsheng-bajian-15.wikitext、zunsheng-bajian-16.wikitext（5 頁）",
+      "kind": "open-classic-text",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "notes": "底本為維基文庫 2026-12-26 快照；僅收《遵生八牋》18 卷本之卷07、08、14、15、16（起居安樂箋上／下卷、燕閑清賞箋上／中／下卷）5 頁，逐條切分共 416 條（ZSBJ-07/08/14/15/16；卷七 32、卷八 77、卷十四 30、卷十五 77、卷十六 200）。卷七、卷十五原頁無 = 標題標記，依原頁獨立行小題表逐條切分（照錄原文不改字）；卷首引文 2 條為本庫擬題（heading_source: editor）。私有區字元 12 處（{{PUA}} 模板 4、原始 8）以 〓 佔位並記碼位（pua_placeholders）。頁面未掛 Category:PD-old（卷07、卷14 無分類；卷08、卷15 有 Category:包含Unicode私有区字符的条目；卷16 有 Category:植物），原文 PD 性依作者高濂（明萬曆間人，萬曆辛卯 1591 自序）逝世年代判定；5 卷均未標 Textquality 模板，verification A。",
+      "title": "遵生八牋（卷七、八、十四–十六）",
+      "url": "https://zh.wikisource.org/wiki/%E9%81%B5%E7%94%9F%E5%85%AB%E7%89%8B/%E5%8D%B707",
+      "verification": "A"
+    },
+    {
       "author": "芥川龍之介（1892–1927）",
       "copyright": "public-domain",
       "edition": "青空文庫 作品カード 51215（ファイル 51215_ruby_56333.zip，2015-04-06 作成）；底本：講談社文芸文庫『上海游記・江南游記』2001（親本：岩波書店『芥川龍之介全集 第八巻』1996）",
@@ -524,6 +537,19 @@
       "notes": "Internet Archive OCR（dbc.wroc.pl.008617；Biblioteka Główna Politechniki Wrocławskiej 藏本，1914 刊本）。2026-12-25 取 008617_djvu.txt（1,175,886 B，sha256 7f3ba4f1…），裁取第 14 章 China und Japan（S. 319–363），共 25 條（China 14 / Japan 11）。OCR 未校勘（verification B），页眉/页码/图注 OCR 剔除，不改 OCR 错字。",
       "title": "Geschichte der Gartenkunst, Bd. 2 — XIV. Kapitel: China und Japan（Internet Archive dbc.wroc.pl.008617）",
       "url": "https://archive.org/download/dbc.wroc.pl.008617/008617_djvu.txt",
+      "verification": "B"
+    },
+    {
+      "author": "清·顧震濤",
+      "copyright": "public-domain",
+      "edition": "維基文庫本（單頁 20 卷本；頁面標記 Textquality 25%；rev 8745193）",
+      "id": "ws-wumen-biaoyin",
+      "in_kb": "knowledge/sources/open/classics.json（work: wumen-biaoyin，452 條）；原始快照 knowledge/sources/open/wikisource/wumen-biaoyin.wikitext（1 頁）",
+      "kind": "open-classic-text",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "notes": "底本為維基文庫 2026-12-26 快照（單頁〈吳門表隱〉rev 8745193，pageid 106914，547,003 B）；本庫試點取卷一至卷五（5 卷），逐條切分共 452 條（WMBY-01-001..WMBY-05-070；卷一 95、卷二 92、卷三 115、卷四 80、卷五 70），卷六至卷二十與卷首「吳門表隱詩」未入庫。原頁無條目標題，條目 heading / heading_source 為 null、kind: paragraph。頁面標 Category:25%（Textquality 25%，未校勘轉錄），work 級 verification: B；未掛 Category:PD-old（分類含 Category:25%、Category:清朝、Category:顧震濤 等），原文 PD 性依作者顧震濤（清道光間人，書中記至道光二十一年）逝世年代判定。卷中缺字「□」17 處照錄，未補；「虎邱」15 見照錄未改作「虎丘」；無私有區字元。",
+      "title": "吳門表隱（卷一–卷五）",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%96%80%E8%A1%A8%E9%9A%B1",
       "verification": "B"
     }
   ]

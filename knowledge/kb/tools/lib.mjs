@@ -12,7 +12,7 @@ export const CORPUS_DIR = path.join(KB_DIR, 'corpus');
 export const INDEX_DIR = path.join(KB_DIR, 'index');
 export const GENERATED_DIR = path.join(KB_DIR, 'generated');
 
-export const KB_VERSION = '2.5.0-phase3';
+export const KB_VERSION = '2.7.0-phase3';
 export const SCHEMA_VERSION = '2.0.0';
 
 // ───────────────────────── 基础 IO ─────────────────────────

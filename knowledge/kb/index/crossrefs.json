@@ -631,12 +631,12 @@
       "conclusion": 1,
       "intro": 2,
       "note": 15,
-      "paragraph": 60,
+      "paragraph": 512,
       "postscript": 5,
       "preface": 25,
-      "section": 1358,
+      "section": 1772,
       "summary": 1,
-      "volume-preface": 12
+      "volume-preface": 14
     },
     "by_language": {
       "de": {
@@ -664,15 +664,15 @@
         "works": 1
       },
       "zh": {
-        "char_count": 571233,
-        "entries": 1353,
-        "hanzi_count": 464293,
-        "works": 19
+        "char_count": 719692,
+        "entries": 2221,
+        "hanzi_count": 583408,
+        "works": 21
       }
     },
     "by_source_kind": {
       "global": 7,
-      "wikisource": 19
+      "wikisource": 21
     },
     "by_work": {
       "attiret-lettres": 60,
@@ -696,50 +696,54 @@
       "taoan-mengyi": 130,
       "watelet-jardin-chinois": 3,
       "wulin-jiushi": 103,
+      "wumen-biaoyin": 452,
       "wuxing-yuanlinji": 36,
       "xianqingouji": 110,
       "yangzhou-huafanglu": 42,
       "yunlinshipu": 118,
-      "zhongwu-jiwen": 222
+      "zhongwu-jiwen": 222,
+      "zunsheng-bajian": 416
     },
-    "entries": 1488,
-    "source_pages": 112,
-    "works": 26
+    "entries": 2356,
+    "source_pages": 118,
+    "works": 28
   },
   "counts": {
-    "classic_entries": 1488,
-    "classic_works": 26,
-    "garden_literal_alias_hits": 9,
-    "garden_literal_excluded_hits": 38,
-    "garden_literal_name_hits": 577,
-    "gardens_with_literal_mentions": 19,
+    "classic_entries": 2356,
+    "classic_works": 28,
+    "garden_literal_alias_hits": 13,
+    "garden_literal_excluded_hits": 44,
+    "garden_literal_name_hits": 590,
+    "gardens_with_literal_mentions": 23,
     "gardens_with_mentions": 15,
     "open_resources": 22,
     "paragraph_sections": 61,
     "paragraph_terms": 147
   },
   "garden_literal_counts": {
-    "alias_hits": 9,
+    "alias_hits": 13,
     "alias_hits_by_layer": {
       "CNG": 1,
       "LYCH": 4,
+      "WMBY": 4,
       "YD": 3,
       "YYF": 1
     },
     "alias_hits_by_tier": {
       "editorial": 5,
-      "original": 4
+      "original": 8
     },
-    "excluded_hits": 38,
-    "gardens_with_alias_hits": 6,
-    "gardens_with_any_hits": 19,
-    "gardens_with_name_hits": 18,
-    "name_hits": 577,
+    "excluded_hits": 44,
+    "gardens_with_alias_hits": 7,
+    "gardens_with_any_hits": 23,
+    "gardens_with_name_hits": 21,
+    "name_hits": 590,
     "name_hits_by_layer": {
       "CNG": 15,
       "FSLJ": 3,
       "GR": 1,
       "LYCH": 8,
+      "WMBY": 13,
       "YD": 32,
       "YYF": 513,
       "YYG": 2,
@@ -747,9 +751,9 @@
     },
     "name_hits_by_tier": {
       "editorial": 562,
-      "original": 15
+      "original": 28
     },
-    "records_scanned": 2000
+    "records_scanned": 2868
   },
   "garden_literal_exclusion_usage": [
     {
@@ -967,6 +971,60 @@
       "index": 23,
       "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
       "term": "涉园"
+    },
+    {
+      "entryId": "WMBY-02-067",
+      "garden_id": "dushu-tai",
+      "hits": 1,
+      "ifContains": null,
+      "index": 24,
+      "reason": "《吳門表隱》卷二「光福…拈花寺後大石上刻『朱買臣讀書台』」为光福朱买臣读书台，非常熟虞山昭明太子读书台",
+      "term": "读书台"
+    },
+    {
+      "entryId": "WMBY-02-068",
+      "garden_id": "dushu-tai",
+      "hits": 1,
+      "ifContains": null,
+      "index": 25,
+      "reason": "《吳門表隱》卷二「穹窿山塢…『漢會稽太守朱翁子讀書台』」为穹窿山朱买臣读书台，非常熟虞山昭明太子读书台",
+      "term": "读书台"
+    },
+    {
+      "entryId": "WMBY-03-036",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 26,
+      "reason": "《吳門表隱》卷三「桃花塢」條「僕射章惇居南園」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WMBY-03-078",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 27,
+      "reason": "《吳門表隱》卷三「赤蘭相王廟，在南園赤門傍」为蘇州舊南園（赤門），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WMBY-03-114",
+      "garden_id": "yu-zhuang",
+      "hits": 1,
+      "ifContains": null,
+      "index": 28,
+      "reason": "《吳門表隱》卷三「趙淑英墓，在滸墅漁莊」为滸墅（今属蘇州高新区）渔庄，非 1932 年石湖余觉渔庄",
+      "term": "渔庄"
+    },
+    {
+      "entryId": "WMBY-04-059",
+      "garden_id": "taicang-nanyuan",
+      "hits": 1,
+      "ifContains": null,
+      "index": 29,
+      "reason": "《吳門表隱》卷四「明黃部郎暐祠…萬曆初已廢，移建南園」为蘇州舊南園，非太仓南园",
+      "term": "南园"
     }
   ],
   "garden_mentions": {
@@ -1713,11 +1771,45 @@
       ],
       "garden_id": "wufeng-yuan",
       "name": {
-        "by_layer": {},
-        "by_tier": {},
-        "count": 0,
-        "hits": [],
+        "by_layer": {
+          "WMBY": 1
+        },
+        "by_tier": {
+          "original": 1
+        },
+        "count": 1,
+        "hits": [
+          {
+            "ctx": "儒生毅墓，在閶門西街五峰園內，東有柳毅橋。王將",
+            "id": "WMBY-04-033",
+            "layer": "WMBY",
+            "tier": "original"
+          }
+        ],
         "term": "五峰园"
+      }
+    },
+    "保圣寺": {
+      "aliases": [],
+      "excluded": [],
+      "garden_id": "baosheng-si",
+      "name": {
+        "by_layer": {
+          "WMBY": 1
+        },
+        "by_tier": {
+          "original": 1
+        },
+        "count": 1,
+        "hits": [
+          {
+            "ctx": "甪直保聖寺前石幢鐫尊勝陀羅尼咒",
+            "id": "WMBY-05-001",
+            "layer": "WMBY",
+            "tier": "original"
+          }
+        ],
+        "term": "保圣寺"
       }
     },
     "北寺塔": {
@@ -1726,13 +1818,27 @@
       "garden_id": "beisi-ta",
       "name": {
         "by_layer": {
+          "WMBY": 2,
           "YYG": 1
         },
         "by_tier": {
-          "editorial": 1
+          "editorial": 1,
+          "original": 2
         },
-        "count": 1,
+        "count": 3,
         "hits": [
+          {
+            "ctx": "北寺塔，梁僧正慧建，十三成",
+            "id": "WMBY-01-024",
+            "layer": "WMBY",
+            "tier": "original"
+          },
+          {
+            "ctx": "明書。〔注：此碑藏於北寺塔中，甚奇。〕更移齊門",
+            "id": "WMBY-05-057",
+            "layer": "WMBY",
+            "tier": "original"
+          },
           {
             "ctx": "景（如蘇州拙政園遠借北寺塔）。",
             "id": "YYG-011",
@@ -1856,6 +1962,30 @@
           "layer": "TAMY",
           "reason": "《陶庵夢憶》卷三〈包涵所〉「南園在雷峯塔下，北園在飛來峯下」为杭州西湖雷峰塔下南园，非太仓南园",
           "rule_index": 20,
+          "tier": "original"
+        },
+        {
+          "ctx": "時稱北章。僕射章惇居南園章。〔注：惇子援、持",
+          "entryId": "WMBY-03-036",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷三「桃花塢」條「僕射章惇居南園」为蘇州舊南園，非太仓南园",
+          "rule_index": 26,
+          "tier": "original"
+        },
+        {
+          "ctx": "赤蘭相王廟，在南園赤門傍，行祠，在巴家",
+          "entryId": "WMBY-03-078",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷三「赤蘭相王廟，在南園赤門傍」为蘇州舊南園（赤門），非太仓南园",
+          "rule_index": 27,
+          "tier": "original"
+        },
+        {
+          "ctx": "〕萬曆初已廢，移建南園。國初更移梅灣墓左，增祀",
+          "entryId": "WMBY-04-059",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷四「明黃部郎暐祠…萬曆初已廢，移建南園」为蘇州舊南園，非太仓南园",
+          "rule_index": 29,
           "tier": "original"
         },
         {
@@ -2041,15 +2171,28 @@
       "garden_id": "hanshan-si",
       "name": {
         "by_layer": {
+          "WMBY": 2,
           "YYF": 1,
           "ZWJW": 1
         },
         "by_tier": {
           "editorial": 1,
-          "original": 1
+          "original": 3
         },
-        "count": 2,
+        "count": 4,
         "hits": [
+          {
+            "ctx": "寒山塔，在楓橋寒山寺中，宋孫承祐建，元末",
+            "id": "WMBY-01-030",
+            "layer": "WMBY",
+            "tier": "original"
+          },
+          {
+            "ctx": "寒山寺內寒山、拾得二像甚幻",
+            "id": "WMBY-04-051",
+            "layer": "WMBY",
+            "tier": "original"
+          },
           {
             "ctx": "院佛堂旧迹及西园寺、寒山寺禅院门洞，均可见此等",
             "id": "YYF-menchuang-008",
@@ -2265,15 +2408,16 @@
         "by_layer": {
           "CNG": 3,
           "LYCH": 3,
+          "WMBY": 1,
           "YD": 10,
           "YYF": 110,
           "YYG": 1
         },
         "by_tier": {
           "editorial": 124,
-          "original": 3
+          "original": 4
         },
-        "count": 127,
+        "count": 128,
         "hits": [
           {
             "ctx": "的指导思想，代表有『拙政园』『留园』等。」与《",
@@ -2309,6 +2453,12 @@
             "ctx": "歸田園在拙政園東，僅隔一牆，明季侍",
             "id": "LYCH-009",
             "layer": "LYCH",
+            "tier": "original"
+          },
+          {
+            "ctx": "拙政園，在北街迎春坊。明嘉",
+            "id": "WMBY-02-030",
+            "layer": "WMBY",
             "tier": "original"
           },
           {
@@ -3049,15 +3199,16 @@
         "by_layer": {
           "CNG": 1,
           "GR": 1,
+          "WMBY": 1,
           "YD": 2,
           "YYF": 51,
           "ZWJW": 2
         },
         "by_tier": {
           "editorial": 54,
-          "original": 3
+          "original": 4
         },
-        "count": 57,
+        "count": 58,
         "hits": [
           {
             "ctx": "2000 年扩展增补沧浪亭、狮子林、艺圃、耦园",
@@ -3069,6 +3220,12 @@
             "ctx": "雲庵，環水，即蘇子美滄浪亭地也。亟求余作《滄浪",
             "id": "GR-cltgy-001",
             "layer": "GR",
+            "tier": "original"
+          },
+          {
+            "ctx": "滄浪亭枰石，宋蘇舜欽所置。",
+            "id": "WMBY-02-004",
+            "layer": "WMBY",
             "tier": "original"
           },
           {
@@ -3415,6 +3572,14 @@
           "reason": "《履園叢話》卷二十「三泖漁莊在青浦縣之朱家角」（青浦），非苏州渔庄",
           "rule_index": 17,
           "tier": "original"
+        },
+        {
+          "ctx": "貞烈趙淑英墓，在滸墅漁莊。〔注：中書文龍女，",
+          "entryId": "WMBY-03-114",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷三「趙淑英墓，在滸墅漁莊」为滸墅（今属蘇州高新区）渔庄，非 1932 年石湖余觉渔庄",
+          "rule_index": 28,
+          "tier": "original"
         }
       ],
       "garden_id": "yu-zhuang",
@@ -3491,14 +3656,15 @@
           "CNG": 1,
           "FSLJ": 1,
           "LYCH": 2,
+          "WMBY": 1,
           "YD": 3,
           "YYF": 43
         },
         "by_tier": {
           "editorial": 47,
-          "original": 3
+          "original": 4
         },
-        "count": 50,
+        "count": 51,
         "hits": [
           {
             "ctx": "年扩展增补沧浪亭、狮子林、艺圃、耦园、退思园",
@@ -3522,6 +3688,12 @@
             "ctx": "，洞壑宛轉，較吳閶之獅子林尤有過之，實淮南第一",
             "id": "LYCH-032",
             "layer": "LYCH",
+            "tier": "original"
+          },
+          {
+            "ctx": "〔注：朱象賢記。〕獅子林〔注：元至正二年，釋維則",
+            "id": "WMBY-03-071",
+            "layer": "WMBY",
             "tier": "original"
           },
           {
@@ -3905,18 +4077,25 @@
         {
           "alias": "寒碧山庄",
           "by_layer": {
-            "LYCH": 1
+            "LYCH": 1,
+            "WMBY": 1
           },
           "by_tier": {
-            "original": 1
+            "original": 2
           },
-          "count": 1,
+          "count": 2,
           "excluded": [],
           "hits": [
             {
               "ctx": "寒碧山莊在閶門外花步洞庭，劉",
               "id": "LYCH-017",
               "layer": "LYCH",
+              "tier": "original"
+            },
+            {
+              "ctx": "泰時建，今為劉觀察恕寒碧山莊。",
+              "id": "WMBY-01-083",
+              "layer": "WMBY",
               "tier": "original"
             }
           ],
@@ -4601,6 +4780,29 @@
         "term": "留园"
       }
     },
+    "石佛寺": {
+      "aliases": [],
+      "excluded": [],
+      "garden_id": "shifo-si",
+      "name": {
+        "by_layer": {
+          "WMBY": 1
+        },
+        "by_tier": {
+          "original": 1
+        },
+        "count": 1,
+        "hits": [
+          {
+            "ctx": "少保用懋祠，在楞迦山石佛寺，春一祭之。明申大參",
+            "id": "WMBY-05-030",
+            "layer": "WMBY",
+            "tier": "original"
+          }
+        ],
+        "term": "石佛寺"
+      }
+    },
     "网师园": {
       "aliases": [
         {
@@ -5015,12 +5217,13 @@
         {
           "alias": "涉园",
           "by_layer": {
-            "LYCH": 1
+            "LYCH": 1,
+            "WMBY": 1
           },
           "by_tier": {
-            "original": 1
+            "original": 2
           },
-          "count": 1,
+          "count": 2,
           "excluded": [
             {
               "ctx": "日涉園在上海縣治南，明太僕",
@@ -5045,6 +5248,12 @@
               "id": "LYCH-014",
               "layer": "LYCH",
               "tier": "original"
+            },
+            {
+              "ctx": "涉園，在柳貞巷東，保寧知",
+              "id": "WMBY-05-056",
+              "layer": "WMBY",
+              "tier": "original"
             }
           ],
           "kind": "historical-name",
@@ -5053,18 +5262,25 @@
         {
           "alias": "小郁林",
           "by_layer": {
-            "LYCH": 1
+            "LYCH": 1,
+            "WMBY": 1
           },
           "by_tier": {
-            "original": 1
+            "original": 2
           },
-          "count": 1,
+          "count": 2,
           "excluded": [],
           "hits": [
             {
               "ctx": "不甚廣，東近城垣，有小鬱林、觀魚檻、吾愛亭、藤",
               "id": "LYCH-014",
               "layer": "LYCH",
+              "tier": "original"
+            },
+            {
+              "ctx": "，創始義倉者。園又名小鬱林，顧司空祖鎮書；宛虹",
+              "id": "WMBY-05-056",
+              "layer": "WMBY",
               "tier": "original"
             }
           ],
@@ -5765,14 +5981,34 @@
       "garden_id": "xi-yuan",
       "name": {
         "by_layer": {
+          "WMBY": 3,
           "YD": 2,
           "YYF": 2
         },
         "by_tier": {
-          "editorial": 4
+          "editorial": 4,
+          "original": 3
         },
-        "count": 4,
+        "count": 7,
         "hits": [
+          {
+            "ctx": "西園，在陸宅巷，明工部徐",
+            "id": "WMBY-01-084",
+            "layer": "WMBY",
+            "tier": "original"
+          },
+          {
+            "ctx": "西園大殿後銅香爐上有雙龍",
+            "id": "WMBY-01-085",
+            "layer": "WMBY",
+            "tier": "original"
+          },
+          {
+            "ctx": "顧豫暨配李夫人墓，在西園後塔水橋。〔注：隸元",
+            "id": "WMBY-02-079",
+            "layer": "WMBY",
+            "tier": "original"
+          },
           {
             "ctx": "佛理的景点，徐溶并将西园舍作佛寺。｜作者以留",
             "id": "YD-01-04",
@@ -5799,6 +6035,35 @@
           }
         ],
         "term": "西园"
+      }
+    },
+    "读书台": {
+      "aliases": [],
+      "excluded": [
+        {
+          "ctx": "約三尺。上刻「朱買臣讀書台」，明郁祿題字。〔注",
+          "entryId": "WMBY-02-067",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷二「光福…拈花寺後大石上刻『朱買臣讀書台』」为光福朱买臣读书台，非常熟虞山昭明太子读书台",
+          "rule_index": 24,
+          "tier": "original"
+        },
+        {
+          "ctx": "刻「漢會稽太守朱翁子讀書台」，明部穆題字。",
+          "entryId": "WMBY-02-068",
+          "layer": "WMBY",
+          "reason": "《吳門表隱》卷二「穹窿山塢…『漢會稽太守朱翁子讀書台』」为穹窿山朱买臣读书台，非常熟虞山昭明太子读书台",
+          "rule_index": 25,
+          "tier": "original"
+        }
+      ],
+      "garden_id": "dushu-tai",
+      "name": {
+        "by_layer": {},
+        "by_tier": {},
+        "count": 0,
+        "hits": [],
+        "term": "读书台"
       }
     },
     "赵园": {
@@ -6027,6 +6292,40 @@
           }
         ],
         "term": "退思园"
+      }
+    },
+    "遂园": {
+      "aliases": [
+        {
+          "alias": "慕家花园",
+          "by_layer": {
+            "WMBY": 1
+          },
+          "by_tier": {
+            "original": 1
+          },
+          "count": 1,
+          "excluded": [],
+          "hits": [
+            {
+              "ctx": "坊浜三處。賜閑堂，在慕家花園，國初陳相國元龍所居",
+              "id": "WMBY-05-031",
+              "layer": "WMBY",
+              "tier": "original"
+            }
+          ],
+          "kind": "alternate-name",
+          "normalized": "慕家花园"
+        }
+      ],
+      "excluded": [],
+      "garden_id": "sui-yuan",
+      "name": {
+        "by_layer": {},
+        "by_tier": {},
+        "count": 0,
+        "hits": [],
+        "term": "遂园"
       }
     },
     "高义园": {

@@ -623,12 +623,12 @@
   ],
   "counts": {
     "aliases": 62,
-    "exclusions": 24,
+    "exclusions": 30,
     "gardens_with_alias": 50,
     "landmark_exclusions": 12
   },
   "description": "108 园园名别名表。正名以 src/data/gardens*.ts 的 name 字段为准；本表登记档案 alias 字段中的专名与档案描述明确记载的曾用名/别称/今址馆名，用于字面提及归并。别名不等于正名、归一化后全表唯一；凡与正名同形或易误配者不入表。",
-  "kb_version": "2.5.0-phase3",
+  "kb_version": "2.7.0-phase3",
   "kinds": {
     "alternate-name": "别称/俗称/以园主或所在地称名（档案 alias 字段或描述）",
     "historical-name": "史载曾用名/古称（本园档案明确记载）",
@@ -901,6 +901,48 @@
       "garden_name": "耦园",
       "reason": "《中吳紀聞》卷二〈徐都官九老會〉「日涉園廬以自適」用陶淵明〈歸去來兮辭〉「園日涉以成趣」典，非耦园前身涉园",
       "term": "涉园"
+    },
+    {
+      "entryId": "WMBY-02-067",
+      "garden_id": "dushu-tai",
+      "garden_name": "读书台",
+      "reason": "《吳門表隱》卷二「光福…拈花寺後大石上刻『朱買臣讀書台』」为光福朱买臣读书台，非常熟虞山昭明太子读书台",
+      "term": "读书台"
+    },
+    {
+      "entryId": "WMBY-02-068",
+      "garden_id": "dushu-tai",
+      "garden_name": "读书台",
+      "reason": "《吳門表隱》卷二「穹窿山塢…『漢會稽太守朱翁子讀書台』」为穹窿山朱买臣读书台，非常熟虞山昭明太子读书台",
+      "term": "读书台"
+    },
+    {
+      "entryId": "WMBY-03-036",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳門表隱》卷三「桃花塢」條「僕射章惇居南園」为蘇州舊南園，非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WMBY-03-078",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳門表隱》卷三「赤蘭相王廟，在南園赤門傍」为蘇州舊南園（赤門），非太仓南园",
+      "term": "南园"
+    },
+    {
+      "entryId": "WMBY-03-114",
+      "garden_id": "yu-zhuang",
+      "garden_name": "渔庄",
+      "reason": "《吳門表隱》卷三「趙淑英墓，在滸墅漁莊」为滸墅（今属蘇州高新区）渔庄，非 1932 年石湖余觉渔庄",
+      "term": "渔庄"
+    },
+    {
+      "entryId": "WMBY-04-059",
+      "garden_id": "taicang-nanyuan",
+      "garden_name": "南园",
+      "reason": "《吳門表隱》卷四「明黃部郎暐祠…萬曆初已廢，移建南園」为蘇州舊南園，非太仓南园",
+      "term": "南园"
     }
   ],
   "schema_version": "1.0.0"
