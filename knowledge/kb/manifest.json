@@ -36,7 +36,7 @@
       "conclusion": 1,
       "intro": 2,
       "note": 15,
-      "paragraph": 60,
+      "paragraph": 512,
       "postscript": 5,
       "preface": 25,
       "section": 1772,
@@ -69,15 +69,15 @@
         "works": 1
       },
       "zh": {
-        "char_count": 685160,
-        "entries": 1769,
-        "hanzi_count": 555722,
-        "works": 20
+        "char_count": 719692,
+        "entries": 2221,
+        "hanzi_count": 583408,
+        "works": 21
       }
     },
     "classic_by_source_kind": {
       "global": 7,
-      "wikisource": 20
+      "wikisource": 21
     },
     "classic_by_work": {
       "attiret-lettres": 60,
@@ -101,6 +101,7 @@
       "taoan-mengyi": 130,
       "watelet-jardin-chinois": 3,
       "wulin-jiushi": 103,
+      "wumen-biaoyin": 452,
       "wuxing-yuanlinji": 36,
       "xianqingouji": 110,
       "yangzhou-huafanglu": 42,
@@ -108,24 +109,24 @@
       "zhongwu-jiwen": 222,
       "zunsheng-bajian": 416
     },
-    "classic_entries": 1904,
+    "classic_entries": 2356,
     "classic_global_snapshots": 7,
-    "classic_hanzi": 567986,
-    "classic_works": 27,
+    "classic_hanzi": 595672,
+    "classic_works": 28,
     "collation_snapshots": 5,
     "collations_total": 3,
     "design_motif_anchors": 49,
     "design_motif_lattice": 10,
     "design_motif_paving": 7,
     "design_motif_studio_quotes": 2,
-    "garden_alias_exclusions": 24,
+    "garden_alias_exclusions": 30,
     "garden_alias_gardens": 50,
     "garden_aliases": 62,
-    "garden_literal_alias_hits": 9,
-    "garden_literal_excluded_hits": 38,
-    "garden_literal_name_hits": 577,
+    "garden_literal_alias_hits": 13,
+    "garden_literal_excluded_hits": 44,
+    "garden_literal_name_hits": 590,
     "gardens": 108,
-    "gardens_with_literal_mentions": 19,
+    "gardens_with_literal_mentions": 23,
     "general_entries": 16,
     "image_sources_total": 5,
     "open_resources": 22,
@@ -141,8 +142,8 @@
       "linked": 11
     },
     "poetic_quote_sources_entries": 0,
-    "search_docs": 2691,
-    "search_tokens": 259183,
+    "search_docs": 3144,
+    "search_tokens": 267977,
     "yuandao_coverage": {
       "edition-note": 2,
       "outline-only": 31,
@@ -298,24 +299,24 @@
       "sha256": "7e9d18ef28fb6d773569acd59eaa0c5742fb8c24d13a46fd0f2179da1cb86d32"
     },
     {
-      "bytes": 3690880,
+      "bytes": 4022397,
       "path": "knowledge/sources/open/classics.json",
-      "sha256": "9faed149ba18df4555491b71441ce90e52d0d7235fd38ee0c1eaa6be59c9cc59"
+      "sha256": "5b464640788a42c246b099b72342b8eb04ad94add9d8e38357f4f1d7caada7ab"
     },
     {
-      "bytes": 27882,
+      "bytes": 28477,
       "path": "knowledge/kb/open-sources.json",
-      "sha256": "15e064844258a4f2d6ce5d1f1195c7551c86526468650dcadbc9f00b7262469d"
+      "sha256": "088c65030c9dd30256b2e79f62be9030168491eb0424a3153f39073f0a2b9fa9"
     },
     {
       "bytes": 63010,
       "path": "knowledge/kb/citations.json",
-      "sha256": "152bee2b8b131af16967d909ac68e6752258f3009f25bdd95741bab60b352b3a"
+      "sha256": "ab7e5786f45ef767e34876385d446057db369842549f9940fd24b4ed253163ef"
     },
     {
-      "bytes": 30193,
+      "bytes": 31906,
       "path": "knowledge/kb/garden-aliases.json",
-      "sha256": "e7d14094b86528e93b0d43d3992877ce78074ea6203e637a11f7d639542369a4"
+      "sha256": "d8ee4aba9ac372bbe92125d8014fd0fb3cf5ba2d7063d19dd054e447f5a7eade"
     },
     {
       "bytes": 26464,
@@ -498,9 +499,9 @@
       "sha256": "756fe5867d315c00a865841c24dad312acf0556a191aea37b0447efd810c1f14"
     },
     {
-      "bytes": 100956,
+      "bytes": 113735,
       "path": "knowledge/sources/open/wikisource/index.json",
-      "sha256": "fcf47679be632c275ed6e698b4848750c5dd0b7df09eb085f663394aa0d2596a"
+      "sha256": "3a6fd8ffe57e25a251c3e1321f316155647e90e4ada2cfcd600187d4aac9a522"
     },
     {
       "bytes": 2911,
@@ -691,6 +692,11 @@
       "bytes": 15614,
       "path": "knowledge/sources/open/wikisource/wulin-jiushi-10.wikitext",
       "sha256": "5cd2061d97bb78b783ced77f9546401015eb1e9e71b09700d88bdce0540ed2fa"
+    },
+    {
+      "bytes": 547003,
+      "path": "knowledge/sources/open/wikisource/wumen-biaoyin.wikitext",
+      "sha256": "c1cdd329d01fec34ff2ef2e8f47ff2706124a93fa1ec4f5392e4664f09c87a32"
     },
     {
       "bytes": 7845,
@@ -988,19 +994,19 @@
       "sha256": "114dfe069a923b179492c049aba1d50eda035b9c4376d817f0cfed6224e62bbf"
     },
     {
-      "bytes": 21714,
+      "bytes": 22391,
       "path": "knowledge/kb/ontology.json",
-      "sha256": "862fcb26441637a4ebc02a10872c18dc7efda4f197a41dea2c50df9217a4c237"
+      "sha256": "3f9f80c133d5dcdeebf3adb7d46208971db366217acd0ead98aab55841cec729"
     },
     {
-      "bytes": 37633,
+      "bytes": 39156,
       "path": "knowledge/kb/sources.json",
-      "sha256": "620b029e132f5fd2a7d32db3b95fba90b335cd8215b6cd689aa0aa09ec96a07b"
+      "sha256": "598895a9a014434df514b9f52015a3b33e00038b5d93f49ee9599f6b3f43d0e0"
     },
     {
       "bytes": 11859,
       "path": "knowledge/kb/modules.json",
-      "sha256": "825ddc07241afa41d1214f963685e90a1d8365c616c8adf7254b19dd578d00ce"
+      "sha256": "44de12b68aadb4783a47f0ab3ba91c10ee24bba9d7805d3f4fda6b6fbeca65fa"
     },
     {
       "bytes": 128550,
@@ -1023,7 +1029,7 @@
       "sha256": "1eeaaf4113310204aeb9402b0d75217680945d1a20f5670481a1ef40369c122f"
     }
   ],
-  "kb_version": "2.6.0-phase3",
+  "kb_version": "2.7.0-phase3",
   "outputs": [
     {
       "bytes": 50084,
@@ -1031,14 +1037,14 @@
       "sha256": "ceec034bcab0941775f755a2c499b2eef4d427b541d5f114bb0384734a47ac0d"
     },
     {
-      "bytes": 3351700,
+      "bytes": 3645583,
       "path": "knowledge/kb/corpus/classics.entries.jsonl",
-      "sha256": "1d85949904cc6a93948aeb0a88e1dfaf50fe6c6ef811969e64a1185f4793556f"
+      "sha256": "d77b7a1908bf54149529f130c55753d23483100aec5c250aab1c28f752ecd78e"
     },
     {
-      "bytes": 109674,
+      "bytes": 113733,
       "path": "knowledge/kb/corpus/classics.works.jsonl",
-      "sha256": "56b2d192969aec4c64ecf2fee37879405f65b7b0d9b9cdd8496565627cc79768"
+      "sha256": "92b1b216359740d5e789e416bf03d55412ce4003125d60f43b18eca70895436a"
     },
     {
       "bytes": 40212,
@@ -1051,9 +1057,9 @@
       "sha256": "83ff10a6df3f9a948aa3cfbb0f0750080016ceaab1df2a64fe96e169443bbcff"
     },
     {
-      "bytes": 23712,
+      "bytes": 24285,
       "path": "knowledge/kb/corpus/open.resources.jsonl",
-      "sha256": "ea0e193edd33004bd26a65d31c4f2e6101470b56044597172508dcf5e33c944a"
+      "sha256": "7bb50db2d40ed528f72a6feb83fc4ca99a3b02a3846f86b9210d3177781a1f8a"
     },
     {
       "bytes": 54175,
@@ -1083,22 +1089,22 @@
     {
       "bytes": 59971,
       "path": "knowledge/kb/index/citations.json",
-      "sha256": "02b5adcdcb553a571680c32787d68e7a7186bbc7a93b5ecbd79bd5142e10497e"
+      "sha256": "20588779fc140b4c6cfffc5aabddfde945613154f307c764e127cd0c17fc8590"
     },
     {
-      "bytes": 223417,
+      "bytes": 232757,
       "path": "knowledge/kb/index/crossrefs.json",
-      "sha256": "305ef9b3a4e745f6f75f4d13db479117d4cca78c5fc6de681f43c4d450255a32"
+      "sha256": "ab251e75c56591d8479281dd3aa38e81e68c1f0dd5431ff964eb3f89fc055228"
     },
     {
-      "bytes": 108455,
+      "bytes": 109191,
       "path": "knowledge/kb/index/gardens.json",
-      "sha256": "3100a04e5454225bcda5b6bd53397b0d77f86ac351356b5327f0ddc70dae1201"
+      "sha256": "0e04310721d4300ab5c3a5bf5f7f445108b83670cb1903711901459d1d53d498"
     },
     {
-      "bytes": 5675284,
+      "bytes": 5948637,
       "path": "knowledge/kb/index/search.json",
-      "sha256": "b914b8c56a157c8a84b4a12a4a7e8aaa9b2699ef38e9cb7961bc2d7f6b02710a"
+      "sha256": "def8e6267010e0f3be9a443cafeaeed65403de0e1c43e00f2fa5b911a84a63e3"
     },
     {
       "bytes": 42274,
@@ -1106,19 +1112,19 @@
       "sha256": "efa4da8fce9cc4b6ad91a9d30c4570c5a8c1de6ad981ee7c9af9fef1c70ac5fe"
     },
     {
-      "bytes": 150353,
+      "bytes": 174905,
       "path": "knowledge/kb/generated/classics.catalog.md",
-      "sha256": "24c8e3d41706883ffb18cd054811cbc86827cc0aaf84431e08e66b2152742369"
+      "sha256": "8cd8e09fa828d2a7a3fcc20120d4dc7dbabf6475a1d1e87e27cbc90b9c3278a0"
     },
     {
-      "bytes": 4452,
+      "bytes": 4473,
       "path": "knowledge/kb/generated/kb-stats.md",
-      "sha256": "ecb0c68bf89190281780bb7e8fb47739af12f7ed05eba5ff80cf26435bf5c74f"
+      "sha256": "67752bc62ec8ef0c2a0716658febefebe217dbad2e8011aa31d3571f8892d046"
     },
     {
-      "bytes": 23356,
+      "bytes": 23929,
       "path": "knowledge/kb/generated/open-registry.md",
-      "sha256": "19607b3b0ee8546c4b6c6ffe1b6a683606ded1b9bd7f5cd06d04cc68e1e6f55b"
+      "sha256": "1fdc748bf15c82dc1a8369d896048e8d2d0f0a057c742e2eb1614487e7eb38d2"
     },
     {
       "bytes": 15990,

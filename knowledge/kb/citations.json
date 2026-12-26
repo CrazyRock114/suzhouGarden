@@ -1277,7 +1277,7 @@
       "verified": false
     }
   ],
-  "kb_version": "2.6.0-phase3",
+  "kb_version": "2.7.0-phase3",
   "method": "以 OpenCC TSCharacters 单字繁简表（data/trad2simp.tsv，全表）归一化为简体并仅保留 CJK 字后：verbatim = 段落在 kb_refs 条目原文（YY 用 original_clean，典籍用 paragraphs 拼接）中逐字命中；adapted = 无完整逐字段但与 kb_refs 条目最长连续逐字重合 ≥8 字；editorial = 未能逐字回链的编者释义/归纳/泛称署名/库外作品；unresolved = 明确署已入库典籍之名而该典籍查无其文。所有判定均由 audit.mjs 用同一 normCjk/lcsLength 复算。",
   "revision_notes": [
     "本表按「全表繁简单字归一（OpenCC TSCharacters，3221 字）+ 逐分句/子句细分段」复核。《三期调研与规划报告》§5.2 的初筛口径（按「……」切整段、仅 ~38 字园名用字归一）得 1 / 4 / 4 / 38；本表为 1 / 9 / 1 / 34 / 2（verbatim / partial / adapted / editorial / unresolved）。",

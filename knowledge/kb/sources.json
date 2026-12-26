@@ -538,6 +538,19 @@
       "title": "Geschichte der Gartenkunst, Bd. 2 — XIV. Kapitel: China und Japan（Internet Archive dbc.wroc.pl.008617）",
       "url": "https://archive.org/download/dbc.wroc.pl.008617/008617_djvu.txt",
       "verification": "B"
+    },
+    {
+      "author": "清·顧震濤",
+      "copyright": "public-domain",
+      "edition": "維基文庫本（單頁 20 卷本；頁面標記 Textquality 25%；rev 8745193）",
+      "id": "ws-wumen-biaoyin",
+      "in_kb": "knowledge/sources/open/classics.json（work: wumen-biaoyin，452 條）；原始快照 knowledge/sources/open/wikisource/wumen-biaoyin.wikitext（1 頁）",
+      "kind": "open-classic-text",
+      "license": "PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）",
+      "notes": "底本為維基文庫 2026-12-26 快照（單頁〈吳門表隱〉rev 8745193，pageid 106914，547,003 B）；本庫試點取卷一至卷五（5 卷），逐條切分共 452 條（WMBY-01-001..WMBY-05-070；卷一 95、卷二 92、卷三 115、卷四 80、卷五 70），卷六至卷二十與卷首「吳門表隱詩」未入庫。原頁無條目標題，條目 heading / heading_source 為 null、kind: paragraph。頁面標 Category:25%（Textquality 25%，未校勘轉錄），work 級 verification: B；未掛 Category:PD-old（分類含 Category:25%、Category:清朝、Category:顧震濤 等），原文 PD 性依作者顧震濤（清道光間人，書中記至道光二十一年）逝世年代判定。卷中缺字「□」17 處照錄，未補；「虎邱」15 見照錄未改作「虎丘」；無私有區字元。",
+      "title": "吳門表隱（卷一–卷五）",
+      "url": "https://zh.wikisource.org/wiki/%E5%90%B3%E9%96%80%E8%A1%A8%E9%9A%B1",
+      "verification": "B"
     }
   ]
 }

@@ -1,18 +1,18 @@
 # 開放典籍層目錄（自動生成）
 
 > 由 knowledge/sources/open/classics.json 經 knowledge/kb/tools/build.mjs 生成，請勿手改；改數據源後重跑 npm run kb:build。
-> 口徑：公有領域全文（維基文庫快照 20 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 27 部 1904 條（中文 20 部 1769 條 / 日本語 1 部 21 條 / English 3 部 26 條 / Français 2 部 63 條 / Deutsch 1 部 25 條），純漢字 567986（僅計 CJK 漢字，拉丁文本為 0），含標點字元 1070104。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。
+> 口徑：公有領域全文（維基文庫快照 21 部，逐頁 revid 見 sources/open/wikisource/index.json；多語言快照 7 部，出處與 sha256 見 sources/open/global/index.json）；共 28 部 2356 條（中文 21 部 2221 條 / 日本語 1 部 21 條 / English 3 部 26 條 / Français 2 部 63 條 / Deutsch 1 部 25 條），純漢字 595672（僅計 CJK 漢字，拉丁文本為 0），含標點字元 1104636。原文照錄不改字、不加標點；維基文庫腳註模板 {{*|…}} 轉寫為〔注：…〕，無法還原的生僻字以 〓 佔位（見條目 skchar_placeholders / pua_placeholders）；青空文庫外字以 〓 佔位（見條目 gaiji_placeholders / gaiji_resolved）；三種 OCR 文本（ATTR / WATEL / GOTH）verification B，不改 OCR 錯字。
 
 ## 按語言統計
 
 | 語言 | 代碼 | 作品 | 條目 | 純漢字 | 含標點字元 |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| 中文 | zh | 20 | 1769 | 555722 | 685160 |
+| 中文 | zh | 21 | 2221 | 583408 | 719692 |
 | 日本語 | ja | 1 | 21 | 12264 | 34171 |
 | English | en | 3 | 26 | 0 | 194501 |
 | Français | fr | 2 | 63 | 0 | 53982 |
 | Deutsch | de | 1 | 25 | 0 | 102290 |
-| 合計 | | 27 | 1904 | 567986 | 1070104 |
+| 合計 | | 28 | 2356 | 595672 | 1104636 |
 
 ## 作品一覽
 
@@ -45,7 +45,8 @@
 | WATEL | fr | Essai sur les jardins — LE JARDIN CHINOIS | Claude-Henri Watelet（1718–1786） | 3 | 0 | 10448 | global 1 |
 | GOTH | de | Geschichte der Gartenkunst, Bd. 2 — XIV. Kapitel: China und Japan | Marie Luise Gothein（1863–1931） | 25 | 0 | 102290 | global 1 |
 | ZSBJ | zh | 遵生八牋（卷七、八、十四–十六） | 明·高濂 | 416 | 91429 | 113927 | wikisource 5 |
-| 合計 | | 27 部 | | 1904 | 567986 | 1070104 | 117 |
+| WMBY | zh | 吳門表隱（卷一–卷五） | 清·顧震濤 | 452 | 27686 | 34532 | wikisource 1 |
+| 合計 | | 28 部 | | 2356 | 595672 | 1104636 | 118 |
 
 ## CWZ ｜《長物志》｜ 明·文震亨（明）
 
@@ -2534,6 +2535,489 @@
 - ZSBJ-16-198 卷十六・癭竹（12 字）
 - ZSBJ-16-199 卷十六・羅浮竹（36 字）
 - ZSBJ-16-200 卷十六・童子寺竹（29 字）
+
+</details>
+
+## WMBY ｜《吳門表隱（卷一–卷五）》｜ 清·顧震濤（清）
+
+- 語言：中文（zh / Hani）｜ 來源類型：維基文庫（wikisource）
+- 版本：維基文庫本（單頁 20 卷本；頁面標記 Textquality 25%；rev 8745193；本庫試點取卷一至卷五）
+- 條目 452 ｜ 純漢字 27686 ｜ 含標點字元 34532 ｜ 來源 1 頁：wumen-biaoyin rev 8745193
+- 核驗層級：B ｜ 版權：public-domain ｜ 許可：PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）
+- 收錄範圍：僅收卷一至卷五（試點抽取），卷六至卷二十（含 ===坊表===／===吳郡名賢補遺===／===附錄===／===人物=== 等）與卷首「吳門表隱詩」未入庫；全書為單頁 547,003 B、20 卷，本庫未全量收錄。
+- 質量說明：維基文庫頁面標註 Textquality 25%（Category:25%），未校勘轉錄，可能存在訛字、誤斷；按現行核驗口徑 verification: B（與《履園叢話》卷二十同級）。頁面未掛 Category:PD-old（分類含 Category:25%、Category:清朝、Category:顧震濤 等），原文 PD 性依作者顧震濤（清道光間人，書中記至道光二十一年）逝世年代判定。本庫未與清道光刻本對校。
+- 質量標記：Textquality 25%
+- 註：底本為維基文庫 2026-12-26 快照（單頁〈吳門表隱〉rev 8745193，pageid 106914，547,003 B；頁首為 {{Textquality|25%}}{{header|…}} 與「==吳門表隱詩==」題詠，本庫不取）。
+- 註：取卷一至卷五：原頁以「==卷一==」…「==卷五==」卷題分卷（至「==卷六==」前止），每卷由空行分隔的單行條目組成，逐條（每塊）生成 1 條：WMBY-01-001 … WMBY-05-070。
+- 註：原頁無條目標題，所有條目 heading / heading_source 為 null、kind: paragraph（與多語言 ATTR 等無標題段落一致）；正文照錄原文不改字、不加標點。
+- 註：模板：{{*|…}} → 〔注：…〕；{{YL|…}} → 年號文字；{{参|篱|推测的缺字}} → 篱〔注：推测的缺字〕（簡體「参」與繁體「參」同規則）；{{!|𨮁|金粵}} → 𨮁；-{云}- → 云；[[w:華佗|元化先生]] → 元化先生。
+- 註：卷一至卷五無私有區字元（PUA 0）；無 SKchar、無外字。
+- 註：原文缺字「□」17 處照錄（未補）；「虎邱」15 見照錄，未改作「虎丘」。
+- 註：原頁另有 3 處以花括號標記的生僻字描述（WMBY-04-019「吳{大弓}昧墓」「六直{大弓}陵山」2 處、WMBY-04-044「徐{處言}」1 處），係原頁編者所記字形部件、非模板殘留，本庫照錄未改（不視作解析殘留）。
+- 註：試點範圍說明：卷一至卷五覆蓋城坊、橋梁、寺塔、祠廟、園林第宅、古蹟、碑刻、節孝等；卷六至卷二十（含坊表、吳郡名賢補遺、附錄、人物等 4 個 === 標題及其餘卷）未入庫。
+
+| 卷/部門 | 主題 | 條目數 |
+| :--- | :--- | ---: |
+| 卷一 | — | 95 |
+| 卷二 | — | 92 |
+| 卷三 | — | 115 |
+| 卷四 | — | 80 |
+| 卷五 | — | 70 |
+
+<details><summary>條目清單（452 條，點擊展開）</summary>
+
+- WMBY-01-001 卷一・[paragraph]（48 字）
+- WMBY-01-002 卷一・[paragraph]（49 字）
+- WMBY-01-003 卷一・[paragraph]（31 字）
+- WMBY-01-004 卷一・[paragraph]（13 字）
+- WMBY-01-005 卷一・[paragraph]（58 字）
+- WMBY-01-006 卷一・[paragraph]（37 字）
+- WMBY-01-007 卷一・[paragraph]（59 字）
+- WMBY-01-008 卷一・[paragraph]（16 字）
+- WMBY-01-009 卷一・[paragraph]（36 字）
+- WMBY-01-010 卷一・[paragraph]（69 字）
+- WMBY-01-011 卷一・[paragraph]（21 字）
+- WMBY-01-012 卷一・[paragraph]（23 字）
+- WMBY-01-013 卷一・[paragraph]（63 字）
+- WMBY-01-014 卷一・[paragraph]（16 字）
+- WMBY-01-015 卷一・[paragraph]（32 字）
+- WMBY-01-016 卷一・[paragraph]（37 字）
+- WMBY-01-017 卷一・[paragraph]（43 字）
+- WMBY-01-018 卷一・[paragraph]（45 字）
+- WMBY-01-019 卷一・[paragraph]（20 字）
+- WMBY-01-020 卷一・[paragraph]（243 字）
+- WMBY-01-021 卷一・[paragraph]（90 字）
+- WMBY-01-022 卷一・[paragraph]（30 字）
+- WMBY-01-023 卷一・[paragraph]（42 字）
+- WMBY-01-024 卷一・[paragraph]（33 字）
+- WMBY-01-025 卷一・[paragraph]（35 字）
+- WMBY-01-026 卷一・[paragraph]（57 字）
+- WMBY-01-027 卷一・[paragraph]（9 字）
+- WMBY-01-028 卷一・[paragraph]（38 字）
+- WMBY-01-029 卷一・[paragraph]（14 字）
+- WMBY-01-030 卷一・[paragraph]（18 字）
+- WMBY-01-031 卷一・[paragraph]（34 字）
+- WMBY-01-032 卷一・[paragraph]（30 字）
+- WMBY-01-033 卷一・[paragraph]（30 字）
+- WMBY-01-034 卷一・[paragraph]（44 字）
+- WMBY-01-035 卷一・[paragraph]（222 字）
+- WMBY-01-036 卷一・[paragraph]（44 字）
+- WMBY-01-037 卷一・[paragraph]（18 字）
+- WMBY-01-038 卷一・[paragraph]（13 字）
+- WMBY-01-039 卷一・[paragraph]（6 字）
+- WMBY-01-040 卷一・[paragraph]（38 字）
+- WMBY-01-041 卷一・[paragraph]（52 字）
+- WMBY-01-042 卷一・[paragraph]（46 字）
+- WMBY-01-043 卷一・[paragraph]（19 字）
+- WMBY-01-044 卷一・[paragraph]（24 字）
+- WMBY-01-045 卷一・[paragraph]（14 字）
+- WMBY-01-046 卷一・[paragraph]（18 字）
+- WMBY-01-047 卷一・[paragraph]（346 字）
+- WMBY-01-048 卷一・[paragraph]（82 字）
+- WMBY-01-049 卷一・[paragraph]（65 字）
+- WMBY-01-050 卷一・[paragraph]（44 字）
+- WMBY-01-051 卷一・[paragraph]（46 字）
+- WMBY-01-052 卷一・[paragraph]（7 字）
+- WMBY-01-053 卷一・[paragraph]（10 字）
+- WMBY-01-054 卷一・[paragraph]（11 字）
+- WMBY-01-055 卷一・[paragraph]（22 字）
+- WMBY-01-056 卷一・[paragraph]（14 字）
+- WMBY-01-057 卷一・[paragraph]（34 字）
+- WMBY-01-058 卷一・[paragraph]（26 字）
+- WMBY-01-059 卷一・[paragraph]（29 字）
+- WMBY-01-060 卷一・[paragraph]（17 字）
+- WMBY-01-061 卷一・[paragraph]（29 字）
+- WMBY-01-062 卷一・[paragraph]（26 字）
+- WMBY-01-063 卷一・[paragraph]（28 字）
+- WMBY-01-064 卷一・[paragraph]（126 字）
+- WMBY-01-065 卷一・[paragraph]（40 字）
+- WMBY-01-066 卷一・[paragraph]（64 字）
+- WMBY-01-067 卷一・[paragraph]（40 字）
+- WMBY-01-068 卷一・[paragraph]（36 字）
+- WMBY-01-069 卷一・[paragraph]（66 字）
+- WMBY-01-070 卷一・[paragraph]（51 字）
+- WMBY-01-071 卷一・[paragraph]（36 字）
+- WMBY-01-072 卷一・[paragraph]（12 字）
+- WMBY-01-073 卷一・[paragraph]（82 字）
+- WMBY-01-074 卷一・[paragraph]（152 字）
+- WMBY-01-075 卷一・[paragraph]（32 字）
+- WMBY-01-076 卷一・[paragraph]（65 字）
+- WMBY-01-077 卷一・[paragraph]（15 字）
+- WMBY-01-078 卷一・[paragraph]（16 字）
+- WMBY-01-079 卷一・[paragraph]（18 字）
+- WMBY-01-080 卷一・[paragraph]（151 字）
+- WMBY-01-081 卷一・[paragraph]（20 字）
+- WMBY-01-082 卷一・[paragraph]（96 字）
+- WMBY-01-083 卷一・[paragraph]（22 字）
+- WMBY-01-084 卷一・[paragraph]（40 字）
+- WMBY-01-085 卷一・[paragraph]（46 字）
+- WMBY-01-086 卷一・[paragraph]（64 字）
+- WMBY-01-087 卷一・[paragraph]（25 字）
+- WMBY-01-088 卷一・[paragraph]（18 字）
+- WMBY-01-089 卷一・[paragraph]（50 字）
+- WMBY-01-090 卷一・[paragraph]（13 字）
+- WMBY-01-091 卷一・[paragraph]（26 字）
+- WMBY-01-092 卷一・[paragraph]（26 字）
+- WMBY-01-093 卷一・[paragraph]（25 字）
+- WMBY-01-094 卷一・[paragraph]（37 字）
+- WMBY-01-095 卷一・[paragraph]（18 字）
+- WMBY-02-001 卷二・[paragraph]（37 字）
+- WMBY-02-002 卷二・[paragraph]（51 字）
+- WMBY-02-003 卷二・[paragraph]（62 字）
+- WMBY-02-004 卷二・[paragraph]（35 字）
+- WMBY-02-005 卷二・[paragraph]（62 字）
+- WMBY-02-006 卷二・[paragraph]（40 字）
+- WMBY-02-007 卷二・[paragraph]（27 字）
+- WMBY-02-008 卷二・[paragraph]（37 字）
+- WMBY-02-009 卷二・[paragraph]（55 字）
+- WMBY-02-010 卷二・[paragraph]（25 字）
+- WMBY-02-011 卷二・[paragraph]（31 字）
+- WMBY-02-012 卷二・[paragraph]（19 字）
+- WMBY-02-013 卷二・[paragraph]（16 字）
+- WMBY-02-014 卷二・[paragraph]（31 字）
+- WMBY-02-015 卷二・[paragraph]（18 字）
+- WMBY-02-016 卷二・[paragraph]（25 字）
+- WMBY-02-017 卷二・[paragraph]（20 字）
+- WMBY-02-018 卷二・[paragraph]（91 字）
+- WMBY-02-019 卷二・[paragraph]（38 字）
+- WMBY-02-020 卷二・[paragraph]（18 字）
+- WMBY-02-021 卷二・[paragraph]（66 字）
+- WMBY-02-022 卷二・[paragraph]（14 字）
+- WMBY-02-023 卷二・[paragraph]（13 字）
+- WMBY-02-024 卷二・[paragraph]（27 字）
+- WMBY-02-025 卷二・[paragraph]（25 字）
+- WMBY-02-026 卷二・[paragraph]（39 字）
+- WMBY-02-027 卷二・[paragraph]（42 字）
+- WMBY-02-028 卷二・[paragraph]（31 字）
+- WMBY-02-029 卷二・[paragraph]（48 字）
+- WMBY-02-030 卷二・[paragraph]（270 字）
+- WMBY-02-031 卷二・[paragraph]（26 字）
+- WMBY-02-032 卷二・[paragraph]（45 字）
+- WMBY-02-033 卷二・[paragraph]（56 字）
+- WMBY-02-034 卷二・[paragraph]（23 字）
+- WMBY-02-035 卷二・[paragraph]（64 字）
+- WMBY-02-036 卷二・[paragraph]（51 字）
+- WMBY-02-037 卷二・[paragraph]（20 字）
+- WMBY-02-038 卷二・[paragraph]（42 字）
+- WMBY-02-039 卷二・[paragraph]（76 字）
+- WMBY-02-040 卷二・[paragraph]（19 字）
+- WMBY-02-041 卷二・[paragraph]（17 字）
+- WMBY-02-042 卷二・[paragraph]（37 字）
+- WMBY-02-043 卷二・[paragraph]（36 字）
+- WMBY-02-044 卷二・[paragraph]（23 字）
+- WMBY-02-045 卷二・[paragraph]（19 字）
+- WMBY-02-046 卷二・[paragraph]（216 字）
+- WMBY-02-047 卷二・[paragraph]（88 字）
+- WMBY-02-048 卷二・[paragraph]（30 字）
+- WMBY-02-049 卷二・[paragraph]（69 字）
+- WMBY-02-050 卷二・[paragraph]（88 字）
+- WMBY-02-051 卷二・[paragraph]（41 字）
+- WMBY-02-052 卷二・[paragraph]（54 字）
+- WMBY-02-053 卷二・[paragraph]（92 字）
+- WMBY-02-054 卷二・[paragraph]（66 字）
+- WMBY-02-055 卷二・[paragraph]（174 字）
+- WMBY-02-056 卷二・[paragraph]（30 字）
+- WMBY-02-057 卷二・[paragraph]（21 字）
+- WMBY-02-058 卷二・[paragraph]（72 字）
+- WMBY-02-059 卷二・[paragraph]（49 字）
+- WMBY-02-060 卷二・[paragraph]（24 字）
+- WMBY-02-061 卷二・[paragraph]（23 字）
+- WMBY-02-062 卷二・[paragraph]（131 字）
+- WMBY-02-063 卷二・[paragraph]（80 字）
+- WMBY-02-064 卷二・[paragraph]（60 字）
+- WMBY-02-065 卷二・[paragraph]（58 字）
+- WMBY-02-066 卷二・[paragraph]（58 字）
+- WMBY-02-067 卷二・[paragraph]（52 字）
+- WMBY-02-068 卷二・[paragraph]（30 字）
+- WMBY-02-069 卷二・[paragraph]（30 字）
+- WMBY-02-070 卷二・[paragraph]（51 字）
+- WMBY-02-071 卷二・[paragraph]（34 字）
+- WMBY-02-072 卷二・[paragraph]（28 字）
+- WMBY-02-073 卷二・[paragraph]（58 字）
+- WMBY-02-074 卷二・[paragraph]（67 字）
+- WMBY-02-075 卷二・[paragraph]（38 字）
+- WMBY-02-076 卷二・[paragraph]（44 字）
+- WMBY-02-077 卷二・[paragraph]（64 字）
+- WMBY-02-078 卷二・[paragraph]（17 字）
+- WMBY-02-079 卷二・[paragraph]（71 字）
+- WMBY-02-080 卷二・[paragraph]（26 字）
+- WMBY-02-081 卷二・[paragraph]（29 字）
+- WMBY-02-082 卷二・[paragraph]（43 字）
+- WMBY-02-083 卷二・[paragraph]（29 字）
+- WMBY-02-084 卷二・[paragraph]（52 字）
+- WMBY-02-085 卷二・[paragraph]（27 字）
+- WMBY-02-086 卷二・[paragraph]（87 字）
+- WMBY-02-087 卷二・[paragraph]（33 字）
+- WMBY-02-088 卷二・[paragraph]（23 字）
+- WMBY-02-089 卷二・[paragraph]（20 字）
+- WMBY-02-090 卷二・[paragraph]（44 字）
+- WMBY-02-091 卷二・[paragraph]（24 字）
+- WMBY-02-092 卷二・[paragraph]（20 字）
+- WMBY-03-001 卷三・[paragraph]（45 字）
+- WMBY-03-002 卷三・[paragraph]（51 字）
+- WMBY-03-003 卷三・[paragraph]（35 字）
+- WMBY-03-004 卷三・[paragraph]（26 字）
+- WMBY-03-005 卷三・[paragraph]（32 字）
+- WMBY-03-006 卷三・[paragraph]（43 字）
+- WMBY-03-007 卷三・[paragraph]（61 字）
+- WMBY-03-008 卷三・[paragraph]（31 字）
+- WMBY-03-009 卷三・[paragraph]（35 字）
+- WMBY-03-010 卷三・[paragraph]（32 字）
+- WMBY-03-011 卷三・[paragraph]（43 字）
+- WMBY-03-012 卷三・[paragraph]（10 字）
+- WMBY-03-013 卷三・[paragraph]（31 字）
+- WMBY-03-014 卷三・[paragraph]（46 字）
+- WMBY-03-015 卷三・[paragraph]（47 字）
+- WMBY-03-016 卷三・[paragraph]（48 字）
+- WMBY-03-017 卷三・[paragraph]（163 字）
+- WMBY-03-018 卷三・[paragraph]（17 字）
+- WMBY-03-019 卷三・[paragraph]（36 字）
+- WMBY-03-020 卷三・[paragraph]（40 字）
+- WMBY-03-021 卷三・[paragraph]（55 字）
+- WMBY-03-022 卷三・[paragraph]（38 字）
+- WMBY-03-023 卷三・[paragraph]（23 字）
+- WMBY-03-024 卷三・[paragraph]（23 字）
+- WMBY-03-025 卷三・[paragraph]（25 字）
+- WMBY-03-026 卷三・[paragraph]（23 字）
+- WMBY-03-027 卷三・[paragraph]（24 字）
+- WMBY-03-028 卷三・[paragraph]（25 字）
+- WMBY-03-029 卷三・[paragraph]（72 字）
+- WMBY-03-030 卷三・[paragraph]（38 字）
+- WMBY-03-031 卷三・[paragraph]（52 字）
+- WMBY-03-032 卷三・[paragraph]（85 字）
+- WMBY-03-033 卷三・[paragraph]（21 字）
+- WMBY-03-034 卷三・[paragraph]（38 字）
+- WMBY-03-035 卷三・[paragraph]（67 字）
+- WMBY-03-036 卷三・[paragraph]（58 字）
+- WMBY-03-037 卷三・[paragraph]（102 字）
+- WMBY-03-038 卷三・[paragraph]（8 字）
+- WMBY-03-039 卷三・[paragraph]（37 字）
+- WMBY-03-040 卷三・[paragraph]（72 字）
+- WMBY-03-041 卷三・[paragraph]（116 字）
+- WMBY-03-042 卷三・[paragraph]（121 字）
+- WMBY-03-043 卷三・[paragraph]（46 字）
+- WMBY-03-044 卷三・[paragraph]（28 字）
+- WMBY-03-045 卷三・[paragraph]（39 字）
+- WMBY-03-046 卷三・[paragraph]（88 字）
+- WMBY-03-047 卷三・[paragraph]（43 字）
+- WMBY-03-048 卷三・[paragraph]（26 字）
+- WMBY-03-049 卷三・[paragraph]（38 字）
+- WMBY-03-050 卷三・[paragraph]（45 字）
+- WMBY-03-051 卷三・[paragraph]（123 字）
+- WMBY-03-052 卷三・[paragraph]（29 字）
+- WMBY-03-053 卷三・[paragraph]（58 字）
+- WMBY-03-054 卷三・[paragraph]（23 字）
+- WMBY-03-055 卷三・[paragraph]（55 字）
+- WMBY-03-056 卷三・[paragraph]（35 字）
+- WMBY-03-057 卷三・[paragraph]（113 字）
+- WMBY-03-058 卷三・[paragraph]（67 字）
+- WMBY-03-059 卷三・[paragraph]（16 字）
+- WMBY-03-060 卷三・[paragraph]（85 字）
+- WMBY-03-061 卷三・[paragraph]（42 字）
+- WMBY-03-062 卷三・[paragraph]（76 字）
+- WMBY-03-063 卷三・[paragraph]（54 字）
+- WMBY-03-064 卷三・[paragraph]（32 字）
+- WMBY-03-065 卷三・[paragraph]（61 字）
+- WMBY-03-066 卷三・[paragraph]（19 字）
+- WMBY-03-067 卷三・[paragraph]（18 字）
+- WMBY-03-068 卷三・[paragraph]（24 字）
+- WMBY-03-069 卷三・[paragraph]（37 字）
+- WMBY-03-070 卷三・[paragraph]（78 字）
+- WMBY-03-071 卷三・[paragraph]（84 字）
+- WMBY-03-072 卷三・[paragraph]（49 字）
+- WMBY-03-073 卷三・[paragraph]（58 字）
+- WMBY-03-074 卷三・[paragraph]（16 字）
+- WMBY-03-075 卷三・[paragraph]（23 字）
+- WMBY-03-076 卷三・[paragraph]（171 字）
+- WMBY-03-077 卷三・[paragraph]（165 字）
+- WMBY-03-078 卷三・[paragraph]（223 字）
+- WMBY-03-079 卷三・[paragraph]（45 字）
+- WMBY-03-080 卷三・[paragraph]（37 字）
+- WMBY-03-081 卷三・[paragraph]（180 字）
+- WMBY-03-082 卷三・[paragraph]（36 字）
+- WMBY-03-083 卷三・[paragraph]（70 字）
+- WMBY-03-084 卷三・[paragraph]（50 字）
+- WMBY-03-085 卷三・[paragraph]（62 字）
+- WMBY-03-086 卷三・[paragraph]（145 字）
+- WMBY-03-087 卷三・[paragraph]（41 字）
+- WMBY-03-088 卷三・[paragraph]（140 字）
+- WMBY-03-089 卷三・[paragraph]（99 字）
+- WMBY-03-090 卷三・[paragraph]（59 字）
+- WMBY-03-091 卷三・[paragraph]（36 字）
+- WMBY-03-092 卷三・[paragraph]（43 字）
+- WMBY-03-093 卷三・[paragraph]（43 字）
+- WMBY-03-094 卷三・[paragraph]（130 字）
+- WMBY-03-095 卷三・[paragraph]（298 字）
+- WMBY-03-096 卷三・[paragraph]（193 字）
+- WMBY-03-097 卷三・[paragraph]（508 字）
+- WMBY-03-098 卷三・[paragraph]（39 字）
+- WMBY-03-099 卷三・[paragraph]（115 字）
+- WMBY-03-100 卷三・[paragraph]（51 字）
+- WMBY-03-101 卷三・[paragraph]（56 字）
+- WMBY-03-102 卷三・[paragraph]（152 字）
+- WMBY-03-103 卷三・[paragraph]（114 字）
+- WMBY-03-104 卷三・[paragraph]（288 字）
+- WMBY-03-105 卷三・[paragraph]（32 字）
+- WMBY-03-106 卷三・[paragraph]（279 字）
+- WMBY-03-107 卷三・[paragraph]（39 字）
+- WMBY-03-108 卷三・[paragraph]（32 字）
+- WMBY-03-109 卷三・[paragraph]（27 字）
+- WMBY-03-110 卷三・[paragraph]（35 字）
+- WMBY-03-111 卷三・[paragraph]（40 字）
+- WMBY-03-112 卷三・[paragraph]（57 字）
+- WMBY-03-113 卷三・[paragraph]（55 字）
+- WMBY-03-114 卷三・[paragraph]（28 字）
+- WMBY-03-115 卷三・[paragraph]（42 字）
+- WMBY-04-001 卷四・[paragraph]（228 字）
+- WMBY-04-002 卷四・[paragraph]（31 字）
+- WMBY-04-003 卷四・[paragraph]（34 字）
+- WMBY-04-004 卷四・[paragraph]（27 字）
+- WMBY-04-005 卷四・[paragraph]（24 字）
+- WMBY-04-006 卷四・[paragraph]（43 字）
+- WMBY-04-007 卷四・[paragraph]（15 字）
+- WMBY-04-008 卷四・[paragraph]（33 字）
+- WMBY-04-009 卷四・[paragraph]（61 字）
+- WMBY-04-010 卷四・[paragraph]（60 字）
+- WMBY-04-011 卷四・[paragraph]（21 字）
+- WMBY-04-012 卷四・[paragraph]（29 字）
+- WMBY-04-013 卷四・[paragraph]（25 字）
+- WMBY-04-014 卷四・[paragraph]（68 字）
+- WMBY-04-015 卷四・[paragraph]（17 字）
+- WMBY-04-016 卷四・[paragraph]（43 字）
+- WMBY-04-017 卷四・[paragraph]（100 字）
+- WMBY-04-018 卷四・[paragraph]（22 字）
+- WMBY-04-019 卷四・[paragraph]（57 字）
+- WMBY-04-020 卷四・[paragraph]（22 字）
+- WMBY-04-021 卷四・[paragraph]（67 字）
+- WMBY-04-022 卷四・[paragraph]（30 字）
+- WMBY-04-023 卷四・[paragraph]（17 字）
+- WMBY-04-024 卷四・[paragraph]（86 字）
+- WMBY-04-025 卷四・[paragraph]（36 字）
+- WMBY-04-026 卷四・[paragraph]（22 字）
+- WMBY-04-027 卷四・[paragraph]（15 字）
+- WMBY-04-028 卷四・[paragraph]（63 字）
+- WMBY-04-029 卷四・[paragraph]（54 字）
+- WMBY-04-030 卷四・[paragraph]（18 字）
+- WMBY-04-031 卷四・[paragraph]（124 字）
+- WMBY-04-032 卷四・[paragraph]（17 字）
+- WMBY-04-033 卷四・[paragraph]（57 字）
+- WMBY-04-034 卷四・[paragraph]（46 字）
+- WMBY-04-035 卷四・[paragraph]（44 字）
+- WMBY-04-036 卷四・[paragraph]（70 字）
+- WMBY-04-037 卷四・[paragraph]（70 字）
+- WMBY-04-038 卷四・[paragraph]（56 字）
+- WMBY-04-039 卷四・[paragraph]（90 字）
+- WMBY-04-040 卷四・[paragraph]（43 字）
+- WMBY-04-041 卷四・[paragraph]（59 字）
+- WMBY-04-042 卷四・[paragraph]（16 字）
+- WMBY-04-043 卷四・[paragraph]（57 字）
+- WMBY-04-044 卷四・[paragraph]（2052 字）
+- WMBY-04-045 卷四・[paragraph]（62 字）
+- WMBY-04-046 卷四・[paragraph]（34 字）
+- WMBY-04-047 卷四・[paragraph]（56 字）
+- WMBY-04-048 卷四・[paragraph]（79 字）
+- WMBY-04-049 卷四・[paragraph]（14 字）
+- WMBY-04-050 卷四・[paragraph]（38 字）
+- WMBY-04-051 卷四・[paragraph]（48 字）
+- WMBY-04-052 卷四・[paragraph]（35 字）
+- WMBY-04-053 卷四・[paragraph]（41 字）
+- WMBY-04-054 卷四・[paragraph]（108 字）
+- WMBY-04-055 卷四・[paragraph]（55 字）
+- WMBY-04-056 卷四・[paragraph]（125 字）
+- WMBY-04-057 卷四・[paragraph]（75 字）
+- WMBY-04-058 卷四・[paragraph]（218 字）
+- WMBY-04-059 卷四・[paragraph]（65 字）
+- WMBY-04-060 卷四・[paragraph]（73 字）
+- WMBY-04-061 卷四・[paragraph]（63 字）
+- WMBY-04-062 卷四・[paragraph]（78 字）
+- WMBY-04-063 卷四・[paragraph]（30 字）
+- WMBY-04-064 卷四・[paragraph]（82 字）
+- WMBY-04-065 卷四・[paragraph]（35 字）
+- WMBY-04-066 卷四・[paragraph]（60 字）
+- WMBY-04-067 卷四・[paragraph]（62 字）
+- WMBY-04-068 卷四・[paragraph]（52 字）
+- WMBY-04-069 卷四・[paragraph]（46 字）
+- WMBY-04-070 卷四・[paragraph]（55 字）
+- WMBY-04-071 卷四・[paragraph]（50 字）
+- WMBY-04-072 卷四・[paragraph]（53 字）
+- WMBY-04-073 卷四・[paragraph]（66 字）
+- WMBY-04-074 卷四・[paragraph]（30 字）
+- WMBY-04-075 卷四・[paragraph]（61 字）
+- WMBY-04-076 卷四・[paragraph]（97 字）
+- WMBY-04-077 卷四・[paragraph]（18 字）
+- WMBY-04-078 卷四・[paragraph]（42 字）
+- WMBY-04-079 卷四・[paragraph]（26 字）
+- WMBY-04-080 卷四・[paragraph]（68 字）
+- WMBY-05-001 卷五・[paragraph]（42 字）
+- WMBY-05-002 卷五・[paragraph]（39 字）
+- WMBY-05-003 卷五・[paragraph]（38 字）
+- WMBY-05-004 卷五・[paragraph]（28 字）
+- WMBY-05-005 卷五・[paragraph]（64 字）
+- WMBY-05-006 卷五・[paragraph]（62 字）
+- WMBY-05-007 卷五・[paragraph]（65 字）
+- WMBY-05-008 卷五・[paragraph]（56 字）
+- WMBY-05-009 卷五・[paragraph]（17 字）
+- WMBY-05-010 卷五・[paragraph]（72 字）
+- WMBY-05-011 卷五・[paragraph]（53 字）
+- WMBY-05-012 卷五・[paragraph]（66 字）
+- WMBY-05-013 卷五・[paragraph]（43 字）
+- WMBY-05-014 卷五・[paragraph]（57 字）
+- WMBY-05-015 卷五・[paragraph]（115 字）
+- WMBY-05-016 卷五・[paragraph]（16 字）
+- WMBY-05-017 卷五・[paragraph]（41 字）
+- WMBY-05-018 卷五・[paragraph]（32 字）
+- WMBY-05-019 卷五・[paragraph]（34 字）
+- WMBY-05-020 卷五・[paragraph]（69 字）
+- WMBY-05-021 卷五・[paragraph]（54 字）
+- WMBY-05-022 卷五・[paragraph]（40 字）
+- WMBY-05-023 卷五・[paragraph]（162 字）
+- WMBY-05-024 卷五・[paragraph]（54 字）
+- WMBY-05-025 卷五・[paragraph]（39 字）
+- WMBY-05-026 卷五・[paragraph]（44 字）
+- WMBY-05-027 卷五・[paragraph]（25 字）
+- WMBY-05-028 卷五・[paragraph]（71 字）
+- WMBY-05-029 卷五・[paragraph]（65 字）
+- WMBY-05-030 卷五・[paragraph]（42 字）
+- WMBY-05-031 卷五・[paragraph]（209 字）
+- WMBY-05-032 卷五・[paragraph]（11 字）
+- WMBY-05-033 卷五・[paragraph]（72 字）
+- WMBY-05-034 卷五・[paragraph]（25 字）
+- WMBY-05-035 卷五・[paragraph]（30 字）
+- WMBY-05-036 卷五・[paragraph]（39 字）
+- WMBY-05-037 卷五・[paragraph]（147 字）
+- WMBY-05-038 卷五・[paragraph]（19 字）
+- WMBY-05-039 卷五・[paragraph]（47 字）
+- WMBY-05-040 卷五・[paragraph]（60 字）
+- WMBY-05-041 卷五・[paragraph]（95 字）
+- WMBY-05-042 卷五・[paragraph]（33 字）
+- WMBY-05-043 卷五・[paragraph]（30 字）
+- WMBY-05-044 卷五・[paragraph]（66 字）
+- WMBY-05-045 卷五・[paragraph]（14 字）
+- WMBY-05-046 卷五・[paragraph]（70 字）
+- WMBY-05-047 卷五・[paragraph]（61 字）
+- WMBY-05-048 卷五・[paragraph]（8 字）
+- WMBY-05-049 卷五・[paragraph]（51 字）
+- WMBY-05-050 卷五・[paragraph]（69 字）
+- WMBY-05-051 卷五・[paragraph]（27 字）
+- WMBY-05-052 卷五・[paragraph]（126 字）
+- WMBY-05-053 卷五・[paragraph]（100 字）
+- WMBY-05-054 卷五・[paragraph]（41 字）
+- WMBY-05-055 卷五・[paragraph]（371 字）
+- WMBY-05-056 卷五・[paragraph]（98 字）
+- WMBY-05-057 卷五・[paragraph]（126 字）
+- WMBY-05-058 卷五・[paragraph]（72 字）
+- WMBY-05-059 卷五・[paragraph]（83 字）
+- WMBY-05-060 卷五・[paragraph]（21 字）
+- WMBY-05-061 卷五・[paragraph]（207 字）
+- WMBY-05-062 卷五・[paragraph]（210 字）
+- WMBY-05-063 卷五・[paragraph]（92 字）
+- WMBY-05-064 卷五・[paragraph]（24 字）
+- WMBY-05-065 卷五・[paragraph]（25 字）
+- WMBY-05-066 卷五・[paragraph]（81 字）
+- WMBY-05-067 卷五・[paragraph]（75 字）
+- WMBY-05-068 卷五・[paragraph]（30 字）
+- WMBY-05-069 卷五・[paragraph]（49 字）
+- WMBY-05-070 卷五・[paragraph]（47 字）
 
 </details>
 

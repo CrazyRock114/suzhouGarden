@@ -136,7 +136,7 @@ function resolveTemplate(nameRaw, args, ctx) {
     const b = String(args[1] ?? '').trim();
     return b ? `${a}〔校：當作「${b}」〕` : a;
   }
-  if (name === '參') {                                             // {{參|沆|現存各本均誤作「沅」…}} → 沆〔注：…〕
+  if (name === '參' || name === '参') {                            // {{參|沆|現存各本均誤作「沅」…}} → 沆〔注：…〕；《吳門表隱》用簡體「参」
     const a = String(args[0] ?? '').trim();
     const b = String(args[1] ?? '').trim();
     return b ? `${a}〔注：${b}〕` : a;
@@ -2071,6 +2071,82 @@ function parseZunshengBajian() {
   return { ctx, entries, divisions };
 }
 
+// ───────────────────────── 28. 《吳門表隱》選卷（卷一–卷五） ─────────────────────────
+// 維基文庫單頁 20 卷本（Textquality 25%，未校勘轉錄）；本庫試點取卷一至卷五。
+// 原頁無條目標題、無 = 標題標記（僅 ==卷一== … ==卷二十== 卷題），每卷由空行分隔的單行條目組成：
+// 逐條（每塊）生成 1 條，heading 為 null（原頁無題），kind: paragraph；不改字、不加標點。
+
+const WMBY_VOLUMES = [
+  { no: 1, label: '卷一' },
+  { no: 2, label: '卷二' },
+  { no: 3, label: '卷三' },
+  { no: 4, label: '卷四' },
+  { no: 5, label: '卷五' },
+];
+const WMBY_BY_LABEL = new Map(WMBY_VOLUMES.map((v) => [v.label, v]));
+
+function parseWumenBiaoyin() {
+  const ctx = newCtx();
+  const entries = [];
+  const divisions = [];
+  const slug = 'wumen-biaoyin';
+  const raw = readText(path.join(WS_DIR, `${slug}.wikitext`));
+  const lines = raw.split('\n');
+  const start = lines.findIndex((l) => l.trim() === '==卷一==');
+  if (start < 0) {
+    ctx.warnings.push('吳門表隱：未找到 ==卷一== 卷題');
+    return { ctx, entries, divisions };
+  }
+  let curVol = null;
+  let order = 0;
+  let buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    const text = buf.join('\n');
+    buf = [];
+    if (!text.trim()) return;
+    const pua0 = ctx.puaEvents.length;
+    const paras = plainParagraphs(text, ctx);
+    const pua = ctx.puaEvents.slice(pua0);
+    if (!paras.length) return;
+    if (!curVol) { ctx.warnings.push('吳門表隱：條目不在所選卷內'); return; }
+    order += 1;
+    const e = mkEntry('wumen-biaoyin', {
+      id: `WMBY-${String(curVol.no).padStart(2, '0')}-${String(order).padStart(3, '0')}`,
+      division_no: curVol.no, division: curVol.label,
+      heading: null, heading_source: null, kind: 'paragraph',
+      paragraphs: paras, source_slug: slug,
+    });
+    if (pua.length) e.pua_placeholders = pua.slice();
+    entries.push(e);
+  };
+  for (let i = start; i < lines.length; i++) {
+    const t = lines[i].trim();
+    const hm = t.match(/^==\s*(卷[一二三四五六七八九十]+)\s*==$/);
+    if (hm) {
+      flush();
+      const v = WMBY_BY_LABEL.get(hm[1]);
+      if (!v) {
+        // 第一個不在所選範圍的卷題（卷六）即停止；不解析卷六–卷二十
+        break;
+      }
+      if (curVol && curVol.no !== v.no) divisions.push({ no: curVol.no, label: curVol.label, slug, entry_count: order });
+      curVol = v;
+      order = 0;
+      continue;
+    }
+    if (!curVol) continue;
+    if (!t) { flush(); continue; }
+    buf.push(lines[i]);
+  }
+  flush();
+  if (curVol) divisions.push({ no: curVol.no, label: curVol.label, slug, entry_count: order });
+  for (const v of WMBY_VOLUMES) {
+    if (!divisions.some((d) => d.no === v.no)) ctx.warnings.push(`吳門表隱：未找到 ${v.label} 卷題`);
+  }
+  return { ctx, entries, divisions };
+}
+
 // ───────────────────────── 作品元数据 ─────────────────────────
 
 function pagesFor(base) {
@@ -2683,6 +2759,34 @@ const WORKS = [];
   }, p));
 }
 
+// 28) 《吳門表隱》選卷（卷一–卷五）
+{
+  const p = parseWumenBiaoyin();
+  WORKS.push(finalizeWork({
+    id: 'wumen-biaoyin', namespace: 'WMBY', title: '吳門表隱（卷一–卷五）', author: '清·顧震濤', author_name: '顧震濤', times: '清',
+    edition: '維基文庫本（單頁 20 卷本；頁面標記 Textquality 25%；rev 8745193；本庫試點取卷一至卷五）',
+    genre: '蘇州掌故・方志',
+    source_ids: ['ws-wumen-biaoyin'],
+    copyright: 'public-domain',
+    license: 'PD-old（原文，公有領域）/ CC BY-SA 4.0（維基文庫轉錄）',
+    verification: 'B',
+    quality_flag: 'Textquality 25%',
+    description: '清顧震濤《吳門表隱》二十卷，雜記蘇州城坊、橋梁、祠廟、寺塔、園林第宅、古蹟、碑刻、人物、節孝等故實。本庫試點取卷一至卷五，共 452 條（卷一 95、卷二 92、卷三 115、卷四 80、卷五 70）；原頁以空行分隔的單行條目為單位，原頁無條目標題（heading: null，kind: paragraph）。',
+    scope_note: '僅收卷一至卷五（試點抽取），卷六至卷二十（含 ===坊表===／===吳郡名賢補遺===／===附錄===／===人物=== 等）與卷首「吳門表隱詩」未入庫；全書為單頁 547,003 B、20 卷，本庫未全量收錄。',
+    quality_note: '維基文庫頁面標註 Textquality 25%（Category:25%），未校勘轉錄，可能存在訛字、誤斷；按現行核驗口徑 verification: B（與《履園叢話》卷二十同級）。頁面未掛 Category:PD-old（分類含 Category:25%、Category:清朝、Category:顧震濤 等），原文 PD 性依作者顧震濤（清道光間人，書中記至道光二十一年）逝世年代判定。本庫未與清道光刻本對校。',
+    notes: [
+      '底本為維基文庫 2026-12-26 快照（單頁〈吳門表隱〉rev 8745193，pageid 106914，547,003 B；頁首為 {{Textquality|25%}}{{header|…}} 與「==吳門表隱詩==」題詠，本庫不取）。',
+      '取卷一至卷五：原頁以「==卷一==」…「==卷五==」卷題分卷（至「==卷六==」前止），每卷由空行分隔的單行條目組成，逐條（每塊）生成 1 條：WMBY-01-001 … WMBY-05-070。',
+      '原頁無條目標題，所有條目 heading / heading_source 為 null、kind: paragraph（與多語言 ATTR 等無標題段落一致）；正文照錄原文不改字、不加標點。',
+      '模板：{{*|…}} → 〔注：…〕；{{YL|…}} → 年號文字；{{参|篱|推测的缺字}} → 篱〔注：推测的缺字〕（簡體「参」與繁體「參」同規則）；{{!|𨮁|金粵}} → 𨮁；-{云}- → 云；[[w:華佗|元化先生]] → 元化先生。',
+      '卷一至卷五無私有區字元（PUA 0）；無 SKchar、無外字。',
+      '原文缺字「□」17 處照錄（未補）；「虎邱」15 見照錄，未改作「虎丘」。',
+      '原頁另有 3 處以花括號標記的生僻字描述（WMBY-04-019「吳{大弓}昧墓」「六直{大弓}陵山」2 處、WMBY-04-044「徐{處言}」1 處），係原頁編者所記字形部件、非模板殘留，本庫照錄未改（不視作解析殘留）。',
+      '試點範圍說明：卷一至卷五覆蓋城坊、橋梁、寺塔、祠廟、園林第宅、古蹟、碑刻、節孝等；卷六至卷二十（含坊表、吳郡名賢補遺、附錄、人物等 4 個 === 標題及其餘卷）未入庫。',
+    ],
+  }, p));
+}
+
 // ───────────────────────── 汇总与写出 ─────────────────────────
 
 const allEntries = WORKS.flatMap((w) => w.entries);
@@ -2700,7 +2804,7 @@ const doc = {
   global_index: 'knowledge/sources/open/global/index.json',
   fetched: index.fetched,
   global_fetched: globalIndex.fetched,
-  note: '开放典籍层：公有领域古籍全文（维基文库快照解析 20 部语言 zh；多语种开放文本 7 部 language ja/en/fr/de，快照在 knowledge/sources/open/global/）。每条 entry 为最小可引用单元；原文照录不改字（中文）／照录不清洗 OCR 错字（多语种）；〔注：…〕为维基文库脚注模板 {{*|…}} 的转写；〓 为无法还原的生僻字/外字占位。hanzi_count 只统计 CJK 汉字（拉丁文本为 0；日文本仅计汉字，假名不计），字数按语言分列见 by_language。',
+  note: '开放典籍层：公有领域古籍全文（维基文库快照解析 21 部语言 zh；多语种开放文本 7 部 language ja/en/fr/de，快照在 knowledge/sources/open/global/）。每条 entry 为最小可引用单元；原文照录不改字（中文）／照录不清洗 OCR 错字（多语种）；〔注：…〕为维基文库脚注模板 {{*|…}} 的转写；〓 为无法还原的生僻字/外字占位。hanzi_count 只统计 CJK 汉字（拉丁文本为 0；日文本仅计汉字，假名不计），字数按语言分列见 by_language。',
   work_count: WORKS.length,
   entry_count: allEntries.length,
   hanzi_count: allEntries.reduce((s, e) => s + e.hanzi_count, 0),

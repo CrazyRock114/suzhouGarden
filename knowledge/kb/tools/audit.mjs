@@ -57,12 +57,12 @@ export function runAudit() {
   add('counts:backlog', backlog.length >= 30, `backlog ${backlog.length}`);
   add('counts:gardens', gardens.length === 108 && gardensIndex.total === 108, `gardens ${gardens.length}`);
   add('counts:classics',
-    c.classic_works === classicWorks.length && classicWorks.length === 27
+    c.classic_works === classicWorks.length && classicWorks.length === 28
     && c.classic_entries === classicEntries.length && classicEntries.length === classicsRaw.entry_count
     && classicWorks.every((w) => w.entry_count === classicEntries.filter((e) => e.work === w.id).length)
-    && classicWorks.filter((w) => w.source_kind === 'wikisource').length === 20
+    && classicWorks.filter((w) => w.source_kind === 'wikisource').length === 21
     && classicWorks.filter((w) => w.source_kind === 'global').length === 7,
-    `works ${classicWorks.length}（wikisource 20 / global 7）, entries ${classicEntries.length}, hanzi ${c.classic_hanzi}`);
+    `works ${classicWorks.length}（wikisource 21 / global 7）, entries ${classicEntries.length}, hanzi ${c.classic_hanzi}`);
   add('counts:open-resources',
     c.open_resources === openResources.length && openResources.length === openRegistry.resources.length && openResources.length >= 15,
     `${openResources.length} 项 ｜ ${JSON.stringify(c.open_resources_by_status)}`);
@@ -114,6 +114,7 @@ export function runAudit() {
     'watelet-jardin-chinois': /^WATEL-0[1-3]-001$/,
     'gothein-gartenkunst': /^GOTH-14-\d{3}$/,
     'zunsheng-bajian': /^ZSBJ-(07|08|14|15|16)-\d{3}$/,
+    'wumen-biaoyin': /^WMBY-0[1-5]-\d{3}$/,
   };
   const badClsId = classicEntries.filter((e) => !(CLASSIC_ID_PATTERNS[e.work] || /^GR-[a-z]+-\d{3}$/).test(e.id));
   add('ids:classics-pattern', badClsId.length === 0, badClsId.slice(0, 5).map((e) => e.id).join(',') || '按命名空间模式全部匹配');
@@ -257,7 +258,7 @@ export function runAudit() {
     const f = path.join(REPO_ROOT, p.file);
     return !fs.existsSync(f) || crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') !== p.sha256;
   });
-  add('refs:wikisource-snapshots', badSnap.length === 0 && wsIndex.pages.length === 110, badSnap.length ? badSnap.slice(0, 4).map((p) => p.slug).join(',') : `${wsIndex.pages.length} 个 wikitext 快照 sha256 与 index 一致`);
+  add('refs:wikisource-snapshots', badSnap.length === 0 && wsIndex.pages.length === 111, badSnap.length ? badSnap.slice(0, 4).map((p) => p.slug).join(',') : `${wsIndex.pages.length} 个 wikitext 快照 sha256 与 index 一致`);
   const gardenNameSet = new Set(gardens.map((g) => g.name));
   const missingWd = (wikidataGardens.entities || []).filter((e) => !gardenNameSet.has(e.label_zh));
   add('open:wikidata-gardens', (wikidataGardens.entities || []).length === 9 && missingWd.length === 0, missingWd.length ? `未对账: ${missingWd.map((e) => e.qid).join(',')}` : `9 实体：${(wikidataGardens.entities || []).map((e) => e.label_zh).join('、')}`);
@@ -363,7 +364,7 @@ export function runAudit() {
   add('coverage:yuandao', (cov['public-source'] || 0) >= 8 && (cov['outline-only'] || 0) >= 10, JSON.stringify(cov));
   const chaptersCovered = new Set(ydSections.filter((s) => s.part === 'chapter').map((s) => s.chapter_no));
   add('coverage:yuandao-9-chapters', [1, 2, 3, 4, 5, 6, 7, 8, 9].every((n) => chaptersCovered.has(n)), `covered chapters: ${[...chaptersCovered].join(',')}`);
-  add('coverage:classics', classicWorks.length === 27 && classicEntries.length >= 1800 && classicWorks.every((w) => w.entry_count >= 2)
+  add('coverage:classics', classicWorks.length === 28 && classicEntries.length >= 1800 && classicWorks.every((w) => w.entry_count >= 2)
     && new Set(classicWorks.map((w) => w.language)).size === 5, `${classicWorks.length} 部 / ${classicEntries.length} 条 / ${new Set(classicWorks.map((w) => w.language)).size} 种语言`);
   const unmatched = crossrefs.unmatched_garden_tokens || [];
   add('crossrefs:garden-unmatched-info', true, `${unmatched.length} 个非 108 园/复合 token 未匹配：${unmatched.slice(0, 8).join('、')}`);
@@ -567,7 +568,7 @@ export function runAudit() {
   const unusedRules = literalIndex.exclusion_usage.filter((u) => !u.hits);
   add('garden-aliases:exclusions',
     exclProblems.length === 0 && usageMatches && unusedRules.length === 0
-    && exclusions.length === 24 && manifest.counts.garden_alias_exclusions === 24,
+    && exclusions.length === 30 && manifest.counts.garden_alias_exclusions === 30,
     exclProblems.concat(usageMatches ? [] : ['crossrefs.garden_literal_exclusion_usage 与重算不一致'], unusedRules.map((u) => `规则[${u.index}] 0 命中`)).slice(0, 5).join('; ')
       || `${exclusions.length} 条规则全部命中（共排除误配 ${literalIndex.counts.excluded_hits} 处），与重算一致`);
 
@@ -883,7 +884,7 @@ export function runAudit() {
   const wsWorks = classicWorks.filter((w) => w.source_kind === 'wikisource');
   const langSet = [...new Set(classicWorks.map((w) => w.language))].sort();
   const mlProblems = [];
-  if (classicWorks.length !== 27 || wsWorks.length !== 20 || gWorks.length !== 7) mlProblems.push(`works ${classicWorks.length}（ws ${wsWorks.length} / global ${gWorks.length}）`);
+  if (classicWorks.length !== 28 || wsWorks.length !== 21 || gWorks.length !== 7) mlProblems.push(`works ${classicWorks.length}（ws ${wsWorks.length} / global ${gWorks.length}）`);
   if (langSet.join(',') !== 'de,en,fr,ja,zh') mlProblems.push(`languages=${langSet.join(',')}`);
   for (const w of gWorks) {
     if (!w.source_ids?.length) mlProblems.push(`${w.id} 缺 source_ids`);

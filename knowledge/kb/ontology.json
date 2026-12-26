@@ -23,9 +23,9 @@
       }
     ],
     "name": "中国园林·苏州园林知识库",
-    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层：维基文库公有领域古籍 20 部 1769 条（2026-12-26 增补《遵生八牋》选卷 5 卷 416 条：ZSBJ；2026-12-25 增补 7 部 638 条：范村梅譜/中吳紀聞/陶庵夢憶/揚州畫舫錄/東京夢華錄/武林舊事/洛陽伽藍記）+ 多语言公有领域全文 7 部 135 条（青空文庫《上海遊記》日文 1 部 21 条；Project Gutenberg 英文 3 部 26 条；Internet Archive OCR 法文 2 部 63 条、德文 1 部 25 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
+    "scope": "中国园林通论框架 + 苏州古典园林专题：深度入库《园冶》（全本）、《园道》（全目录逐节，公开资料层）、中国园林总论条目，以及开放典籍层：维基文库公有领域古籍 21 部 2221 条（2026-12-26 增补《遵生八牋》选卷 5 卷 416 条：ZSBJ；2026-12-26 增补《吳門表隱》试点 5 卷 452 条：WMBY；2026-12-25 增补 7 部 638 条：范村梅譜/中吳紀聞/陶庵夢憶/揚州畫舫錄/東京夢華錄/武林舊事/洛陽伽藍記）+ 多语言公有领域全文 7 部 135 条（青空文庫《上海遊記》日文 1 部 21 条；Project Gutenberg 英文 3 部 26 条；Internet Archive OCR 法文 2 部 63 条、德文 1 部 25 条）；phase3 M1 增补：compendium 引文核验登记（citations）与园名别名/字面提及索引（garden-aliases）",
     "slug": "china-suzhou-garden-kb",
-    "version": "2.6.0-phase3"
+    "version": "2.7.0-phase3"
   },
   "module_codes": [
     {
@@ -364,6 +364,15 @@
       "label": "《遵生八牋》選卷条目",
       "license": "public-domain",
       "prefix": "ZSBJ",
+      "record_type": "classic.entry"
+    },
+    {
+      "description": "《吳門表隱》試點（卷一–卷五，5 卷）條目：卷一 95 / 卷二 92 / 卷三 115 / 卷四 80 / 卷五 70，共 452 條；維基文庫單頁 20 卷本（Textquality 25%，verification B），原頁無條目標題（heading: null，kind: paragraph），每卷以空行分隔的單行條目為 1 條；卷六至卷二十與卷首詩未入庫。",
+      "expected_count": 452,
+      "id_pattern": "^WMBY-0[1-5]-\\d{3}$",
+      "label": "《吳門表隱》試點條目",
+      "license": "public-domain",
+      "prefix": "WMBY",
       "record_type": "classic.entry"
     }
   ],

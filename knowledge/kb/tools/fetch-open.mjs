@@ -10,7 +10,7 @@
 //   - 只抓取公有领域古籍（PD-old）的转录文本；维基文库转录部分以 CC BY-SA 4.0 授权，古籍原文本身属公有领域。
 //   - 对校快照（--only=collation）与已入库语料快照分开存放于 knowledge/sources/open/collation/：
 //     用 action=parse（oldid 固定修订版）取渲染后的纯文本，供 knowledge/kb/tools/collate-open.mjs 离线对校；
-//     不进入 wikisource/index.json（那里是已入库 20 部作品的 110 页 wikitext 快照）。
+//     不进入 wikisource/index.json（那里是已入库 21 部作品的 111 页 wikitext 快照）。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -121,6 +121,9 @@ export const WIKISOURCE_PAGES = [
     const n = String(v).padStart(2, '0');
     return { slug: `zunsheng-bajian-${n}`, work: 'zunsheng-bajian', volume: v, title: `遵生八牋/卷${n}` };
   }),
+  // ── 五批（2026-12-26 續補）──
+  // 《吳門表隱》（清·顧震濤）—— 單頁 20 卷本；試點入卷一至卷五（1 頁）
+  { slug: 'wumen-biaoyin', work: 'wumen-biaoyin', title: '吳門表隱' },
 ];
 
 /** Wikidata 园林实体（九园 QID；名称以抓取回的 zh 标签为准，与 108 园注册表对账） */
